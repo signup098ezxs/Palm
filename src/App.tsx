@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check, Compass, Cpu, Download, House, ScrollText, Layers, Minus, Play, Search, Settings as Gear, Square, TriangleAlert, X } from "lucide-react";
@@ -69,6 +69,8 @@ export function App() {
   const [legal, setLegal] = useState(false);
   const [updating, setUpdating] = useState(false);
   const main = useRef<HTMLElement>(null);
+  // How far each screen was scrolled when a mod was opened from it, so Back lands on the same spot.
+  const scrolled = useRef<Record<string, number>>({});
 
   const dismiss = (id: number) => {
     setToasts((t) => t.map((x) => (x.id === id ? { ...x, leaving: true } : x)));
@@ -193,7 +195,7 @@ export function App() {
     document.documentElement.dataset.still = String(boot.settings.reduceMotion);
   }, [boot]);
 
-  useEffect(() => void main.current?.scrollTo(0, 0), [page, mod]);
+  useLayoutEffect(() => void main.current?.scrollTo(0, scrolled.current[mod ?? page] ?? 0), [page, mod]);
 
   const playGame = useCallback(async () => {
     if (!boot) return;
@@ -236,18 +238,24 @@ export function App() {
         views,
         setView: (p, v) => setViews((all) => ({ ...all, [p]: v })),
         go: (p, v) => {
+          scrolled.current = {}; // a page opened from the menu starts at the top
           setTrail([]);
           setPage(p);
           if (v) setViews((all) => ({ ...all, [p]: v }));
         },
-        openMod: (uid) => setTrail((t) => (t.at(-1) === uid ? t : [...t, uid])),
+        openMod: (uid) => {
+          if (uid === mod) return;
+          scrolled.current[mod ?? page] = main.current?.scrollTop ?? 0;
+          delete scrolled.current[uid]; // and so does a mod
+          setTrail((t) => [...t, uid]);
+        },
         playGame: () => void playGame(),
         useRunner: async (exe) => {
           if (await attempt(async () => setBoot(await api.saveSettings({ ...boot.settings, runnerExe: exe })))) await reload();
         },
         starting,
       },
-    [views, playGame, starting, boot, catalogue, loading, refreshCatalogue, installed, live, reload, tick, items, page, jobs, install, toast, attempt],
+    [views, playGame, starting, boot, catalogue, loading, refreshCatalogue, installed, live, reload, tick, items, page, mod, jobs, install, toast, attempt],
   );
 
   // Read through a ref, so the listeners below are set up once.

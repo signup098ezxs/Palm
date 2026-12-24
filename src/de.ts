@@ -1036,7 +1036,7 @@ export const de: Record<string, string> = {
   "Linked": "Verknüpft",
   "Link": "Verknüpfen",
   "Is this mod on GitHub? Paste its address": "Gibt es diesen Mod auf GitHub? Füg seine Adresse ein",
-  "The mod then has its page, its picture and its updates. Your files stay as they are.": "Der Mod hat dann seine Seite, sein Bild und seine Updates. Deine Dateien bleiben, wie sie sind.",
+  "The mod then has its page and its picture. Your files stay as they are: Palm turns on Keep this version, so a new release shows only as a hint.": "Der Mod hat dann seine Seite und sein Bild. Deine Dateien bleiben, wie sie sind: Palm schaltet „Fassung behalten“ ein, eine neue Version erscheint also nur als Hinweis.",
   "Linked to {name}": "Mit {name} verknüpft",
   "This is {name} ({source})": "Das ist {name} ({source})",
   "1 mod has missing files: {names}.": "Bei 1 Mod fehlen Dateien: {names}.",

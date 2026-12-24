@@ -715,7 +715,7 @@ export const zh: Record<string, string> = {
   "Linked": "已关联",
   "Link": "关联",
   "Is this mod on GitHub? Paste its address": "这个模组在 GitHub 上吗？粘贴它的地址",
-  "The mod then has its page, its picture and its updates. Your files stay as they are.": "之后该模组会有自己的页面、图片和更新。你的文件保持不变。",
+  "The mod then has its page and its picture. Your files stay as they are: Palm turns on Keep this version, so a new release shows only as a hint.": "之后该模组会有自己的页面和图片。你的文件保持不变：Palm 会开启“保留这个版本”，新版本只会作为提示显示。",
   "Change source": "更改来源",
   "Updates now come from {link}": "更新改由 {link} 提供",
   "Use the original source": "使用原始来源",

@@ -63,6 +63,7 @@ function KeyEdit({ mod, use, onClose }: { mod: ModKeys; use: KeyUse; onClose: ()
       title={t("Key for {option} in {name}", { option: use.action, name: mod.name })}
       onClose={onClose}
       locked={busy}
+      dirty={!!field && value !== field.value}
       foot={
         <>
           <Button onClick={onClose} disabled={busy}>

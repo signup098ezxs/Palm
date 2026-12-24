@@ -28,6 +28,7 @@ export function Share({ onClose }: { onClose: () => void }) {
     <Modal
       title={t("Share a mod list")}
       onClose={onClose}
+      dirty={!!text}
       foot={
         view === "mine" ? (
           <Button

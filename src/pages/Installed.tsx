@@ -188,6 +188,7 @@ export function Options({ id, name, paths, onClose }: { id: string; name: string
       title={t("{name} settings", { name })}
       onClose={onClose}
       locked={busy}
+      dirty={changed}
       foot={
         <>
           <Button onClick={onClose} disabled={busy}>
@@ -236,6 +237,8 @@ export function LinkTo({ rec }: { rec: Rec }) {
     setBusy(true);
     const ok = await s.attempt(async () => {
       const m = await api.addLink(link);
+      // First, so that no update can take the place of the user's own build.
+      await api.setKeep(rec.id, true);
       await api.linkMod(rec.id, m.uid);
     }, t("Linked"));
     // The new listing gets its picture and its checks, then the row shows them.
@@ -255,7 +258,7 @@ export function LinkTo({ rec }: { rec: Rec }) {
           </Button>
         </span>
       </label>
-      <p className="soft">{t("The mod then has its page, its picture and its updates. Your files stay as they are.")}</p>
+      <p className="soft">{t("The mod then has its page and its picture. Your files stay as they are: Palm turns on Keep this version, so a new release shows only as a hint.")}</p>
     </div>
   );
 }

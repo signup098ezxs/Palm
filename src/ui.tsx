@@ -370,7 +370,7 @@ const beside = (e: React.MouseEvent) => {
 };
 
 /** The browser's own modal dialog: it keeps focus inside and closes on Escape and on a click beside it. */
-export function Modal({ title, onClose, locked, wide, glass, side, children, foot }: { title: string; onClose: () => void; locked?: boolean; wide?: boolean; glass?: boolean; /** A panel along the right edge. */ side?: boolean; children: ReactNode; foot?: ReactNode }) {
+export function Modal({ title, onClose, locked, dirty, wide, glass, side, children, foot }: { title: string; onClose: () => void; locked?: boolean; /** Holds changes that are not saved: a click beside it keeps it open. */ dirty?: boolean; wide?: boolean; glass?: boolean; /** A panel along the right edge. */ side?: boolean; children: ReactNode; foot?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -404,7 +404,7 @@ export function Modal({ title, onClose, locked, wide, glass, side, children, foo
         if (!locked) shut();
       }}
       onPointerDown={(e) => (outside.current = beside(e))}
-      onClick={(e) => outside.current && beside(e) && !locked && !typed.current && shut()}
+      onClick={(e) => outside.current && beside(e) && !locked && !dirty && !typed.current && shut()}
       onInput={(e) => (typed.current ||= !!(e.target as HTMLElement).closest(".field"))}
     >
       <header>

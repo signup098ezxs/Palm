@@ -442,6 +442,8 @@ export function App() {
   useEffect(() => {
     const ready = () => now.current?.boot.settings.onboarded && !document.querySelector("dialog[open]");
     const key = (e: KeyboardEvent) => {
+      // A field that records a key has taken this one.
+      if (e.defaultPrevented) return;
       if ((e.altKey && e.key === "ArrowLeft") || e.key === "BrowserBack") {
         e.preventDefault();
         return back.current();

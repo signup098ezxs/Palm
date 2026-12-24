@@ -3820,6 +3820,29 @@ nav.rail.wide > .status > span:not(.dot) {
 .card.own .flags {
   margin-top: 6px;
 }
+.grounds h2 button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.grounds h2 svg {
+  transition: rotate var(--med) var(--ease);
+}
+.grounds h2 [aria-expanded="false"] svg {
+  rotate: -90deg;
+}
+.grounds h2 small {
+  color: var(--soft);
+  font: 400 13px/1.4 Barlow, sans-serif;
+}
 .grounds > * + * {
   margin-top: 8px;
 }

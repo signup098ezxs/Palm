@@ -21,6 +21,8 @@ const VIEWS = [
   ["rows", en("List"), List],
 ] as const;
 const VIEW_KEY = "palm.installed.view";
+/** Set while Foundations is folded: what already asked for attention then. Anything new unfolds it. */
+const FOLD_KEY = "palm.installed.foundations";
 // Kept while the app runs.
 const kept = { sort: "name", tab: "all" };
 
@@ -444,6 +446,7 @@ export function Library() {
   const [loose, setLoose] = useState<Loose[]>([]);
   const [bases, setBases] = useState<Foundation[]>([]);
   const [spots, setSpots] = useState<Spot[]>([]);
+  const [folded, setFolded] = useState<string[] | null>(() => localStorage.getItem(FOLD_KEY)?.split("\n") ?? null);
   const [look, setLook] = useState(localStorage.getItem(VIEW_KEY) === "rows" ? "rows" : "tiles");
   useEffect(() => void api.placeCheck().then(setSpots, () => setSpots([])), [s.tick]);
   useEffect(() => void api.modFiles().then((f) => setLoose(f.filter((x) => !x.owner)), () => setLoose([])), [s.tick]);
@@ -485,6 +488,17 @@ export function Library() {
   // VISE and ViceHook carry most other mods, so they stand above the list, not in it. A search or a type looks through everything.
   const top = view === "all" && !words.length && !kind && !!s.boot.runner && !s.boot.runner.custom;
   const grounds = bases.filter((f) => f.present || f.neededBy.length > 0 || f.id === "vise");
+  const news = grounds.flatMap((f) => {
+    const m = s.installed.find((x) => x.record.id === f.record);
+    const up = m ? s.updates?.updates[m.record.id] ?? s.updates?.kept?.[m.record.id] : s.updates?.updates[`foundation:${f.id}`];
+    return [f.present && up && `${f.id} ${up.tag}`, m && f.enabled && asks(m) && `${f.id} ${m.health.verdict}`, !f.present && f.neededBy.length > 0 && `${f.id} missing`].filter((x): x is string => !!x);
+  });
+  const unfolded = !folded || news.some((x) => !folded.includes(x));
+  const fold = () => {
+    if (unfolded) localStorage.setItem(FOLD_KEY, news.join("\n"));
+    else localStorage.removeItem(FOLD_KEY);
+    setFolded(unfolded ? news : null);
+  };
   const list = tabs[view]
     .filter((m) => !top || !grounds.some((f) => f.record === m.record.id))
     .filter((m) => (!kind || typeOf(m) === kind) && words.every((w) => text(m).includes(w)))
@@ -639,8 +653,13 @@ export function Library() {
         {top && look === "rows" && <Places list={spots} />}
         {top && grounds.length > 0 && (
           <section className="grounds">
-            <h2>{t("Foundations")}</h2>
-            {foundations}
+            <h2>
+              <button type="button" aria-expanded={unfolded} onClick={fold}>
+                <ChevronDown size={18} aria-hidden /> {t("Foundations")}
+                {!unfolded && <small>{grounds.filter((f) => f.present).map((f) => `${f.name} ${f.version ?? ""}`.trim()).join(" · ")}</small>}
+              </button>
+            </h2>
+            {unfolded && foundations}
           </section>
         )}
         {top && look === "rows" && <Sets />}

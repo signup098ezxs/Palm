@@ -1797,6 +1797,10 @@ export const de: Record<string, string> = {
   // Inbox
   "Inbox": "Posteingang",
   "Open inbox": "Posteingang öffnen",
+  "Your reports have an inbox now": "Deine Meldungen haben jetzt einen Posteingang",
+  "You sent a report or an idea before. Here you see how it stands, read answers from Palm's developer, and write back.": "Du hast schon eine Meldung oder Idee gesendet. Hier siehst du, wie es darum steht, liest Antworten von Palms Entwickler und schreibst zurück.",
+  "Choose a report to read the answers and write back. A number on Inbox in the side bar means there is a new answer.": "Wähle eine Meldung, um die Antworten zu lesen und zurückzuschreiben. Eine Zahl am Posteingang in der Seitenleiste bedeutet, dass es eine neue Antwort gibt.",
+  "Got it": "Verstanden",
   "Palm's developer answered you.": "Palms Entwickler hat dir geantwortet.",
   "1 new answer": "1 neue Antwort",
   "{n} new answers": "{n} neue Antworten",

@@ -4833,6 +4833,45 @@ textarea {
   background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
+/* The guide to the inbox: everything dims but its button. */
+dialog.guide {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+dialog.guide::backdrop {
+  background: none;
+  backdrop-filter: none;
+}
+.guide-hole {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: 0 0 0 200vmax #08050cb3, 0 0 26px var(--accent);
+}
+.guide-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 40%;
+  width: min(360px, 60vw);
+  padding: 18px 20px;
+  border: 1px solid var(--line-hi);
+  border-radius: 16px;
+  background: var(--sheen), rgb(24 19 37 / 0.97);
+}
+.guide-tip p {
+  margin: 8px 0 16px;
+}
+
 /* Discover: the Mods of the week, one calm strip above the list. */
 .week {
   position: relative;

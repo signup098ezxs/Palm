@@ -1,6 +1,6 @@
 // "Inbox": the reports and ideas sent from this PC, and a short chat with Palm's developer about each.
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Send } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft, Inbox as Tray, Send } from "lucide-react";
 import { ago, api, unread, type Chat, type Mail } from "../api";
 import { Button, Modal } from "../ui";
 import { en, t, tr } from "../i18n";
@@ -14,7 +14,47 @@ const STATUS: Record<string, string> = {
 };
 const status = (c: Chat) => (c.status === "resolved" && c.fixedIn ? t("Done in Palm {version}", { version: c.fixedIn }) : t(STATUS[c.status] ?? c.status));
 
-export function Inbox({ mail, onMail, reload, onClose }: { mail: Mail; onMail: (chat: Chat) => void; reload: () => void; onClose: () => void }) {
+/** Once, for who sent something before Palm had an inbox: points at its button in the side bar. */
+export function InboxGuide({ onOpen, onClose }: { onOpen: () => void; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [at, setAt] = useState<DOMRect | null>(null);
+  useLayoutEffect(() => {
+    const button = document.querySelector<HTMLElement>("[data-inbox]");
+    button?.scrollIntoView({ block: "nearest" });
+    const look = () => setAt(button?.getBoundingClientRect() ?? null);
+    look();
+    ref.current!.showModal();
+    ref.current!.querySelector<HTMLElement>(".btn.main")?.focus();
+    window.addEventListener("resize", look);
+    return () => window.removeEventListener("resize", look);
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="guide"
+      aria-labelledby="guide-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      {at && <div className="guide-hole" style={{ left: at.left - 4, top: at.top - 4, width: at.width + 8, height: at.height + 8 }} />}
+      {/* Beside the button, its lower edge level with it: the button sits low in the side bar. */}
+      <div className="guide-tip" style={at ? { left: at.right + 18, bottom: Math.max(12, innerHeight - at.bottom - 8) } : undefined}>
+        <h2 id="guide-title">{t("Your reports have an inbox now")}</h2>
+        <p>{t("You sent a report or an idea before. Here you see how it stands, read answers from Palm's developer, and write back.")}</p>
+        <div className="row end">
+          <Button onClick={onClose}>{t("Got it")}</Button>
+          <Button kind="main" icon={<Tray size={15} />} onClick={onOpen}>
+            {t("Open inbox")}
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+export function Inbox({ mail, guide, onMail, reload, onClose }: { mail: Mail; /** Opened from the guide: say what to do here. */ guide: boolean; onMail: (chat: Chat) => void; reload: () => void; onClose: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -103,7 +143,14 @@ export function Inbox({ mail, onMail, reload, onClose }: { mail: Mail; onMail: (
 
   return (
     <Modal key="list" glass title={t("Inbox")} onClose={onClose} foot={<Button onClick={onClose}>{t("Close")}</Button>}>
-      <p className="soft">{t("Your reports and ideas, and the answers to them.")}</p>
+      {guide ? (
+        <p className="report-safe">
+          <Tray size={20} aria-hidden />
+          <span>{t("Choose a report to read the answers and write back. A number on Inbox in the side bar means there is a new answer.")}</span>
+        </p>
+      ) : (
+        <p className="soft">{t("Your reports and ideas, and the answers to them.")}</p>
+      )}
       {offline}
       <ul className="mail">
         {mail.sent.map((r) => {

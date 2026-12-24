@@ -27,7 +27,7 @@ import { Runners } from "./pages/Runners";
 import { AskAi, type AiCase } from "./pages/AskAi";
 import { Report } from "./pages/Report";
 import { Suggest } from "./pages/Suggest";
-import { Inbox } from "./pages/Inbox";
+import { Inbox, InboxGuide } from "./pages/Inbox";
 import { note, reported } from "./problems";
 
 // The look chosen last time, so the start screen has it before the settings are read.
@@ -39,6 +39,8 @@ try {
 }
 
 /** A button on a toast. */
+/** Set once the guide to the inbox was seen, or is not needed. */
+const GUIDE = "palm.inbox.guide";
 type Action = { label: string; run: () => void };
 
 const NAV: [Page, string, typeof House][] = [
@@ -112,6 +114,8 @@ export function App() {
   const [mail, setMail] = useState<Mail | null>(null);
   const [inbox, setInbox] = useState(false);
   const told = useRef(0);
+  // The guide to the inbox: wanted until it was seen, then `done`, or `opened` while the inbox it led to is open.
+  const [guide, setGuide] = useState<"wanted" | "opened" | "done">("done");
   const version = boot?.version ?? "";
   const versionRef = useRef(version);
   versionRef.current = version;
@@ -244,6 +248,11 @@ export function App() {
     };
   }, [toast]);
 
+  const openInbox = useCallback((from: "opened" | "done" = "done") => {
+    localStorage.setItem(GUIDE, "1");
+    setGuide(from);
+    setInbox(true);
+  }, []);
   // Answers to the user's reports: looked for at the start, after sending one, and now and then.
   const readMail = useCallback(
     () =>
@@ -253,12 +262,20 @@ export function App() {
         if (m.error) return;
         // Messages are numbered through, so a higher number is one not told yet.
         const n = Math.max(0, ...m.chats.flatMap((c) => c.messages.filter((x) => x.dev && !x.seen).map((x) => x.n)));
-        if (n > told.current) toast(t("Palm's developer answered you."), false, { label: t("Open inbox"), run: () => setInbox(true) });
+        if (n > told.current) toast(t("Palm's developer answered you."), false, { label: t("Open inbox"), run: () => openInbox() });
         told.current = Math.max(told.current, n);
       }, () => {}),
-    [toast],
+    [toast, openInbox],
   );
   const onMail = useCallback((chat: Chat) => setMail((m) => m && { ...m, chats: m.chats.map((c) => (c.key === chat.key ? chat : c)) }), []);
+  // Decided once, at the first start with an inbox. Whoever sends something later reads about it right then.
+  const looked = !!mail;
+  const anySent = !!mail?.sent.length;
+  useEffect(() => {
+    if (!looked || localStorage.getItem(GUIDE)) return;
+    if (anySent) setGuide("wanted");
+    else localStorage.setItem(GUIDE, "1");
+  }, [looked]);
   const started = !!boot;
   useEffect(() => {
     if (!started || reporting || suggesting) return;
@@ -636,7 +653,7 @@ export function App() {
                 </button>
               )}
               {!!mail?.sent.length && (
-                <button type="button" aria-label={t("Inbox")} title={answers ? `${t("Inbox")}: ${tn(answers, "1 new answer", "{n} new answers")}` : t("Inbox")} onClick={() => setInbox(true)}>
+                <button type="button" aria-label={t("Inbox")} title={answers ? `${t("Inbox")}: ${tn(answers, "1 new answer", "{n} new answers")}` : t("Inbox")} data-inbox onClick={() => openInbox()}>
                   <Tray size={21} />
                   {wide && <span>{t("Inbox")}</span>}
                   {!!answers && <i aria-label={tn(answers, "1 new answer", "{n} new answers")}>{answers}</i>}
@@ -711,7 +728,7 @@ export function App() {
               </Button>
             )}
             {!!mail?.sent.length && (
-              <button type="button" onClick={() => setInbox(true)}>
+              <button type="button" data-inbox onClick={() => openInbox()}>
                 <Tray size={19} />
                 <span>{t("Inbox")}</span>
                 {!!answers && <i aria-label={tn(answers, "1 new answer", "{n} new answers")}>{answers}</i>}
@@ -781,7 +798,16 @@ export function App() {
       )}
       {ask && <AskDialog key={ask.review?.token ?? ask.uid} ask={ask} />}
       {ai && <AskAi c={ai} onClose={() => setAi(null)} />}
-      {inbox && mail && <Inbox mail={mail} onMail={onMail} reload={readMail} onClose={() => setInbox(false)} />}
+      {guide === "wanted" && anySent && boot.settings.onboarded && !(legal || notes || inbox || suggesting || reporting || finding || ask || ai || updating) && (
+        <InboxGuide
+          onOpen={() => openInbox("opened")}
+          onClose={() => {
+            localStorage.setItem(GUIDE, "1");
+            setGuide("done");
+          }}
+        />
+      )}
+      {inbox && mail && <Inbox mail={mail} guide={guide === "opened"} onMail={onMail} reload={readMail} onClose={() => (setInbox(false), setGuide("done"))} />}
       {suggesting && <Suggest onClose={() => setSuggesting(false)} />}
       {reporting && <Report start={reporting} repo={boot.repo} version={boot.version} onClose={() => setReporting(null)} />}
       {finding && <Finder onClose={() => setFinding(false)} />}

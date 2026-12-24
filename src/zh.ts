@@ -1802,6 +1802,10 @@ export const zh: Record<string, string> = {
   // 收件箱
   "Inbox": "收件箱",
   "Open inbox": "打开收件箱",
+  "Your reports have an inbox now": "你的报告现在有收件箱了",
+  "You sent a report or an idea before. Here you see how it stands, read answers from Palm's developer, and write back.": "你之前发送过报告或建议。在这里可以查看处理情况、阅读 Palm 开发者的回复并回信。",
+  "Choose a report to read the answers and write back. A number on Inbox in the side bar means there is a new answer.": "选择一份报告即可阅读回复并回信。侧边栏「收件箱」上的数字表示有新回复。",
+  "Got it": "知道了",
   "Palm's developer answered you.": "Palm 的开发者回复了你。",
   "1 new answer": "1 条新回复",
   "{n} new answers": "{n} 条新回复",

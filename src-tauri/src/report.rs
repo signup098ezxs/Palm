@@ -81,6 +81,38 @@ pub struct Sent {
     pub fingerprint: String,
 }
 
+/// What Palm's developer and the user wrote to each other about one report.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Chat {
+    pub key: String,
+    pub id: String,
+    pub status: String,
+    pub fixed_in: String,
+    pub messages: Vec<Message>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Message {
+    n: u64,
+    at: String,
+    /// From Palm's developer.
+    dev: bool,
+    text: String,
+    /// When the other side opened it; empty until then.
+    seen: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Mail {
+    /// Newest first.
+    sent: Vec<Sent>,
+    chats: Vec<Chat>,
+    /// Why there are no chats.
+    error: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Reports {
@@ -359,6 +391,35 @@ async fn deliver(s: &App, url: &str, m: &Made) -> Result<Sent> {
     }
 }
 
+/// Ask the inbox about the user's own reports. The key of each, made on this PC, opens that one only.
+async fn chats(client: &reqwest::Client, url: &str, what: &str, body: Value) -> Result<Vec<Chat>> {
+    #[derive(Deserialize)]
+    struct Got {
+        chats: Vec<Chat>,
+    }
+    ensure!(!url.is_empty(), "This Palm has no report inbox.");
+    let r = client.post(format!("{url}/v1/chats{what}")).timeout(Duration::from_secs(30)).json(&body).send().await.ok().context("The report inbox could not be reached.")?;
+    match r.status().as_u16() {
+        200 => Ok(r.json::<Got>().await.ok().context("The report inbox is not answering right now.")?.chats),
+        404 => bail!("The report inbox no longer has this report."),
+        409 => bail!("There are too many messages about this report. Send a new report instead."),
+        429 => bail!("Too many messages. Try again in a minute."),
+        _ => bail!("The report inbox is not answering right now."),
+    }
+}
+
+async fn chat(s: &App, what: &str, body: Value) -> Result<Chat> {
+    chats(&s.net.client, &inbox(), what, body).await?.pop().context("The report inbox no longer has this report.")
+}
+
+async fn mail(s: &App, url: &str) -> Mail {
+    let sent = sent(&s.data);
+    // Nothing sent, nothing to ask.
+    let got = if sent.is_empty() { Ok(vec![]) } else { chats(&s.net.client, url, "", json!({"keys": sent.iter().map(|r| &r.key).collect::<Vec<_>>()})).await };
+    let (chats, error) = got.map_or_else(|e| (vec![], Some(format!("{e:#}"))), |c| (c, None));
+    Mail { sent, chats, error }
+}
+
 /// Send what waits. The user already said yes to each of these.
 pub async fn send_waiting(s: &App) -> usize {
     let url = inbox();
@@ -422,6 +483,21 @@ pub fn report_make(s: Tauri<App>, draft: Draft, window: Vec<String>) -> Made {
 #[tauri::command]
 pub async fn report_send(s: Tauri<'_, App>, report: Made) -> Res<Sent> {
     deliver(&s, &inbox(), &tidy(report)).await.map_err(text)
+}
+
+#[tauri::command]
+pub async fn report_mail(s: Tauri<'_, App>) -> Res<Mail> {
+    Ok(mail(&s, &inbox()).await)
+}
+
+#[tauri::command]
+pub async fn report_answer(s: Tauri<'_, App>, key: String, text: String) -> Res<Chat> {
+    chat(&s, "/send", json!({"key": key, "text": cut(&clean(&text), 2000)})).await.map_err(app::text)
+}
+
+#[tauri::command]
+pub async fn report_seen(s: Tauri<'_, App>, key: String, upto: u64) -> Res<Chat> {
+    chat(&s, "/seen", json!({"key": key, "upto": upto})).await.map_err(app::text)
 }
 
 #[tauri::command]
@@ -589,6 +665,13 @@ mod tests {
         assert_eq!((id.as_str(), waiting(&s.data).len(), sent(&s.data).len()), ("P-22222222", 0, 1));
         assert!(deliver(&s, &answer("400 Bad", r#"{"error":"title is missing"}"#), &m).await.unwrap_err().to_string().contains("title is missing"));
         assert!(waiting(&s.data).is_empty(), "one that is refused never works later");
+        // Its answers come with it. Without a connection the user still sees what was sent.
+        let m = mail(&s, &answer("200 OK", r#"{"chats":[{"key":"k","id":"P-22222222","status":"new","fixedIn":"","messages":[{"n":3,"at":"x","dev":true,"text":"Hi","seen":""}]}]}"#)).await;
+        assert_eq!((m.sent.len(), m.chats[0].messages[0].text.as_str(), m.error), (1, "Hi", None));
+        for url in ["http://127.0.0.1:1".to_owned(), answer("401 No", "{}"), answer("200 OK", "<html>")] {
+            let m = mail(&s, &url).await;
+            assert!(m.sent.len() == 1 && m.chats.is_empty() && m.error.is_some());
+        }
         assert!(outbox(&s.data, "../../settings").is_err() && outbox(&s.data, &"/".repeat(32)).is_err());
     }
 }

@@ -75,7 +75,7 @@ export function Report({ start, repo, version, onClose }: { start: Partial<Draft
           <p>
             {t("Its number is")} <b className="log">{sent.id}</b>
           </p>
-          <p className="soft">{t("Name this number if you ask about the problem. You find it again in Settings, About Palm.")}</p>
+          <p className="soft">{t("An answer appears in Inbox, in the side bar.")}</p>
           <Button icon={<Copy size={15} />} onClick={() => void navigator.clipboard.writeText(sent.id)}>
             {t("Copy")}
           </Button>

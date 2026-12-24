@@ -222,6 +222,8 @@ When an install runs into a problem, "Ask an AI" prepares a request with what yo
 
 **Suggest a feature**, the light bulb in the side bar, sends an idea to the same place. Only your text and the versions of Palm, Windows and your runner go with it.
 
+**Inbox**, in the side bar once you have sent something, shows your reports and ideas with the answers to them. You can write back, and both sides see whether a message was read. Palm asks for answers when it starts and every ten minutes, and sends only the random keys it made for your own reports. Your messages are cleaned the same way as a report.
+
 How the inbox works and how to set one up is in [reports/README.md](reports/README.md).
 
 </details>

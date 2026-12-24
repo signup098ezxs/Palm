@@ -4765,6 +4765,74 @@ textarea {
   color: var(--soft);
 }
 
+/* Inbox: the reports sent from this PC, and the chat about each. */
+.mail {
+  display: grid;
+  gap: 8px;
+}
+.mail button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+  width: 100%;
+  padding: 11px 14px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff0a;
+}
+.mail button:hover {
+  background: #ffffff14;
+}
+.mail b {
+  overflow-wrap: anywhere;
+}
+.mail small,
+.chat small {
+  color: var(--soft);
+}
+.mail small {
+  grid-column: 1;
+}
+.mail i {
+  grid-area: 1 / 2 / 3;
+  padding: 3px 10px;
+  font-size: 0.85em;
+  font-style: normal;
+  font-weight: 600;
+  color: #17060d;
+  border-radius: 99px;
+  background: var(--accent);
+}
+.chat {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+.chat li {
+  justify-self: start;
+  max-width: 85%;
+}
+.chat p {
+  margin: 0 0 3px;
+  padding: 9px 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 14px 4px;
+  background: #ffffff12;
+}
+.chat .own {
+  justify-self: end;
+  text-align: right;
+}
+.chat .own p {
+  text-align: left;
+  border-radius: 14px 14px 4px;
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
 /* Discover: the Mods of the week, one calm strip above the list. */
 .week {
   position: relative;

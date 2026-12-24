@@ -14,14 +14,15 @@ export function d1(file = ":memory:") {
     bind: (...v) => prepare(sql, v.map((x) => (x instanceof ArrayBuffer ? new Uint8Array(x) : x))),
     all: async () => ({ results: db.prepare(sql).all(...values) }),
     first: async () => db.prepare(sql).get(...values) ?? null,
-    run: () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }),
+    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }),
   });
   return {
     prepare,
     batch: async (all) => {
       db.exec("BEGIN");
       try {
-        const done = all.map((s) => s.run());
+        const done = [];
+        for (const s of all) done.push(await s.run());
         db.exec("COMMIT");
         return done;
       } catch (e) {

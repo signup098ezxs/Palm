@@ -34,6 +34,7 @@ export function Suggest({ onClose }: { onClose: () => void }) {
           <p>
             {t("Its number is")} <b className="log">{sent.id}</b>
           </p>
+          <p className="soft">{t("An answer appears in Inbox, in the side bar.")}</p>
         </div>
       </Modal>
     );

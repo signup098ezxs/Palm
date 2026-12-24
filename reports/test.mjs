@@ -60,6 +60,41 @@ try {
   assert.equal((await call(`v1/reports/${id}`, "PATCH", { status: "nope" }))[0], 400);
   assert.equal((await call("v1/reports/P-22222222", "PATCH", { status: "new" }))[0], 404);
 
+  // The developer and the sender write to each other, and each sees whether the other has read it.
+  const mine = String(1).padStart(32, "0");
+  const about = async (what, more) => call(`v1/chats${what}`, "POST", more, null);
+  const chat = async () => (await about("", { keys: [mine, "f".repeat(32)] }))[1].chats;
+  const row = async () => (await call("v1/reports"))[1].reports.find((r) => r.id === id);
+  assert.deepEqual(await chat(), [{ id, key: mine, status: "new", fixedIn: "", messages: [] }]);
+  assert.equal((await row()).answerSeen, null);
+  assert.equal((await call(`v1/reports/${id}/messages`, "POST", { text: "Try\u001b this\nplease" }))[0], 200);
+  await call(`v1/reports/${id}/messages`, "POST", { text: "Try\u001b this\nplease" });
+  let [{ messages }] = await chat();
+  assert.deepEqual(messages.map((m) => [m.dev, m.text, m.seen]), [[true, "Try this\nplease", ""]], "sent twice, kept once");
+  assert.equal((await row()).answerSeen, "");
+  await about("/seen", { key: mine, upto: messages[0].n - 1 });
+  assert.equal((await row()).answerSeen, "", "only what was shown counts as read");
+  await about("/seen", { key: mine, upto: messages[0].n });
+  assert.match((await row()).answerSeen, /^20/);
+  await call(`v1/reports/${id}`, "PATCH", { status: "closed" });
+  [, { chats: [{ messages }] }] = await about("/send", { key: mine, text: "It works" });
+  assert.deepEqual(messages.map((m) => [m.dev, m.text]), [[true, "Try this\nplease"], [false, "It works"]]);
+  assert.equal((await row()).unread, 1);
+  assert.ok((await call("v1/reports?status=open"))[1].reports.some((r) => r.id === id), "a new message brings a closed report back");
+  await call(`v1/reports/${id}/seen`, "POST", { upto: messages[1].n });
+  assert.equal((await row()).unread, 0);
+  assert.match((await chat())[0].messages[1].seen, /^20/);
+  await call(`v1/reports/${id}`, "PATCH", { status: "new" });
+  // Nobody writes or reads without the key of that report, or the developer's.
+  for (const what of ["/send", "/seen"]) for (const key of ["f".repeat(32), "", null, id]) assert.equal((await about(what, { key, text: "x", upto: 9 }))[0], 404);
+  for (const what of ["messages", "seen"]) assert.equal((await call(`v1/reports/${id}/${what}`, "POST", { text: "x" }, mine))[0], 401);
+  assert.deepEqual((await about("", { keys: [id, ""] }))[1].chats, []);
+  assert.equal((await about("", { keys: Array(51).fill("x") }))[0], 400);
+  assert.equal((await about("/send", { key: mine, text: "  " }))[0], 400);
+  env.LIMIT = { limit: async () => ({ success: false }) };
+  assert.equal((await about("/send", { key: mine, text: "again" }))[0], 429);
+  delete env.LIMIT;
+
   // The same through the command Claude Code uses.
   const config = join(dir, "config.json");
   writeFileSync(config, JSON.stringify({ url, key: KEY }));
@@ -72,6 +107,8 @@ try {
     assert.equal(readFileSync(join(kept, "application.log"), "utf8"), "line one\nüñ 中文");
     assert.equal(JSON.parse(readFileSync(join(kept, "summary.json"), "utf8")).title, "It broke");
     assert.match(await run("set", id, "--status", "resolved", "--fix", "abc123", "--fixed-in", "1.0.0", "--note", "a note"), /resolved, fixed by abc123 in 1\.0\.0, 1 notes/);
+    assert.match(await run("reply", id, "--text", "Fixed"), /answered, 3 messages/);
+    assert.match(await run("list", "--status", "all"), /reply not read yet/);
     assert.match(await run("groups"), /2 reports, 1 open {2}install {2}Palm (0\.9\.10, 0\.9\.9|0\.9\.9, 0\.9\.10)[\s\S]*fixed: abc123 in 1\.0\.0/);
     assert.doesNotMatch(await run("list"), new RegExp(id));
     await assert.rejects(run("delete", id), /--yes/);
@@ -81,6 +118,7 @@ try {
     rmSync(kept, { recursive: true, force: true });
   }
   assert.equal((await call(`v1/reports/${id}`))[0], 404);
+  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS n FROM messages").first()).n, 0, "a deleted report takes its messages along");
   writeFileSync(config, JSON.stringify({ url, key: "wrong" }));
   await assert.rejects(run("list"), /401/);
 

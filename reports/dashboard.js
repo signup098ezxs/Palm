@@ -71,7 +71,7 @@ async function load() {
     const b = el("button", "", { type: "button", onclick: guard(() => show(r.id)) });
     b.dataset.id = r.id;
     if (r.id === open) b.setAttribute("aria-current", "true");
-    b.append(el("b", r.title), el("small", CATS[r.category] + " · Palm " + r.version + " · " + NAMES[r.status] + (r.same > 1 ? " · same error " + r.same + " times" : "")), el("small", r.id + " · " + when(r.at)));
+    b.append(el("b", r.title), el("small", CATS[r.category] + " · Palm " + r.version + " · " + NAMES[r.status] + (r.same > 1 ? " · same error " + r.same + " times" : "") + (r.unread ? " · " + r.unread + " new messages" : r.answerSeen ? " · reply read" : r.answerSeen === "" ? " · reply not read yet" : "")), el("small", r.id + " · " + when(r.at)));
     return b;
   }));
   if (!got.reports.length) $("list").append(el("p", "No reports match.", { className: "soft" }));
@@ -94,6 +94,15 @@ async function show(id) {
     const a = el("a", "", { download: r.id + ".json", href: URL.createObjectURL(new Blob([JSON.stringify(r, null, 2)], { type: "application/json" })) });
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   } }));
+  box.append(el("h3", "Conversation"));
+  for (const m of r.messages) box.append(el("p", (m.dev ? "You" : "User") + " · " + when(m.at) + (m.dev ? (m.seen ? " · read" : " · not read yet") : "") + "\n" + m.text, { className: "text" }));
+  const reply = el("textarea", "", { ariaLabel: "Reply", placeholder: "Reply. The user sees it in Palm's inbox.", maxLength: 2000 });
+  box.append(reply, el("button", "Reply", { type: "button", className: "main", onclick: guard(async () => {
+    await call("reports/" + id + "/messages", { method: "POST", body: JSON.stringify({ text: reply.value }) });
+    await load(); await show(id);
+  }) }));
+  const unread = r.messages.filter((m) => !m.dev && !m.seen).at(-1);
+  if (unread) await call("reports/" + id + "/seen", { method: "POST", body: JSON.stringify({ upto: unread.n }) });
   box.append(el("h3", "Status"));
   const set = el("select", "", { ariaLabel: "Status" });
   for (const k in NAMES) set.append(new Option(NAMES[k], k));

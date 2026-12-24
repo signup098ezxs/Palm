@@ -3480,7 +3480,7 @@ pub fn run() {
             start_game, save_list, save_now, save_restore, save_forget, mod_sets, set_action, last_crash,
             options_list, options_read, options_write, browser_files, palm_notes, notes_seen, add_target, set_runner_test, forget_target, copy_preview, copy_mods, copy_undo, game_mods, move_preview, move_runner, move_undo, move_keep, share_saves, runner_saves, saves_missing_mods, import_saves,
             github_state, github_sign_in, github_sign_out, github_device_start, github_device_wait, github_device_cancel, ai_context,
-            report::report_state, report::report_make, report::report_send, report::report_retry, report::report_drop, report::report_save
+            report::report_state, report::report_make, report::report_send, report::report_mail, report::report_answer, report::report_seen, report::report_retry, report::report_drop, report::report_save
         ])
         .run(context)
         .expect("Palm could not start");

@@ -28,3 +28,14 @@ CREATE TABLE IF NOT EXISTS bundles (id TEXT PRIMARY KEY, files BLOB NOT NULL);
 
 CREATE TABLE IF NOT EXISTS notes (id TEXT NOT NULL, at TEXT NOT NULL, text TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS notes_id ON notes (id);
+
+-- What the developer and the sender of a report write to each other. The sender shows the report's key.
+CREATE TABLE IF NOT EXISTS messages (
+  n INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL,
+  at TEXT NOT NULL,
+  dev INTEGER NOT NULL, -- 1 from the developer, 0 from the sender
+  text TEXT NOT NULL,
+  seen TEXT NOT NULL DEFAULT '' -- when the other side opened it
+);
+CREATE INDEX IF NOT EXISTS messages_id ON messages (id);

@@ -443,6 +443,10 @@ export const api = {
   reportMake: (draft: Draft, window: string[]) => invoke<Made>("report_make", { draft, window }),
   reportSend: (report: Made) => invoke<Sent>("report_send", { report }),
   /** Send what waits. Returns how many still wait. */
+  /** What was sent from this PC, with the answers when the inbox can be reached. */
+  reportMail: () => invoke<Mail>("report_mail"),
+  reportAnswer: (key: string, text: string) => invoke<Chat>("report_answer", { key, text }),
+  reportSeen: (key: string, upto: number) => invoke<Chat>("report_seen", { key, upto }),
   reportRetry: () => invoke<number>("report_retry"),
   reportDrop: (key: string) => invoke<void>("report_drop", { key }),
   reportSave: (report: Made) => invoke<string>("report_save", { report }),
@@ -514,4 +518,8 @@ export type Draft = { key: string; title: string; category: string; description:
 /** A finished report, ready to look through and send. */
 export type Made = Draft & { version: string; build: string; os: string; runner: string; fingerprint: string; files: Record<string, string> };
 export type Sent = { key: string; id: string; at: string; title: string; version: string; fingerprint: string };
+/** One report's messages; `dev` are from Palm's developer, `seen` says when the other side opened it. */
+export type Chat = { key: string; id: string; status: string; fixedIn: string; messages: { n: number; at: string; dev: boolean; text: string; seen: string }[] };
+export type Mail = { sent: Sent[]; chats: Chat[]; error: string | null };
+export const unread = (c: Chat) => c.messages.filter((m) => m.dev && !m.seen).length;
 export type Reports = { /** An inbox is set up for this Palm. */ ready: boolean; sent: Sent[]; waiting: Sent[]; /** The error Palm itself stopped at last time. */ crash: string | null };

@@ -14,6 +14,7 @@ const HELP = `node scripts/reports.mjs <command>
   fetch                 the same for every new report
   groups                the same errors together, with their Palm versions and fixes
   set <id>... [--status s] [--note text] [--fix commit] [--fixed-in version]
+  reply <id> --text "..."  write to whoever sent it; they read it in Palm's inbox. Only with the user's yes
   delete <id> --yes     for good, when a user asks for it
   setup <address>       make a developer key and keep it with the address in your user folder
   key                   print the key, for: node scripts/reports.mjs key | npx wrangler secret put DEV_KEY`;
@@ -61,7 +62,7 @@ async function save(id) {
 
 const { values: o, positionals: [command, ...ids] } = parseArgs({
   allowPositionals: true,
-  options: Object.fromEntries([...["status", "category", "version", "search", "note", "fix", "fixed-in"].map((k) => [k, { type: "string" }]), ["yes", { type: "boolean" }]]),
+  options: Object.fromEntries([...["status", "category", "version", "search", "note", "fix", "fixed-in", "text"].map((k) => [k, { type: "string" }]), ["yes", { type: "boolean" }]]),
 });
 const want = () => (ids.length && ids.every((i) => ID.test(i)) ? ids : stop("Give the ID of a report, such as P-7K3M9QX2."));
 const query = () => new URLSearchParams(Object.entries({ status: o.status === "all" ? "" : (o.status ?? "open"), category: o.category, version: o.version, q: o.search }).filter(([, v]) => v));
@@ -70,7 +71,7 @@ const commands = {
   async list() {
     const { reports } = await call(`reports?${query()}`);
     for (const r of reports) {
-      console.log(`${r.id}  ${r.at.slice(0, 16).replace("T", " ")}  ${r.status}  ${r.category}  Palm ${line(r.version, 40)}  ${line(r.runner, 40)}${r.same > 1 ? `  same error x${r.same} (${r.fingerprint})` : ""}\n    ${line(r.title)}`);
+      console.log(`${r.id}  ${r.at.slice(0, 16).replace("T", " ")}  ${r.status}  ${r.category}  Palm ${line(r.version, 40)}  ${line(r.runner, 40)}${r.same > 1 ? `  same error x${r.same} (${r.fingerprint})` : ""}${r.unread ? `  ${r.unread} new messages` : r.answerSeen ? "  reply read" : r.answerSeen === "" ? "  reply not read yet" : ""}\n    ${line(r.title)}`);
       if (r.error) console.log(`    error: ${line(r.error)}`);
     }
     console.log(`${reports.length} reports`);
@@ -96,6 +97,11 @@ const commands = {
       const r = await call(`reports/${id}`, "PATCH", { status: o.status, note: o.note, fix: o.fix, fixedIn: o["fixed-in"] });
       console.log(`${id} ${r.status}${r.fix && `, fixed by ${line(r.fix)}`}${r.fixed_in && ` in ${line(r.fixed_in)}`}, ${r.notes.length} notes`);
     }
+  },
+  async reply() {
+    const [id] = want();
+    const { messages } = await call(`reports/${id}/messages`, "POST", { text: o.text ?? "" });
+    console.log(`${id} answered, ${messages.length} messages`);
   },
   async delete() {
     const [id] = want();

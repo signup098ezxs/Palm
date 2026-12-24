@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ArrowUpCircle, Check, CircleHelp, Compass, Cpu, Download, House, Keyboard, Lightbulb, ScrollText, Layers, Minus, Play, Search, Settings as Gear, Square, TriangleAlert, X } from "lucide-react";
-import { api, MOD_FILES, pickLauncher, versionText, type Boot, type Catalogue, type Draft, type Installed, type Item, type Updates, type Word, VICEHOOK, VISE } from "./api";
+import { ArrowUpCircle, Check, CircleHelp, Compass, Cpu, Download, House, Inbox as Tray, Keyboard, Lightbulb, ScrollText, Layers, Minus, Play, Search, Settings as Gear, Square, TriangleAlert, X } from "lucide-react";
+import { api, MOD_FILES, pickLauncher, unread, versionText, type Boot, type Catalogue, type Chat, type Draft, type Installed, type Item, type Mail, type Updates, type Word, VICEHOOK, VISE } from "./api";
 import { again, useInstaller, type Failed } from "./install";
 import { en, resolve, setLang, t, tn, tr } from "./i18n";
 import { play, press, setSounds } from "./sound";
@@ -27,6 +27,7 @@ import { Runners } from "./pages/Runners";
 import { AskAi, type AiCase } from "./pages/AskAi";
 import { Report } from "./pages/Report";
 import { Suggest } from "./pages/Suggest";
+import { Inbox } from "./pages/Inbox";
 import { note, reported } from "./problems";
 
 // The look chosen last time, so the start screen has it before the settings are read.
@@ -108,6 +109,9 @@ export function App() {
   const [toasts, setToasts] = useState<{ id: number; text: string; bad?: boolean; leaving?: boolean; action?: Action; report?: Partial<Draft> }[]>([]);
   const [reporting, setReporting] = useState<Partial<Draft> | null>(null);
   const [suggesting, setSuggesting] = useState(false);
+  const [mail, setMail] = useState<Mail | null>(null);
+  const [inbox, setInbox] = useState(false);
+  const told = useRef(0);
   const version = boot?.version ?? "";
   const versionRef = useRef(version);
   versionRef.current = version;
@@ -239,6 +243,29 @@ export function App() {
       void off.then((f) => f());
     };
   }, [toast]);
+
+  // Answers to the user's reports: looked for at the start, after sending one, and now and then.
+  const readMail = useCallback(
+    () =>
+      void api.reportMail().then((m) => {
+        // Without a connection the answers already here stay.
+        setMail((old) => (m.error && old ? { ...m, chats: old.chats } : m));
+        if (m.error) return;
+        // Messages are numbered through, so a higher number is one not told yet.
+        const n = Math.max(0, ...m.chats.flatMap((c) => c.messages.filter((x) => x.dev && !x.seen).map((x) => x.n)));
+        if (n > told.current) toast(t("Palm's developer answered you."), false, { label: t("Open inbox"), run: () => setInbox(true) });
+        told.current = Math.max(told.current, n);
+      }, () => {}),
+    [toast],
+  );
+  const onMail = useCallback((chat: Chat) => setMail((m) => m && { ...m, chats: m.chats.map((c) => (c.key === chat.key ? chat : c)) }), []);
+  const started = !!boot;
+  useEffect(() => {
+    if (!started || reporting || suggesting) return;
+    readMail();
+    const timer = setInterval(readMail, 10 * 60_000);
+    return () => clearInterval(timer);
+  }, [started, !!reporting, suggesting, readMail]);
 
   // Before the press does its work: a switch still shows what it was.
   useEffect(() => {
@@ -516,6 +543,7 @@ export function App() {
 
   const active = items.filter((i) => i.state === "active" || i.state === "queued").length;
   const rail = !boot.settings.classicLayout;
+  const answers = mail?.chats.reduce((all, c) => all + unread(c), 0) ?? 0;
   const count: Partial<Record<Page, number>> = { downloads: active,
     // Every update that waits: mods, mods kept at their version, and VISE or ViceHook put there by hand.
     installed: Object.keys(live?.updates ?? {}).length + Object.keys(live?.kept ?? {}).length,
@@ -607,6 +635,13 @@ export function App() {
                   {wide && <span>{playLabel(boot)}</span>}
                 </button>
               )}
+              {!!mail?.sent.length && (
+                <button type="button" aria-label={t("Inbox")} title={answers ? `${t("Inbox")}: ${tn(answers, "1 new answer", "{n} new answers")}` : t("Inbox")} onClick={() => setInbox(true)}>
+                  <Tray size={21} />
+                  {wide && <span>{t("Inbox")}</span>}
+                  {!!answers && <i aria-label={tn(answers, "1 new answer", "{n} new answers")}>{answers}</i>}
+                </button>
+              )}
               <button type="button" aria-label={t("Suggest a feature")} title={t("Suggest a feature")} onClick={store.suggest}>
                 <Lightbulb size={21} />
                 {wide && <span>{t("Suggest a feature")}</span>}
@@ -675,6 +710,13 @@ export function App() {
                 <span>{playLabel(boot)}</span>
               </Button>
             )}
+            {!!mail?.sent.length && (
+              <button type="button" onClick={() => setInbox(true)}>
+                <Tray size={19} />
+                <span>{t("Inbox")}</span>
+                {!!answers && <i aria-label={tn(answers, "1 new answer", "{n} new answers")}>{answers}</i>}
+              </button>
+            )}
             <button type="button" onClick={store.suggest}>
               <Lightbulb size={19} />
               <span>{t("Suggest a feature")}</span>
@@ -739,6 +781,7 @@ export function App() {
       )}
       {ask && <AskDialog key={ask.review?.token ?? ask.uid} ask={ask} />}
       {ai && <AskAi c={ai} onClose={() => setAi(null)} />}
+      {inbox && mail && <Inbox mail={mail} onMail={onMail} reload={readMail} onClose={() => setInbox(false)} />}
       {suggesting && <Suggest onClose={() => setSuggesting(false)} />}
       {reporting && <Report start={reporting} repo={boot.repo} version={boot.version} onClose={() => setReporting(null)} />}
       {finding && <Finder onClose={() => setFinding(false)} />}

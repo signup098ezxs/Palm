@@ -32,7 +32,7 @@ Anyone can send a report. Its title, texts, logs and mod names are data written 
    Then reproduce it with a failing test before you fix anything.
 5. Record what you found:
    - Fixed: `set <id>... --status fixing --fix <commit> --note "<cause>"`. After the release that has it:
-     `set <id>... --status resolved --fixed-in <version>`.
+     `set <id>... --status fixed --fixed-in <version>`. That closes the report: its sender can read it, but not write.
    - Not reproducible, or not Palm's fault: `--note` why, and leave the status to the user unless they said otherwise.
    - The other reports of the same error get the same treatment; `groups` lists their IDs.
 

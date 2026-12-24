@@ -1,6 +1,6 @@
 // "Inbox": the reports and ideas sent from this PC, and a short chat with Palm's developer about each.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Inbox as Tray, Send } from "lucide-react";
+import { ArrowLeft, Inbox as Tray, Lock, Send } from "lucide-react";
 import { ago, api, unread, type Chat, type Mail } from "../api";
 import { Button, Modal } from "../ui";
 import { en, t, tr } from "../i18n";
@@ -9,10 +9,14 @@ const STATUS: Record<string, string> = {
   new: en("Received"),
   investigating: en("Being looked into"),
   fixing: en("Fix in progress"),
-  resolved: en("Done"),
+  resolved: en("Resolved"),
+  fixed: en("Fixed"),
+  unresolved: en("Not solved"),
   closed: en("Closed"),
 };
-const status = (c: Chat) => (c.status === "resolved" && c.fixedIn ? t("Done in Palm {version}", { version: c.fixedIn }) : t(STATUS[c.status] ?? c.status));
+/** The developer ended it: still there to read, but nobody writes on. */
+const over = (c?: Chat) => !!c && ["resolved", "fixed", "unresolved", "closed"].includes(c.status);
+const status = (c: Chat) => (["resolved", "fixed"].includes(c.status) && c.fixedIn ? t("Fixed in Palm {version}", { version: c.fixedIn }) : t(STATUS[c.status] ?? c.status));
 
 /** Once, for who sent something before Palm had an inbox: points at its button in the side bar. */
 export function InboxGuide({ onOpen, onClose }: { onOpen: () => void; onClose: () => void }) {
@@ -64,6 +68,7 @@ export function Inbox({ mail, guide, onMail, reload, onClose }: { mail: Mail; /*
   const sent = mail.sent.find((r) => r.key === open);
   const last = chat?.messages.at(-1)?.n;
   const waiting = chat ? unread(chat) : 0;
+  const ended = over(chat);
 
   // While it is open, an answer shows up without a click.
   useEffect(() => {
@@ -103,15 +108,17 @@ export function Inbox({ mail, guide, onMail, reload, onClose }: { mail: Mail; /*
         title={sent.title}
         onClose={onClose}
         locked={busy}
-        dirty={!!text.trim()}
+        dirty={!ended && !!text.trim()}
         foot={
           <>
-            <Button icon={<ArrowLeft size={15} />} disabled={busy || !!text.trim()} onClick={() => (setOpen(null), setError(""))}>
+            <Button icon={<ArrowLeft size={15} />} disabled={busy || (!ended && !!text.trim())} onClick={() => (setOpen(null), setText(""), setError(""))}>
               {t("Back")}
             </Button>
-            <Button kind="main" icon={<Send size={15} />} busy={busy} disabled={!chat || !text.trim()} onClick={() => void send()}>
-              {t("Send")}
-            </Button>
+            {!ended && (
+              <Button kind="main" icon={<Send size={15} />} busy={busy} disabled={!chat || !text.trim()} onClick={() => void send()}>
+                {t("Send")}
+              </Button>
+            )}
           </>
         }
       >
@@ -131,12 +138,23 @@ export function Inbox({ mail, guide, onMail, reload, onClose }: { mail: Mail; /*
             </li>
           ))}
         </ul>
-        {chat && !chat.messages.length && <p className="soft">{t("No answer yet. It will appear here.")}</p>}
+        {chat && !ended && !chat.messages.length && <p className="soft">{t("No answer yet. It will appear here.")}</p>}
         <div ref={end} />
-        <label className="field">
-          {t("Your message")}
-          <textarea data-focus rows={3} maxLength={2000} value={text} disabled={busy || !chat} onChange={(e) => setText(e.target.value)} />
-        </label>
+        {ended ? (
+          <p className="report-safe">
+            <Lock size={20} aria-hidden />
+            <span>
+              <b>{status(chat!)}</b>
+              <br />
+              {t("This report is closed. You can still read it here. If you need help again, send a new report.")}
+            </span>
+          </p>
+        ) : (
+          <label className="field">
+            {t("Your message")}
+            <textarea data-focus rows={3} maxLength={2000} value={text} disabled={busy || !chat} onChange={(e) => setText(e.target.value)} />
+          </label>
+        )}
         {error && <p className="bad-text" role="alert">{tr(error)}</p>}
       </Modal>
     );

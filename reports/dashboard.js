@@ -34,7 +34,7 @@ textarea { width: 100%; min-height: 70px; } summary { cursor: pointer; padding: 
 <div id="app" hidden>
 <div class="bar">
 <input id="q" type="search" aria-label="Search" placeholder="Search title, text, error or ID">
-<select id="status" aria-label="Status"><option value="open">Open</option><option value="">All</option><option value="new">New</option><option value="investigating">Investigating</option><option value="fixing">Fix in progress</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select>
+<select id="status" aria-label="Status"><option value="open">Open</option><option value="">All</option><option value="new">New</option><option value="investigating">Investigating</option><option value="fixing">Fix in progress</option><option value="resolved">Resolved</option><option value="fixed">Fixed</option><option value="unresolved">Unresolved</option><option value="closed">Closed</option></select>
 <select id="category" aria-label="Category"><option value="">All categories</option></select>
 <select id="version" aria-label="Palm version"><option value="">All versions</option></select>
 <button id="out" type="button">Forget key</button>
@@ -45,7 +45,7 @@ textarea { width: 100%; min-height: 70px; } summary { cursor: pointer; padding: 
 <script nonce="NONCE">
 "use strict";
 const $ = (id) => document.getElementById(id);
-const NAMES = { new: "New", investigating: "Investigating", fixing: "Fix in progress", resolved: "Resolved", closed: "Closed" };
+const NAMES = { new: "New", investigating: "Investigating", fixing: "Fix in progress", resolved: "Resolved", fixed: "Fixed", unresolved: "Unresolved", closed: "Closed" };
 const CATS = { crash: "Application crash", install: "Mod installation", download: "Download", runner: "Runner", compatibility: "Compatibility", ui: "Interface", performance: "Performance", other: "Other", idea: "Feature suggestion" };
 for (const k in CATS) $("category").append(new Option(CATS[k], k));
 let open = "", asked = 0;
@@ -103,7 +103,7 @@ async function show(id) {
   }) }));
   const unread = r.messages.filter((m) => !m.dev && !m.seen).at(-1);
   if (unread) await call("reports/" + id + "/seen", { method: "POST", body: JSON.stringify({ upto: unread.n }) });
-  box.append(el("h3", "Status"));
+  box.append(el("h3", "Status"), el("p", "Resolved, Fixed, Unresolved and Closed end the conversation: the user can read it, but not write."));
   const set = el("select", "", { ariaLabel: "Status" });
   for (const k in NAMES) set.append(new Option(NAMES[k], k));
   set.value = r.status;

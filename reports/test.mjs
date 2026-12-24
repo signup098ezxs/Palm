@@ -76,11 +76,18 @@ try {
   assert.equal((await row()).answerSeen, "", "only what was shown counts as read");
   await about("/seen", { key: mine, upto: messages[0].n });
   assert.match((await row()).answerSeen, /^20/);
-  await call(`v1/reports/${id}`, "PATCH", { status: "closed" });
+  for (const status of ["resolved", "fixed", "unresolved", "closed"]) {
+    await call(`v1/reports/${id}`, "PATCH", { status });
+    assert.equal((await about("/send", { key: mine, text: "It works" }))[0], 409, `${status} ends the conversation`);
+    assert.deepEqual([(await chat())[0].status, (await chat())[0].messages.length], [status, 1], "still there to read");
+    assert.ok(!(await call("v1/reports?status=open"))[1].reports.some((r) => r.id === id));
+  }
+  await call(`v1/reports/${id}`, "PATCH", { status: "investigating" });
   [, { chats: [{ messages }] }] = await about("/send", { key: mine, text: "It works" });
+  await call(`v1/reports/${id}`, "PATCH", { status: "closed" });
   assert.deepEqual(messages.map((m) => [m.dev, m.text]), [[true, "Try this\nplease"], [false, "It works"]]);
   assert.equal((await row()).unread, 1);
-  assert.ok((await call("v1/reports?status=open"))[1].reports.some((r) => r.id === id), "a new message brings a closed report back");
+  assert.ok((await call("v1/reports?status=open"))[1].reports.some((r) => r.id === id), "a message not read yet keeps a closed report up");
   await call(`v1/reports/${id}/seen`, "POST", { upto: messages[1].n });
   assert.equal((await row()).unread, 0);
   assert.match((await chat())[0].messages[1].seen, /^20/);

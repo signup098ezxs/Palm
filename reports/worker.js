@@ -5,8 +5,10 @@ import { page } from "./dashboard.js";
 
 const CATEGORIES = ["crash", "install", "download", "runner", "compatibility", "ui", "performance", "other", "idea"];
 const FREQUENCIES = ["once", "sometimes", "always"];
-const STATUSES = ["new", "investigating", "fixing", "resolved", "closed"];
-const OPEN = "('new', 'investigating', 'fixing')";
+const GOING = ["new", "investigating", "fixing"];
+/** Any other status closes a report: its sender can read it, but writes no more. */
+const STATUSES = [...GOING, "resolved", "fixed", "unresolved", "closed"];
+const OPEN = `(${GOING.map((s) => `'${s}'`).join(", ")})`;
 /** The longest text of each field. */
 const TEXTS = { title: 140, description: 4000, steps: 4000, expected: 2000, actual: 2000, version: 40, build: 40, os: 120, runner: 120, error: 4000 };
 /** The longest body; a D1 row holds 2 MB. */
@@ -144,7 +146,7 @@ async function groups(env) {
     if (!all.has(r.fingerprint)) all.set(r.fingerprint, { fingerprint: r.fingerprint, title: r.title, error: r.error, category: r.category, count: 0, open: 0, first: r.at, last: r.at, versions: [], ids: [], fixes: [] });
     const g = all.get(r.fingerprint);
     g.count++;
-    if (!["resolved", "closed"].includes(r.status)) g.open++;
+    if (GOING.includes(r.status)) g.open++;
     g.first = r.at;
     if (!g.versions.includes(r.version)) g.versions.push(r.version);
     g.ids.push(r.id);
@@ -195,11 +197,12 @@ async function chats(keys, env) {
 async function chat(what, request, env) {
   const b = await body(request);
   if (!what) return chats(b.keys, env);
-  const own = await env.DB.prepare("SELECT id FROM reports WHERE key = ?").bind(typeof b.key === "string" ? b.key : "").first();
+  const own = await env.DB.prepare("SELECT id, status FROM reports WHERE key = ?").bind(typeof b.key === "string" ? b.key : "").first();
   if (!own) throw new Refused(404, "There is no such report");
   if (what === "seen") await seen(own.id, false, Number(b.upto) || 0, env).run();
   else {
     if (env.LIMIT && !(await env.LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") ?? "" })).success) throw new Refused(429, "Too many messages. Try again in a minute.");
+    if (!GOING.includes(own.status)) throw new Refused(409, "This report is closed");
     await write(own.id, false, b.text, env);
   }
   return chats([b.key], env);

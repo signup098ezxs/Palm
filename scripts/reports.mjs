@@ -8,12 +8,13 @@ import { parseArgs } from "node:util";
 
 const HELP = `node scripts/reports.mjs <command>
 
-  list [--status new|investigating|fixing|resolved|closed|open|all] [--category c] [--version v] [--search text]
+  list [--status new|investigating|fixing|resolved|fixed|unresolved|closed|open|all] [--category c] [--version v] [--search text]
                         open reports, newest first; suggested features are --category idea
   get <id>...           save reports with their diagnostic files under .reports/<id>/
   fetch                 the same for every new report
   groups                the same errors together, with their Palm versions and fixes
   set <id>... [--status s] [--note text] [--fix commit] [--fixed-in version]
+                        resolved, fixed, unresolved and closed end the chat: the sender can read it, but not write
   reply <id> --text "..."  write to whoever sent it; they read it in Palm's inbox. Only with the user's yes
   delete <id> --yes     for good, when a user asks for it
   setup <address>       make a developer key and keep it with the address in your user folder

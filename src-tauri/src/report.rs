@@ -402,7 +402,7 @@ async fn chats(client: &reqwest::Client, url: &str, what: &str, body: Value) -> 
     match r.status().as_u16() {
         200 => Ok(r.json::<Got>().await.ok().context("The report inbox is not answering right now.")?.chats),
         404 => bail!("The report inbox no longer has this report."),
-        409 => bail!("There are too many messages about this report. Send a new report instead."),
+        409 => bail!("This report is closed or has too many messages. Send a new report instead."),
         429 => bail!("Too many messages. Try again in a minute."),
         _ => bail!("The report inbox is not answering right now."),
     }

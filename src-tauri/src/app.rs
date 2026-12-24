@@ -3490,6 +3490,15 @@ pub fn run() {
 mod tests {
     use super::*;
 
+    /// The interface knows this message by its words and asks the user instead of failing.
+    #[test]
+    fn the_interface_knows_when_an_install_needs_an_answer() {
+        let words = "The check found a possible problem. Read it and confirm before installing.";
+        for file in [include_str!("app.rs"), include_str!("../../src/install.ts")] {
+            assert!(file.lines().any(|l| l.contains(words) && !l.contains("let words")));
+        }
+    }
+
     #[test]
     fn the_key_of_a_menu_shows_once_and_a_menu_that_is_off_hides_its_own_keys() {
         let k = |action: &str, origin, file: Option<&str>, off| KeyUse { key: "F4".into(), action: action.into(), origin, file: file.map(Into::into), path: file.map(Into::into), editable: file.is_some(), off, inside: action == "up", ..Default::default() };

@@ -28,6 +28,9 @@ export function again({ record: r }: Installed, items: Item[]): Target | null {
 
 class Cancelled extends Error {}
 
+/** What the core says when its last look, right before the install, finds something to decide. Word for word as in app.rs. */
+const DOUBT = "The check found a possible problem. Read it and confirm before installing.";
+
 export function useInstaller(onInstalled: (name: string) => Promise<void>, fail: (text: string, failed: Failed) => void, fetchLoaders: () => boolean, doubt: (uid: string) => Word | null) {
   const [jobs, setJobs] = useState<Record<string, Job>>({});
   const [asks, setAsks] = useState<Ask[]>([]);
@@ -144,23 +147,33 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
         token = review.token;
         let accepted = false;
         const fetched = new Set<string>();
-        while (review.report.verdict !== "green" && !accepted) {
-          set(t.key, { phase: "ask", pct: 1 });
-          // The loader this mod is missing. Each is fetched once, so a loader that does not settle it leads to the question.
-          const fixes = review.report.findings.filter((f) => f.level === "block" || f.level === "warn").map((f) => f.fix);
-          const need = fixes.includes("vise") ? "vise" : fixes.includes("vicehook") ? "vicehook" : "";
-          const auto = need && fetchLoaders() && !fetched.has(need);
-          if (auto) fetched.add(need);
-          const a: Answer = auto ? (need === "vise" ? "vise" : { dep: VICEHOOK, name: "ViceHook" }) : await ask({ name: t.name, review });
-          if (!a) return false;
-          if (a === "vise" || (a !== "go" && "dep" in a)) {
-            if (!(await install(a === "vise" ? { key: VISE, name: "VISE" } : { key: a.dep, name: a.name }, true))) return false;
+        for (;;) {
+          while (review.report.verdict !== "green" && !accepted) {
+            set(t.key, { phase: "ask", pct: 1 });
+            // The loader this mod is missing. Each is fetched once, so a loader that does not settle it leads to the question.
+            const fixes = review.report.findings.filter((f) => f.level === "block" || f.level === "warn").map((f) => f.fix);
+            const need = fixes.includes("vise") ? "vise" : fixes.includes("vicehook") ? "vicehook" : "";
+            const auto = need && fetchLoaders() && !fetched.has(need);
+            if (auto) fetched.add(need);
+            const a: Answer = auto ? (need === "vise" ? "vise" : { dep: VICEHOOK, name: "ViceHook" }) : await ask({ name: t.name, review });
+            if (!a) return false;
+            if (a === "vise" || (a !== "go" && "dep" in a)) {
+              if (!(await install(a === "vise" ? { key: VISE, name: "VISE" } : { key: a.dep, name: a.name }, true))) return false;
+              set(t.key, { phase: "verify", pct: 1 });
+              review = await api.choose(token, review.plan.variant, "auto", review.plan.replaceGame);
+            } else accepted = true;
+          }
+          set(t.key, { phase: "install", pct: 0 });
+          try {
+            await api.install(token, accepted);
+            break;
+          } catch (e) {
+            if (accepted || String(e) !== DOUBT) throw e;
+            // Another mod came in since the check, such as VISE with its menu. The user decides, as with any other finding.
             set(t.key, { phase: "verify", pct: 1 });
             review = await api.choose(token, review.plan.variant, "auto", review.plan.replaceGame);
-          } else accepted = true;
+          }
         }
-        set(t.key, { phase: "install", pct: 0 });
-        await api.install(token, accepted);
         token = "";
         play("done");
         set(t.key, { phase: "done", pct: 1 });

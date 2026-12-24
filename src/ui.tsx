@@ -363,7 +363,13 @@ export function Findings({ list }: { list: Finding[] }) {
   );
 }
 
-/** The browser's own modal dialog: it keeps focus inside and closes on Escape. */
+/** On the dark area around a dialog. It belongs to the dialog itself, so the place decides. A key press has none. */
+const beside = (e: React.MouseEvent) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  return e.target === e.currentTarget && e.button === 0 && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+};
+
+/** The browser's own modal dialog: it keeps focus inside and closes on Escape and on a click beside it. */
 export function Modal({ title, onClose, locked, wide, glass, side, children, foot }: { title: string; onClose: () => void; locked?: boolean; wide?: boolean; glass?: boolean; /** A panel along the right edge. */ side?: boolean; children: ReactNode; foot?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -374,9 +380,14 @@ export function Modal({ title, onClose, locked, wide, glass, side, children, foo
     play("open");
     return () => d.close();
   }, []);
+  // A press that starts on text inside and ends outside, such as selecting, must not close it.
+  const outside = useRef(false);
+  // Nor may a stray click throw away what was typed into a form. Escape, Back and the X still close it.
+  const typed = useRef(false);
   // Fade out first, unless motion is off.
   const shut = () => {
     const d = ref.current!;
+    if (d.classList.contains("closing")) return;
     play("close");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.still === "true") return onClose();
     d.classList.add("closing");
@@ -392,6 +403,9 @@ export function Modal({ title, onClose, locked, wide, glass, side, children, foo
         e.preventDefault();
         if (!locked) shut();
       }}
+      onPointerDown={(e) => (outside.current = beside(e))}
+      onClick={(e) => outside.current && beside(e) && !locked && !typed.current && shut()}
+      onInput={(e) => (typed.current ||= !!(e.target as HTMLElement).closest(".field"))}
     >
       <header>
         <h2>{title}</h2>

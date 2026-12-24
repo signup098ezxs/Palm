@@ -598,7 +598,7 @@ export const zh: Record<string, string> = {
   "Ctrl I": "Ctrl I",
   "Go to a page": "跳转到页面",
   "Alt Left": "Alt + 左",
-  "Back from a mod": "从模组页返回",
+  "Back, like the Back button on a mouse": "返回，与鼠标的后退键相同",
   "Palm doesn't include or download GTA VI. Supply your own game files, then set your folders so Palm knows where to install mods.": "Palm 不包含也不下载 GTA VI。请自备游戏文件，然后设置文件夹，Palm 才知道把模组装到哪。",
   "Runner: {name}": "运行器：{name}",
   "Palm installs mods here. Choosing another one, such as Shadder's engine, keeps this one in the list below.": "Palm 把模组装到这里。选另一个（比如 Shadder 的 engine）时，这一个会保留在下面的列表里。",

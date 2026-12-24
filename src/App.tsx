@@ -118,6 +118,8 @@ export function App() {
   const main = useRef<HTMLElement>(null);
   // How far each screen was scrolled when a mod was opened from it, so Back lands on the same spot.
   const scrolled = useRef<Record<string, number>>({});
+  // The pages left through the menu, each with the mods open on it, for the mouse's Back button.
+  const past = useRef<{ page: Page; trail: string[]; near: (string[] | null)[]; scrolled: Record<string, number> }[]>([]);
 
   const dismiss = (id: number) => {
     setToasts((t) => t.map((x) => (x.id === id ? { ...x, leaving: true } : x)));
@@ -390,6 +392,7 @@ export function App() {
         views,
         setView: (p, v) => setViews((all) => ({ ...all, [p]: v })),
         go: (p, v) => {
+          if (p !== page || mod) past.current = [...past.current.slice(-49), { page, trail, near: near.current, scrolled: { ...scrolled.current, [mod ?? page]: main.current?.scrollTop ?? 0 } }];
           scrolled.current = {}; // a page opened from the menu starts at the top
           near.current = [];
           setTrail([]);
@@ -417,6 +420,21 @@ export function App() {
     [views, playGame, starting, boot, catalogue, loading, refreshCatalogue, installed, live, reload, tick, items, page, mod, trail, jobs, install, toast, attempt],
   );
 
+  /** One step back: out of a dialog, out of a mod, or to the page before. */
+  const back = useRef(() => {});
+  back.current = () => {
+    const open = [...document.querySelectorAll("dialog[open]")].at(-1);
+    if (open) return void open.dispatchEvent(new Event("cancel", { cancelable: true }));
+    if (!boot?.settings.onboarded) return;
+    if (trail.length) return setTrail(trail.slice(0, -1));
+    const to = past.current.pop();
+    if (!to) return;
+    scrolled.current = to.scrolled;
+    near.current = to.near;
+    setTrail(to.trail);
+    setPage(to.page);
+  };
+
   // Read through a ref, so the listeners below are set up once.
   const now = useRef(store);
   now.current = store;
@@ -424,7 +442,10 @@ export function App() {
   useEffect(() => {
     const ready = () => now.current?.boot.settings.onboarded && !document.querySelector("dialog[open]");
     const key = (e: KeyboardEvent) => {
-      if (e.altKey && e.key === "ArrowLeft") return ready() && setTrail((t) => t.slice(0, -1));
+      if ((e.altKey && e.key === "ArrowLeft") || e.key === "BrowserBack") {
+        e.preventDefault();
+        return back.current();
+      }
       if (!e.ctrlKey || e.altKey || e.shiftKey) return;
       const k = e.key.toLowerCase();
       const to = k === "i" ? (["installed"] as const) : NAV[Number(k) - 1];
@@ -436,7 +457,14 @@ export function App() {
       else if (k === "f" && box) box.select();
       else setFinding(true);
     };
+    // The Back button on the side of a mouse.
+    const side = (e: MouseEvent) => {
+      if (e.button !== 3) return;
+      e.preventDefault();
+      back.current();
+    };
     document.addEventListener("keydown", key);
+    document.addEventListener("mouseup", side);
     const off = getCurrentWindow().onDragDropEvent(({ payload: p }) => {
       if (p.type === "over") return;
       setDragging(p.type === "enter" && !!ready());
@@ -454,6 +482,7 @@ export function App() {
     });
     return () => {
       document.removeEventListener("keydown", key);
+      document.removeEventListener("mouseup", side);
       void off.then((f) => f());
     };
   }, []);

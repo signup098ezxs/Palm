@@ -39,7 +39,7 @@ const KEYS = [
   [en("Ctrl F"), en("Search on this page")],
   [en("Ctrl 1 to 5"), en("Go to a page")],
   [en("Ctrl I"), en("Your mods")],
-  [en("Alt Left"), en("Back from a mod")],
+  [en("Alt Left"), en("Back, like the Back button on a mouse")],
   [en("Left, Right"), en("Previous or next mod of the list you came from")],
 ];
 

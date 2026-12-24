@@ -799,7 +799,7 @@ export const de: Record<string, string> = {
   "Ctrl I": "Strg I",
   "Go to a page": "Zu einer Seite springen",
   "Alt Left": "Alt Links",
-  "Back from a mod": "Zurück aus einer Mod",
+  "Back, like the Back button on a mouse": "Zurück, wie die Zurück-Taste der Maus",
   "Palm doesn't include or download GTA VI. Supply your own game files, then set your folders so Palm knows where to install mods.": "Palm enthält GTA VI nicht und lädt es auch nicht herunter. Bring deine eigenen Spieldateien mit und leg dann deine Ordner fest, damit Palm weiß, wohin die Mods kommen.",
   "Runner: {name}": "Runner: {name}",
   "Palm installs mods here. Choosing another one, such as Shadder's engine, keeps this one in the list below.": "Hierhin installiert Palm die Mods. Wählst du einen anderen, etwa Shadders Engine, bleibt dieser in der Liste darunter.",

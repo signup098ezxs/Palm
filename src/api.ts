@@ -469,9 +469,9 @@ export const pickMod = () =>
     filters: [{ name: "Mods", extensions: MOD_FILES }],
   }) as Promise<string | null>;
 
-/** Pictures load through the app, which caches them and checks they are pictures. Lists take a small copy. */
-export const thumb = (url: string, small = false) =>
-  `http://thumb.localhost/?${small ? "s" : "u"}=` + [...new TextEncoder().encode(url)].map((b) => b.toString(16).padStart(2, "0")).join("");
+/** Pictures load through the app, which caches them and checks they are pictures. Lists take a copy of the given width. */
+export const thumb = (url: string, width?: number) =>
+  `http://thumb.localhost/?${width ? `s${width}` : "u"}=` + [...new TextEncoder().encode(url)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 export const size = (n: number) =>
   n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;

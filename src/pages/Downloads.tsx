@@ -25,7 +25,7 @@ function Row({ i }: { i: Item }) {
   return (
     <li className="mod">
       <div className="line">
-        <Art mod={i.info} />
+        <Art mod={i.info} size="row" />
         <div className="who">
           <b>
             {i.info.name} {i.version}

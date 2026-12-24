@@ -266,10 +266,16 @@ impl Net {
         std::fs::read(self.dir.join(&key)).ok().filter(|_| meta.url == url)
     }
 
+    /// Was this address asked within `ttl` seconds? Reads only the note, not the answer.
+    pub fn recent(&self, url: &str, ttl: u64) -> bool {
+        let key = hex::encode(Sha256::digest(url.as_bytes()));
+        fsx::read_json::<Meta>(&self.dir.join(format!("{key}.json"))).is_ok_and(|m| m.url == url && unix().saturating_sub(m.at) < ttl)
+    }
+
     /// Where the small copy of a saved picture belongs, and whether it is there and as new as the picture.
-    pub fn small_copy(&self, url: &str) -> (PathBuf, bool) {
+    pub fn small_copy(&self, url: &str, width: u32) -> (PathBuf, bool) {
         let body = self.dir.join(hex::encode(Sha256::digest(url.as_bytes())));
-        let copy = body.with_extension("small");
+        let copy = body.with_extension(crate::small::ending(width));
         let at = |p: &PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
         let good = at(&copy).zip(at(&body)).is_some_and(|(c, b)| c >= b);
         (copy, good)
@@ -347,7 +353,10 @@ impl Net {
             // One that is being read right now goes next time.
             if std::fs::remove_file(&body).is_ok() {
                 let _ = std::fs::remove_file(&note);
-                let _ = std::fs::remove_file(note.with_extension("small"));
+                // "small" alone is from before there were several widths.
+                for x in crate::small::WIDTHS.map(crate::small::ending).into_iter().chain(["small".into()]) {
+                    let _ = std::fs::remove_file(note.with_extension(x));
+                }
                 freed += size;
             }
         }
@@ -426,13 +435,14 @@ mod tests {
             fsx::write_json(&dir.join(format!("{name}.json")), &Meta { url: name.into(), etag: None, at }).unwrap();
         }
         std::fs::write(dir.join("old.small"), "small").unwrap();
-        std::fs::write(dir.join("new.small"), "small").unwrap();
+        std::fs::write(dir.join("old.small240"), "small").unwrap();
+        std::fs::write(dir.join("new.small240"), "small").unwrap();
         std::fs::write(dir.join("list.kept"), "[]").unwrap();
         std::fs::write(dir.join("damaged.json"), "{").unwrap();
         assert_eq!(net.tidy(50).unwrap(), png.len() as u64);
         let mut left: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         left.sort();
-        assert_eq!(left, ["damaged.json", "list.kept", "new", "new.json", "new.small", "page", "page.json"]);
+        assert_eq!(left, ["damaged.json", "list.kept", "new", "new.json", "new.small240", "page", "page.json"]);
         assert_eq!(net.tidy(50).unwrap(), 0);
     }
 

@@ -3171,12 +3171,11 @@ fn reveal(path: PathBuf) -> Res<()> {
     cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Thumbnails go through the same cache as everything else. Only plain pictures pass.
-async fn thumb(net: &Net, url: &str) -> Result<(Vec<u8>, &'static str)> {
-    let u = reqwest::Url::parse(url)?;
-    ensure!(u.scheme() == "https" && u.host_str().is_some_and(|h| IMAGE_HOSTS.contains(&h)), "Host not allowed");
-    let b = net.get(u.as_str(), 7 * 86_400, 12 << 20, false).await?.bytes;
-    let kind = match b.get(..12).context("Empty picture")? {
+/// How long a saved picture is shown before its host is asked again.
+const PICTURE_DAYS: u64 = 7 * 86_400;
+
+fn picture_kind(b: &[u8]) -> Result<&'static str> {
+    Ok(match b.get(..12).context("Empty picture")? {
         [0x89, b'P', b'N', b'G', ..] => "image/png",
         [0xFF, 0xD8, ..] => "image/jpeg",
         [b'G', b'I', b'F', ..] => "image/gif",
@@ -3184,35 +3183,69 @@ async fn thumb(net: &Net, url: &str) -> Result<(Vec<u8>, &'static str)> {
         // A drawing. Inside a picture element it runs no scripts and loads nothing.
         _ if b[..b.len().min(4096)].windows(4).any(|w| w == b"<svg") => "image/svg+xml",
         _ => return Err(anyhow!("Not a picture")),
-    };
-    Ok((b, kind))
+    })
 }
 
-/// The same picture for a list: a small copy, made once and kept, or the picture itself when it needs none.
-async fn small_thumb(net: &Net, url: &str) -> Result<(Vec<u8>, &'static str)> {
+/// Thumbnails go through the same cache as everything else. Only plain pictures pass.
+async fn thumb(net: &Net, url: &str) -> Result<Vec<u8>> {
+    let u = reqwest::Url::parse(url)?;
+    ensure!(u.scheme() == "https" && u.host_str().is_some_and(|h| IMAGE_HOSTS.contains(&h)), "Host not allowed");
+    let b = net.get(u.as_str(), PICTURE_DAYS, 12 << 20, false).await?.bytes;
+    picture_kind(&b)?;
+    Ok(b)
+}
+
+/// The same picture for a list: a copy as wide as asked, made once and kept, or the picture itself when it needs
+/// none. False when a better one is on its way: a moving picture takes seconds, so until then the author's own shows.
+async fn small_thumb(net: &Net, url: &str, width: u32) -> Result<(Vec<u8>, bool)> {
     // Full pictures take much memory while they are open.
     static TURNS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(3);
-    let (full, kind) = thumb(net, url).await?;
-    let typed = |b: Vec<u8>| {
-        let kind = if b.starts_with(&[0xFF, 0xD8]) { "image/jpeg" } else { "image/png" };
-        (b, kind)
-    };
-    let (file, good) = net.small_copy(url);
-    if good && let Ok(b) = fs::read(&file) {
-        return Ok(typed(b));
+    static MOVING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+    static UNDER_WAY: Mutex<Vec<PathBuf>> = Mutex::new(vec![]);
+    ensure!(crate::small::WIDTHS.contains(&width), "Not a width Palm shows");
+    // Written the way the cache knows it.
+    let url = reqwest::Url::parse(url)?.to_string();
+    let url = url.as_str();
+    let (file, good) = net.small_copy(url, width);
+    // The usual case: the author's picture, often many times the size, is not even read.
+    if good && net.recent(url, PICTURE_DAYS) && let Ok(b) = fs::read(&file) {
+        return Ok((b, true));
+    }
+    let full = thumb(net, url).await?;
+    if net.small_copy(url, width).1 && let Ok(b) = fs::read(&file) {
+        return Ok((b, true));
+    }
+    if crate::small::moves(&full) {
+        let mut under_way = lock(&UNDER_WAY);
+        if !under_way.contains(&file) {
+            under_way.push(file.clone());
+            let b = full.clone();
+            tauri::async_runtime::spawn(async move {
+                let _turn = MOVING.acquire().await;
+                let to = file.clone();
+                let _ = tauri::async_runtime::spawn_blocking(move || {
+                    // One that cannot be read here still shows in the window, and is not tried again.
+                    let copy = crate::small::moving(&b, width).unwrap_or(b);
+                    let _ = fsx::write_atomic(&to, &copy);
+                })
+                .await;
+                lock(&UNDER_WAY).retain(|x| *x != file);
+            });
+        }
+        return Ok((full, false));
     }
     let _turn = TURNS.acquire().await?;
     let made = tauri::async_runtime::spawn_blocking(move || {
-        let copy = crate::small::copy(&full);
+        let copy = crate::small::copy(&full, width);
         (full, copy)
     });
     match made.await? {
         (_, Ok(Some(b))) => {
             let _ = fsx::write_atomic(&file, &b);
-            Ok(typed(b))
+            Ok((b, true))
         }
         // One that cannot be read here may still show in the window.
-        (full, _) => Ok((full, kind)),
+        (full, _) => Ok((full, true)),
     }
 }
 
@@ -3418,19 +3451,21 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol("thumb", |ctx, req, reply| {
             let app = ctx.app_handle().clone();
-            // "u" asks for the full picture, "s" for a small one.
+            // "u" asks for the author's own picture, "s240" for a copy 240 wide.
             let (size, url) = req.uri().query().and_then(|q| q.split_once('=')).unwrap_or_default();
-            let small = size == "s";
+            let width = size.strip_prefix('s').and_then(|w| w.parse().ok());
             let url = hex::decode(url).ok().and_then(|b| String::from_utf8(b).ok()).filter(|u| !u.is_empty());
             tauri::async_runtime::spawn(async move {
                 let got = match url {
-                    Some(u) if small => small_thumb(&app.state::<App>().net, &u).await,
-                    Some(u) => thumb(&app.state::<App>().net, &u).await,
+                    Some(u) => match width {
+                        Some(w) => small_thumb(&app.state::<App>().net, &u, w).await,
+                        None => thumb(&app.state::<App>().net, &u).await.map(|b| (b, true)),
+                    },
                     None => Err(anyhow!("No address")),
                 };
                 let r = tauri::http::Response::builder();
-                let r = match got {
-                    Ok((b, kind)) => r.header("Content-Type", kind).header("Access-Control-Allow-Origin", "*").header("Cache-Control", "max-age=86400").header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox").body(b),
+                let r = match got.and_then(|(b, done)| Ok((picture_kind(&b)?, b, done))) {
+                    Ok((kind, b, done)) => r.header("Content-Type", kind).header("Access-Control-Allow-Origin", "*").header("Cache-Control", if done { "max-age=86400" } else { "no-store" }).header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox").body(b),
                     Err(_) => r.status(404).body(vec![]),
                 };
                 reply.respond(r.expect("valid response"));

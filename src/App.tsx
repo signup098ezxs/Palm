@@ -393,6 +393,7 @@ export function App() {
           scrolled.current = {}; // a page opened from the menu starts at the top
           near.current = [];
           setTrail([]);
+          Object.assign(shownList, { from: 0, to: 24 });
           setPage(p);
           if (v) setViews((all) => ({ ...all, [p]: v }));
         },

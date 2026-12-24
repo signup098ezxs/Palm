@@ -4,6 +4,7 @@ import { ago, api, CATEGORIES, SOURCES, type Listed } from "../api";
 import { Art, Button, Category, Empty, Fav, Get, Ghosts, ICONS, isNew, isToday, markSeen, Modal, ModCard, ModRow, ModWide, RunnerPick, shownList, SourceTag, Tabs, useStore, wordNow } from "../ui";
 import { en, t, tn, tr } from "../i18n";
 import { modsOfWeek, weekOf } from "../week";
+import { Slots } from "../Slots";
 
 const proof = (m: Listed) => ({ works: 6, author: 4, early: 3, none: 1, mixed: 0, broken: -6 })[wordNow(m).kind];
 const score = (m: Listed) => (m.image ? 8 : 0) + proof(m) + Math.log2(1 + m.stars + m.likes * 2 + wordNow(m).yes);
@@ -307,22 +308,18 @@ export function Discover() {
           <span>{t("Popularity")}</span>
           <span>{t("Updated")}</span>
         </div>
-        {shown.map((m) => (
-          <ModRow key={m.uid} mod={m} />
-        ))}
+        <Slots key={view} mods={shown} className="mrows">
+          {(m) => <ModRow mod={m} />}
+        </Slots>
       </div>
     ) : view === "wide" ? (
-      <div className="rows">
-        {shown.map((m) => (
-          <ModWide key={m.uid} mod={m} />
-        ))}
-      </div>
+      <Slots key={view} mods={shown} className="rows">
+        {(m) => <ModWide mod={m} />}
+      </Slots>
     ) : (
-      <div className={view === "big" ? "grid big" : "grid"}>
-        {shown.map((m) => (
-          <ModCard key={m.uid} mod={m} full={view === "big"} />
-        ))}
-      </div>
+      <Slots key={view} mods={shown} className={view === "big" ? "grid big" : "grid"}>
+        {(m) => <ModCard mod={m} full={view === "big"} />}
+      </Slots>
     )
   ) : s.loading || !s.catalogue ? (
     view === "rows" ? (

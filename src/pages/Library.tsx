@@ -218,7 +218,7 @@ function Row({ mod }: { mod: Installed }) {
     <li className={`mod ${open ? "open" : ""} ${sw.on ? "" : "dim"} ${s.updates?.updates[r.id] ? "has-update" : ""}`}>
       <div className="line">
         <button type="button" className="art-btn" title={t("Details of {name}", { name: r.info.name })} aria-label={t("Details of {name}", { name: r.info.name })} onClick={r.info.repo ? () => s.openMod(r.info.uid) : flip}>
-          <Art mod={r.info} />
+          <Art mod={r.info} size="row" />
         </button>
         <div className="who">
           <b>{r.info.name}</b>
@@ -424,7 +424,7 @@ function Panel({ mod, onClose }: { mod: Installed; onClose: () => void }) {
         </>
       }
     >
-      <Art mod={r.info} />
+      <Art mod={r.info} size="large" />
       <Inside mod={mod} sw={sw} />
       {sw.confirm}
       {editing && <Options id={r.id} name={r.info.name} paths={options} onClose={() => setEditing(false)} />}

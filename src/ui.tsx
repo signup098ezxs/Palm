@@ -55,8 +55,9 @@ export type Store = {
 
 export const Ctx = createContext<Store>(null!);
 
-/** The mods the browse view shows right now, in order, so a mod opened from it can step to its neighbours. */
-export const shownList = { uids: [] as string[] };
+/** The mods the browse view shows right now, in order, so a mod opened from it can step to its neighbours.
+ * `from` and `to` are the entries near the window, which Back builds at once. */
+export const shownList = { uids: [] as string[], from: 0, to: 24 };
 export const useStore = () => useContext(Ctx);
 
 export function Button({
@@ -198,10 +199,15 @@ export const ICONS: Record<string, LucideIcon> = {
   other: Shapes,
 };
 
+/** How wide a copy each place takes: about twice what it shows, so it stays sharp on a scaled screen. As in small.rs. */
+const WIDTHS = { row: 240, tile: 560, large: 800 };
+
 /** The author's own picture. Without one, a cover drawn from the mod's name and kind. */
-export function Art({ mod, big }: { mod: Pick<ModInfo, "image" | "name" | "category">; big?: boolean }) {
-  const [state, setState] = useState<"" | "fill" | "fit" | "bad">("");
-  useEffect(() => setState(""), [mod.image]);
+export function Art({ mod, big, size = "tile" }: { mod: Pick<ModInfo, "image" | "name" | "category">; /** The author's own file, for a mod's page. */ big?: boolean; size?: keyof typeof WIDTHS }) {
+  const [got, setGot] = useState<{ of?: string | null; look: "" | "fill" | "fit" | "bad" }>({ look: "" });
+  // Kept with its picture instead of reset by an effect: a saved picture is loaded before that would run.
+  const state = got.of === mod.image ? got.look : "";
+  const setState = (look: typeof got.look) => setGot({ of: mod.image, look });
   const none = !mod.image || state === "bad";
   const Icon = ICONS[mod.category] ?? Palmtree;
   return (
@@ -213,7 +219,7 @@ export function Art({ mod, big }: { mod: Pick<ModInfo, "image" | "name" | "categ
         </span>
       ) : (
         <img
-          src={thumb(mod.image!, !big)}
+          src={thumb(mod.image!, big ? undefined : WIDTHS[size])}
           alt=""
           loading="lazy"
           decoding="async"
@@ -221,7 +227,7 @@ export function Art({ mod, big }: { mod: Pick<ModInfo, "image" | "name" | "categ
           onLoad={(e) => {
             const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
             // Logos and long banners are shown whole instead of being cropped.
-            setState(w < 480 || w / h < 1.2 || w / h > 2.6 ? "fit" : "fill");
+            setState(w < (big ? 480 : Math.min(480, WIDTHS[size])) || w / h < 1.2 || w / h > 2.6 ? "fit" : "fill");
           }}
         />
       )}
@@ -560,7 +566,7 @@ export function ModCard({ mod, full }: { mod: Listed; full?: boolean }) {
   const s = useStore();
   return (
     <article className="card">
-      <Art mod={mod} />
+      <Art mod={mod} size={full ? "large" : "tile"} />
       {isToday(mod) ? (
         <span className="new" title={t("First listed in the last 24 hours")}>
           <Star size={13} fill="currentColor" aria-hidden /> {t("New · 24 h")}
@@ -717,7 +723,7 @@ export function ModRow({ mod }: { mod: Listed }) {
   const s = useStore();
   return (
     <article className="mrow">
-      <Art mod={mod} />
+      <Art mod={mod} size="row" />
       <div className="who">
         <h3>
           <button type="button" title={mod.name} onClick={() => s.openMod(mod.uid)}>

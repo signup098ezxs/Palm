@@ -2668,6 +2668,15 @@ nav.rail > .rail-play:not(:disabled):hover {
   flex-direction: column;
   gap: 6px;
 }
+/* Only entries near the window are built. The rest are empty and as high as a built one. */
+.mrows {
+  display: grid;
+  gap: 6px;
+}
+.place {
+  display: grid;
+  min-width: 0;
+}
 .mhead,
 .mrow {
   display: grid;
@@ -2693,8 +2702,6 @@ nav.rail > .rail-play:not(:disabled):hover {
   border-radius: 12px;
   background: var(--panel);
   transition: border-color 0.18s, background 0.18s, translate 0.2s var(--ease);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 78px;
 }
 .mrow:hover {
   border-color: color-mix(in srgb, var(--accent) 35%, var(--line));

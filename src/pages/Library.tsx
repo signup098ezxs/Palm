@@ -4,7 +4,7 @@ import { api, CATEGORIES, day, pickMod, SOURCES, VICEHOOK, VISE, type Foundation
 import { Art, Button, Category, Empty, Findings, gameMoved, Get, Head, Modal, Switch, Tabs, useStore, Run, RunList, verdictText, wordNow } from "../ui";
 import { GameMods } from "./GameMods";
 import { GoneNote } from "./Gone";
-import { Base, Keep, Note, Options, Own, Places, Remove, Sets, Unmanaged, WhatsNew } from "./Installed";
+import { Base, Keep, LinkTo, Note, Options, Own, Places, Remove, Sets, Unmanaged, WhatsNew } from "./Installed";
 import { KeyClash } from "./Loaders";
 import { Share } from "./Share";
 import { Transfer } from "./Transfer";
@@ -330,6 +330,7 @@ function Inside({ mod, sw, row }: { mod: Installed; sw: ReturnType<typeof useSwi
         </>
       )}
       {matches.length > 0 && <Own rec={r} matches={matches} />}
+      {own && <LinkTo rec={r} />}
       {r.info.summary && <p>{r.info.summary}</p>}
       <dl className="facts">
         <dt>{t("Version")}</dt>

@@ -91,9 +91,9 @@ pub fn guess(names: &[String], listed: &[ModInfo]) -> Vec<ModInfo> {
         .iter()
         .filter(|m| {
             let (name, repo) = (plain(&m.name), plain(m.repo.rsplit('/').next().unwrap_or_default()));
-            // A repository often carries the game in front: gta6-sprint-indoors. Nothing looser than
+            // A repository often carries the game or the PC in front: gta6-sprint-indoors. Nothing looser than
             // that counts, or "Travel" would be taken for "Fast Travel".
-            let bare = ["gta6", "gtavi", "gta"].iter().find_map(|g| repo.strip_prefix(g)).unwrap_or(&repo);
+            let bare = ["gta6", "gtavi", "gta", "pc"].iter().find_map(|g| repo.strip_prefix(g)).unwrap_or(&repo);
             mine.iter().any(|n| *n == name || (!repo.is_empty() && (repo == *n || bare == n.as_str())))
         })
         .cloned()
@@ -172,6 +172,8 @@ mod tests {
         assert_eq!(hits.iter().map(|m| m.uid.as_str()).collect::<Vec<_>>(), ["gitlab:d/gta6-sprint-indoors-hotel-fast-travel", "fr:x"], "the one with a repository first");
         assert!(guess(&["a.asi".into(), "Travel.asi".into()], &listed).iter().all(|m| m.uid == "github:a/travel"), "short names are no basis for a guess");
         assert!(guess(&["hello.asi".into()], &listed).is_empty());
+        let pc = ModInfo { uid: "github:c/pc-free-radio-fm".into(), name: "pc free radio fm".into(), repo: "c/pc-free-radio-fm".into(), ..Default::default() };
+        assert_eq!(guess(&["FreeRadioFM.asi".into()], &[pc]).len(), 1);
     }
 
     #[test]

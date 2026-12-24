@@ -717,7 +717,8 @@ impl Library {
     }
 
     /// An own mod turns out to be a listed one: it takes that listing, so it gets its page, its
-    /// checks and its updates. Its files stay as they are and its version stays unknown.
+    /// checks and its updates. Its files stay as they are and its version stays unknown. So does "Keep this
+    /// version": the own build of a mod its author also publishes must not go with the next Update all.
     pub fn relink(&self, id: &str, info: ModInfo) -> Result<Record> {
         let records = self.load()?;
         let me = records.iter().find(|r| r.id == id).context("This mod is no longer installed")?;
@@ -725,7 +726,7 @@ impl Library {
         ensure!(!records.iter().any(|r| r.id != id && r.info.uid == info.uid && r.runner_dir == me.runner_dir), "{} is already in your installed list", info.name);
         self.edit(id, |r| {
             r.info = info;
-            (r.version, r.keep, r.self_built, r.update_from) = (None, false, false, None);
+            (r.version, r.update_from) = (None, None);
             Ok(())
         })
     }
@@ -1128,6 +1129,9 @@ mod tests {
         assert_eq!(f.lib.load().unwrap()[0].state(), State::Off);
         let listed = f.install("listed", &[("mods/l.asi", "MZ")]).unwrap();
         assert!(f.lib.rename(&listed.id, "x").is_err() && f.lib.merge(&a.id, &[listed.id]).is_err());
+        f.lib.set_keep(&a.id, true).unwrap();
+        let l = f.lib.relink(&a.id, ModInfo { uid: "github:me/radio".into(), source: "link".into(), name: "Radio".into(), ..Default::default() }).unwrap();
+        assert!(l.keep && !l.is_own() && l.files.len() == 2, "linking does not open an own build to Update all");
     }
 
     #[test]

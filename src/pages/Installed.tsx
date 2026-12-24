@@ -227,6 +227,39 @@ export function Options({ id, name, paths, onClose }: { id: string; name: string
   );
 }
 
+/** An own mod whose page no source lists, or lists under another name: its repository says which one it is. */
+export function LinkTo({ rec }: { rec: Rec }) {
+  const s = useStore();
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    const ok = await s.attempt(async () => {
+      const m = await api.addLink(link);
+      await api.linkMod(rec.id, m.uid);
+    }, t("Linked"));
+    // The new listing gets its picture and its checks, then the row shows them.
+    if (ok) await s.refreshCatalogue(false);
+    await s.reload();
+    setBusy(false);
+    if (ok) void s.checkUpdates();
+  };
+  return (
+    <div className="keep">
+      <label className="field">
+        {t("Is this mod on GitHub? Paste its address")}
+        <span className="row">
+          <input style={{ flex: 1 }} value={link} disabled={busy} placeholder="https://github.com/name/mod" spellCheck={false} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => e.key === "Enter" && link.trim() && void go()} />
+          <Button kind="fix" icon={<Wrench size={15} />} disabled={busy || !link.trim()} onClick={() => void go()}>
+            {t("Link")}
+          </Button>
+        </span>
+      </label>
+      <p className="soft">{t("The mod then has its page, its picture and its updates. Your files stay as they are.")}</p>
+    </div>
+  );
+}
+
 /** An own mod, one no source lists: its name, and other own mods to fold into it. */
 export function Own({ rec, matches }: { rec: Rec; matches: ModInfo[] }) {
   const s = useStore();

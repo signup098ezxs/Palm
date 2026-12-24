@@ -1398,7 +1398,8 @@ pub(crate) fn installed_now(s: &App) -> Result<Vec<InstalledMod>> {
                 if let Some(m) = now.iter().find(|m| m.uid == r.info.uid) {
                     r.info = m.clone();
                 }
-                let (state, health) = (r.state(), compat::health(&r, env));
+                let state = if env.runner.is_some_and(|x| compat::loader_off(&r, x)) { library::State::Off } else { r.state() };
+                let health = compat::health(&r, env);
                 let idle = if state == library::State::Off { None } else { compat::not_loaded(&r, &health, env) };
                 InstalledMod { state, active: state != library::State::Off && idle.is_none(), idle, health, runners: compat::words(&r.info), options: library::all_option_files(&r, &env.data_roots), record: r }
             })
@@ -1495,9 +1496,9 @@ pub(crate) async fn updates_now(s: &App, fresh: bool) -> Result<Updates> {
             Err(e) => out.errors.push(format!("{}: {e:#}", r.info.name)),
         }
     }
-    // VISE or ViceHook put there by hand still has a version to compare.
+    // VISE or ViceHook put there by hand still has a version to compare. One that is off is not worth a notice.
     if let Ok(Some(r)) = s.runner() {
-        for f in s.bases(&r, &s.library.load()?).into_iter().filter(|f| f.present && f.record.is_none()) {
+        for f in s.bases(&r, &s.library.load()?).into_iter().filter(|f| f.enabled && f.record.is_none()) {
             let Some(have) = f.version.clone() else { continue };
             match newer(s, &s.find(f.uid)?, f.uid, &have, false, fresh).await {
                 Ok(Some(u)) => {

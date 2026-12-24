@@ -845,6 +845,16 @@ pub fn health(rec: &Record, env: &Env) -> Report {
     out.close()
 }
 
+/// VISE or ViceHook switched off. Only its loader file is parked then, so its other files still say it is partly on.
+pub fn loader_off(rec: &Record, r: &Runner) -> bool {
+    match rec.framework.as_deref() {
+        _ if r.custom || rec.state() == State::Damaged => false,
+        Some("vise") => r.vise.as_ref().is_some_and(|v| !v.enabled),
+        Some("vicehook") => !r.vicehook_native,
+        _ => false,
+    }
+}
+
 /// Why the runner does not load a mod that is switched on, going by what the runner reads now. None: it does.
 pub fn not_loaded(rec: &Record, health: &Report, env: &Env) -> Option<String> {
     let Some(r) = env.runner else { return Some("No runner is set".into()) };
@@ -1211,6 +1221,30 @@ mod tests {
         assert_eq!(idle(&recs[1], &r).as_deref(), Some("VISE is switched off"));
         fs::remove_file(dir.join("mods/one.asi")).unwrap();
         assert_eq!(idle(&recs[0], &r).as_deref(), Some("Files are missing"));
+    }
+
+    #[test]
+    fn a_loader_is_off_once_its_main_file_is_parked() {
+        let (_t, exe) = fixture();
+        let dir = exe.parent().unwrap();
+        fs::write(dir.join("mods/ViceHook.dll"), "MZ").unwrap();
+        let mut r = runner::inspect(&exe, None, None).unwrap();
+        let mut rec = two(dir, &r, "", "").remove(0);
+        rec.files.push(crate::library::RecFile { path: dir.join("mods/ViceHook.dll"), ..rec.files[0].clone() });
+        rec.framework = Some("vicehook".into());
+        assert!(!loader_off(&rec, &r));
+        fs::rename(dir.join("mods/ViceHook.dll"), dir.join("mods/ViceHook.dll.disabled")).unwrap();
+        r = runner::inspect(&exe, None, None).unwrap();
+        assert!(rec.state() == State::Partly && loader_off(&rec, &r));
+        rec.framework = None;
+        assert!(!loader_off(&rec, &r), "any other mod goes by its own files");
+        rec.framework = Some("vise".into());
+        assert!(!loader_off(&rec, &r));
+        r.vise.as_mut().unwrap().enabled = false;
+        assert!(loader_off(&rec, &r));
+        rec.framework = Some("vicehook".into());
+        fs::remove_file(dir.join("mods/ViceHook.dll.disabled")).unwrap();
+        assert!(!loader_off(&rec, &r), "a missing file is damage, not a switch");
     }
 
     #[test]

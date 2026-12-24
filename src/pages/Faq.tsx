@@ -236,7 +236,7 @@ const HELP: { id: string; name: string; icon: ReactNode; list: Entry[] }[] = [
       {
         id: "update",
         q: en("How do I update my mods?"),
-        a: en("A number on Your mods means updates are waiting for the runner in use. Your settings and what is on or off stay as they are."),
+        a: en("A number on Your mods means updates are waiting for the runner in use. Mods that are off are left out until you turn them on. Your settings and what is on or off stay as they are."),
         steps: [
           en("Close the game."),
           en("Open Your mods, Updates and press Check for updates."),

@@ -80,8 +80,8 @@ function Titlebar() {
 /** Says what the number on a menu button counts. */
 const waits = (id: Page, n: number) => (id === "installed" ? tn(n, "1 update waiting", "{n} updates waiting") : t("{n} waiting", { n }));
 
-/** Palm checks the mods of every runner. Only those of the one in use can be seen and updated, so only they count. */
-const here = (id: string, installed: Installed[]) => id.startsWith("foundation:") || installed.some((i) => i.record.id === id);
+/** Palm checks the mods of every runner. Only those of the one in use can be seen and updated, and nobody needs an update for a mod that is off. */
+const here = (id: string, installed: Installed[]) => id.startsWith("foundation:") || installed.some((i) => i.record.id === id && i.state !== "off");
 
 export function App() {
   const [boot, setBoot] = useState<Boot | null>(null);
@@ -389,9 +389,9 @@ export function App() {
     if (!updates) return null;
     const bare = (v: string | null) => (v ?? "").replace(/^v/i, "");
     const left = Object.entries(updates.updates)
-      .filter(([id]) => here(id, installed))
       // A loader that was there by hand has a record once Palm manages it: its update moves to that record.
       .map(([id, u]) => [installed.find((i) => `foundation:${i.record.framework}` === id)?.record.id ?? id, u] as const)
+      .filter(([id]) => here(id, installed))
       .filter(([id, u]) => !installed.some((i) => i.record.id === id && bare(i.record.version) === bare(u.tag)));
     // A mod whose version the user keeps only shows its update as a hint, so nothing updates it in passing.
     const kept = (id: string) => installed.find((i) => i.record.id === id)?.record.keep;

@@ -120,7 +120,7 @@ export const de: Record<string, string> = {
   "How do I see which mods are active?": "Wie sehe ich, welche Mods aktiv sind?",
   "Open the Enabled tab in Your mods. It lists only mods your runner will really load. One that is switched on but cannot load is under Disabled as Not loading, with the reason.": "Öffne in „Deine Mods“ den Tab „Aktiviert“. Er zeigt nur Mods, die dein Runner wirklich lädt. Einer, der an ist, aber nicht laden kann, steht unter „Deaktiviert“ als „Lädt nicht“, mit dem Grund.",
   "How do I update my mods?": "Wie aktualisiere ich meine Mods?",
-  "A number on Your mods means updates are waiting for the runner in use. Your settings and what is on or off stay as they are.": "Eine Zahl an „Deine Mods“ heißt, dass für den genutzten Runner Updates warten. Deine Einstellungen und was an oder aus ist bleiben, wie sie sind.",
+  "A number on Your mods means updates are waiting for the runner in use. Mods that are off are left out until you turn them on. Your settings and what is on or off stay as they are.": "Eine Zahl an „Deine Mods“ heißt, dass für den genutzten Runner Updates warten. Ausgeschaltete Mods zählen erst mit, wenn du sie einschaltest. Deine Einstellungen und was an oder aus ist bleiben, wie sie sind.",
   "Open Your mods, Updates and press Check for updates.": "Öffne „Deine Mods“, Updates und drück auf „Nach Updates suchen“.",
   "Press Update on a mod, or Update all.": "Drück bei einem Mod auf „Update“ oder auf „Alle updaten“.",
   "How do I uninstall a mod?": "Wie deinstalliere ich einen Mod?",

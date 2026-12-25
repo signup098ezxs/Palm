@@ -188,16 +188,21 @@ function Tile({ mod, update, onOpen }: { mod: Installed; update: boolean; onOpen
         </small>
         <Flags mod={mod} on={sw.on} update={!update} onOpen={onOpen} />
         <div className="by">
-          <Status mod={mod} on={sw.on} />
-          {!s.boot.runner?.custom && <Run word={wordNow(mod)} />}
+          {/* The progress takes the whole line: beside the status and the runner it would be cut off. */}
           {s.jobs[r.info.uid] ? (
             <Get mod={r.info} />
-          ) : update ? (
-            <Button kind="main" disabled={s.boot.runner?.running} onClick={() => s.install({ key: r.info.uid, name: r.info.name })}>
-              {t("Update")}
-            </Button>
           ) : (
-            sw.control
+            <>
+              <Status mod={mod} on={sw.on} />
+              {!s.boot.runner?.custom && <Run word={wordNow(mod)} />}
+              {update ? (
+                <Button kind="main" disabled={s.boot.runner?.running} onClick={() => s.install({ key: r.info.uid, name: r.info.name })}>
+                  {t("Update")}
+                </Button>
+              ) : (
+                sw.control
+              )}
+            </>
           )}
         </div>
       </div>

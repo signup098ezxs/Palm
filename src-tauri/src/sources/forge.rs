@@ -31,7 +31,7 @@ pub struct Asset {
     pub unusable: Option<String>,
     pub recommended: bool,
     #[serde(skip)]
-    score: i32,
+    pub(crate) score: i32,
 }
 
 static OTHER_GAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"gta[-_ ]?(?:v|5|iv|4)(?:[^a-z0-9]|$)|rdr2").unwrap());

@@ -95,6 +95,12 @@ impl Net {
     }
 
     #[cfg(test)]
+    pub fn pointed(mut self, github: &str, api: &str) -> Self {
+        (self.login_page, self.api) = (github.into(), api.into());
+        self
+    }
+
+    #[cfg(test)]
     pub fn hold(&self, host: &str) {
         self.wait.lock().unwrap().insert(host.into(), unix() + 600);
     }
@@ -327,6 +333,21 @@ impl Net {
         Ok((value, body))
     }
 
+    /// The same release file through GitHub's API, which some networks reach when they do not reach github.com.
+    pub async fn through_api(&self, url: &str) -> Option<reqwest::RequestBuilder> {
+        let path: Vec<&str> = url.strip_prefix(&self.login_page)?.strip_prefix('/')?.split('/').collect();
+        let [owner, repo, "releases", "download", tag, _] = path[..] else { return None };
+        let (release, _) = self.json::<serde_json::Value>(&format!("{}/repos/{owner}/{repo}/releases/tags/{tag}", self.api), 1800, false).await.ok()?;
+        let file = release["assets"].as_array()?.iter().find(|a| a["browser_download_url"] == url)?;
+        let at = reqwest::Url::parse(file["url"].as_str()?).ok().filter(|u| u.host_str().is_some_and(|h| self.is_api(h)))?;
+        let token = self.token_for(&at);
+        let req = self.client.get(at).header("Accept", "application/octet-stream");
+        Some(match token {
+            Some(t) => req.bearer_auth(t),
+            None => req,
+        })
+    }
+
     /// Something worked out from several answers, beside them in the cache.
     pub fn keep<T: Serialize>(&self, name: &str, value: &T) -> Result<()> {
         fsx::write_json(&self.dir.join(format!("{name}.kept")), value)
@@ -389,7 +410,7 @@ pub fn friendly(host: &str, e: &reqwest::Error) -> anyhow::Error {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use std::{
         io::{Read, Write},
         net::TcpListener,
@@ -399,7 +420,7 @@ mod tests {
     use super::*;
 
     /// A local stand-in that answers each connection with the next reply and passes on what it was sent.
-    fn stand_in(replies: Vec<String>) -> (String, mpsc::Receiver<String>) {
+    pub fn stand_in(replies: Vec<String>) -> (String, mpsc::Receiver<String>) {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = format!("127.0.0.1:{}", l.local_addr().unwrap().port());
         let (tx, rx) = mpsc::channel();
@@ -419,7 +440,7 @@ mod tests {
         (addr, rx)
     }
 
-    fn ok(body: &str) -> String {
+    pub fn ok(body: &str) -> String {
         format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
     }
 

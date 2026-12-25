@@ -244,6 +244,13 @@ pub(crate) struct Claim<'a> {
     _file: fs::File,
 }
 
+/// The file goes first: whoever waits for `_one` takes the file right after it.
+impl Drop for Claim<'_> {
+    fn drop(&mut self) {
+        let _ = self._file.unlock();
+    }
+}
+
 impl App {
     /// One change at a time: in this process through `busy`, and between the window and an AI
     /// agent's `palm --mcp` through a lock on a file, which Windows releases even when Palm is killed.
@@ -1012,6 +1019,12 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
     } else {
         builds(s, &m, false).await.map_err(text)?
     };
+    if tag.is_none()
+        && let Ok(Some(r)) = s.runner()
+    {
+        let have = s.library.load().map_err(text)?.into_iter().find(|x| x.info.uid == uid && runner::same_path(&x.runner_dir, &r.dir)).and_then(|x| x.version);
+        tag = have.and_then(|v| from_test_version(&all, &v));
+    }
     let (tag, a) = match (tag, asset) {
         (Some(tag), Some(asset)) => {
             let rel = all.into_iter().find(|r| r.tag == tag).ok_or("That release is gone. Refresh and try again.")?;
@@ -1537,12 +1550,28 @@ async fn newer(s: &App, src: &ModInfo, uid: &str, have: &str, kept: bool, fresh:
         return Ok(tag.map(|tag| Update { tag, at: listed.and_then(|m| m.updated), kept }));
     }
     let list = forge::releases(&s.net, src, fresh).await?;
-    let pre = list.iter().any(|x| x.tag == *have && x.prerelease);
-    let newest = list.into_iter().find(|x| (pre || !x.prerelease) && x.assets.iter().any(|a| a.unusable.is_none()));
-    Ok(newest.filter(|n| is_newer(&n.tag, have)).map(|n| Update { tag: n.tag, at: n.at, kept }))
+    Ok(newer_release(&list, have).map(|n| Update { tag: n.tag.clone(), at: n.at.clone(), kept }))
+}
+
+fn is_test_version(list: &[forge::Release], tag: &str) -> bool {
+    list.iter().any(|x| x.tag == tag && x.prerelease)
+}
+
+/// The release an update from `have` leads to. Only who has a test version gets test versions.
+fn newer_release<'a>(list: &'a [forge::Release], have: &str) -> Option<&'a forge::Release> {
+    let pre = is_test_version(list, have);
+    let newest = list.iter().find(|x| (pre || !x.prerelease) && x.assets.iter().any(|a| a.unusable.is_none()));
+    newest.filter(|n| is_newer(&n.tag, have) || plan::later(&n.tag, have))
+}
+
+/// The release to fetch for who has a test version: the update that was offered, else the same one again.
+/// The newest full release may be older than what they have.
+fn from_test_version(list: &[forge::Release], have: &str) -> Option<String> {
+    is_test_version(list, have).then(|| newer_release(list, have).map_or(have, |r| &r.tag).to_string())
 }
 
 /// Tags with numbers compare by number; anything else counts as new when it differs.
+/// `-rc.1` and the like are left out: a site often names a version without them.
 fn is_newer(tag: &str, have: &str) -> bool {
     match (plan::first_version(tag), plan::first_version(have)) {
         (Some(a), Some(b)) => plan::cmp_version(&a, &b).is_gt(),
@@ -2779,6 +2808,8 @@ pub struct CrashInfo {
     named: Vec<Suspect>,
     /// The mod installed or updated last before the crash.
     newest: Option<Suspect>,
+    /// The game's own files are the likely cause.
+    incomplete: bool,
 }
 
 /// The last game crash, from Vodka's own report, unless it was dismissed.
@@ -2803,7 +2834,7 @@ fn last_crash(s: Tauri<App>) -> Res<Option<CrashInfo>> {
         }
         let crashed = chrono::DateTime::from_timestamp(c.at as i64, 0).unwrap_or_default().to_rfc3339();
         let newest = env.records.iter().filter(|r| !r.adopted && r.updated_at < crashed).max_by(|a, b| a.updated_at.cmp(&b.updated_at)).map(suspect);
-        Ok(Some(CrashInfo { at: c.at, named, newest }))
+        Ok(Some(CrashInfo { at: c.at, named, newest, incomplete: c.incomplete }))
     })
     .map_err(text)
 }
@@ -3590,6 +3621,34 @@ mod tests {
     fn newer_means_a_higher_number() {
         assert!(is_newer("v0.10.0", "v0.9.2") && !is_newer("v0.9.0", "v0.9.2") && !is_newer("1.0", "v1.0.0"));
         assert!(is_newer("nightly-b", "nightly-a") && !is_newer("x", "x"));
+    }
+
+    #[test]
+    fn a_change_that_waits_its_turn_is_not_refused() {
+        let t = tempfile::tempdir().unwrap();
+        let app = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| (0..300).for_each(|_| drop(app.claim(true).unwrap())));
+            }
+        });
+    }
+
+    #[test]
+    fn a_test_version_updates_to_the_next_one_and_never_to_an_older_release() {
+        let list = |tags: &[(&str, bool)]| -> Vec<forge::Release> {
+            let asset = |t: &str| forge::Asset { name: "m.zip".into(), url: format!("https://x/{t}"), size: 0, sha256: None, unusable: None, recommended: true, score: 0 };
+            tags.iter().map(|(t, pre)| forge::Release { tag: (*t).into(), prerelease: *pre, assets: vec![asset(t)], ..Default::default() }).collect()
+        };
+        let offered = |l: &[forge::Release], have: &str| newer_release(l, have).map(|r| r.tag.clone());
+        let l = list(&[("v0.4.0-rc.2", true), ("v0.4.0-rc.1", true), ("v0.3.3", false)]);
+        assert_eq!(offered(&l, "v0.4.0-rc.1").as_deref(), Some("v0.4.0-rc.2"));
+        assert_eq!(from_test_version(&l, "v0.4.0-rc.1").as_deref(), Some("v0.4.0-rc.2"), "not v0.3.3");
+        assert_eq!(from_test_version(&l, "v0.4.0-rc.2").as_deref(), Some("v0.4.0-rc.2"), "installed again, not v0.3.3");
+        assert_eq!((offered(&l, "v0.3.3"), from_test_version(&l, "v0.3.3")), (None, None), "a full release gets no test version");
+        let l = list(&[("v0.4.0", false), ("v0.4.0-rc.2", true)]);
+        assert_eq!(offered(&l, "v0.4.0-rc.2").as_deref(), Some("v0.4.0"));
+        assert_eq!(offered(&l, "v0.4.0"), None);
     }
 
     #[test]

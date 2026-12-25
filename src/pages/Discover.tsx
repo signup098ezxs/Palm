@@ -121,6 +121,35 @@ function Week({ all }: { all: Listed[] }) {
   );
 }
 
+const SITES_KEY = "palm.discover.sites";
+
+/** Most sites start switched off, and nothing else here says they exist. */
+function MoreSites({ names }: { names: string[] }) {
+  const s = useStore();
+  const [away, setAway] = useState(localStorage.getItem(SITES_KEY) === "off");
+  if (away || !names.length) return null;
+  return (
+    <div className="more-sites">
+      <span>{tn(names.length, "1 more mod site is turned off: {names}", "{n} more mod sites are turned off: {names}", { names: names.join(", ") })}</span>
+      <Button kind="quiet" onClick={() => s.go("settings", "sources")}>
+        {t("Choose sources")}
+      </Button>
+      <button
+        type="button"
+        className="icon"
+        aria-label={t("Dismiss")}
+        title={t("Dismiss")}
+        onClick={() => {
+          localStorage.setItem(SITES_KEY, "off");
+          setAway(true);
+        }}
+      >
+        <X size={16} />
+      </button>
+    </div>
+  );
+}
+
 export function Discover() {
   const s = useStore();
   const [q, setQ] = useState(kept.q);
@@ -139,6 +168,7 @@ export function Discover() {
   // Only sources that are switched on, and your own links when there are any.
   const { settings } = s.boot;
   const used = s.boot.sources.filter((x) => (x.optional ? settings.sourcesOn.includes(x.id) : !settings.sourcesOff.includes(x.id))).map((x) => [x.id, x.name]);
+  const more = <MoreSites names={s.boot.sources.filter((x) => !used.some(([id]) => id === x.id)).map((x) => x.name)} />;
   const sources = [...used, ...(settings.links.length ? [["link", t(SOURCES.link)]] : [])];
   const [source, setSource] = useState(sources.some(([id]) => id === kept.source) ? kept.source : "");
   Object.assign(kept, { q, cat, sort, works, saved, fresh, today, hide, list, source });
@@ -359,6 +389,7 @@ export function Discover() {
               })}
             </div>
             {chips}
+            {more}
             {notes}
             {results}
           </section>
@@ -369,6 +400,7 @@ export function Discover() {
           {best}
           <Tabs label={t("Type of mod")} value={cat} onChange={setCat} items={["", ...cats].map((c) => [c, c ? t(CATEGORIES[c]) : t("All"), count(c)])} />
           {chips}
+          {more}
           {notes}
           {results}
         </>

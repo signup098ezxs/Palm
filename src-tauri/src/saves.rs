@@ -321,6 +321,8 @@ pub struct Crash {
     pub at: u64,
     /// Libraries named in the report, the one nearest the fault first.
     pub files: Vec<String>,
+    /// The game stopped itself in its own code, which Vodka's launcher explains as a missing or cut-off .rpf file.
+    pub incomplete: bool,
 }
 
 /// The newest report in any crash log.
@@ -350,15 +352,18 @@ fn parse_crash(log: &str) -> Option<Crash> {
     static HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^unix time (\d+), process (\d+)").unwrap());
     static FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)([^\s\\/:]+\.(?:asi|dll))(?:\.disabled|\.off)?\+0x").unwrap());
     let last = HEAD.captures_iter(log).last()?;
+    // The game's own code is in larp-image-<hash>.dll. A mod can stop with the same code for its own reasons.
+    static STOPPED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)unhandled exception 0x80000003 at larp-image-").unwrap());
     // One crash can write several reports, all from the same process.
     let first = HEAD.captures_iter(log).find(|c| c[2] == last[2])?;
     let mut files: Vec<String> = vec![];
-    for c in FILE.captures_iter(&log[first.get(0)?.start()..]) {
+    let log = &log[first.get(0)?.start()..];
+    for c in FILE.captures_iter(log) {
         if !files.iter().any(|f| f.eq_ignore_ascii_case(&c[1])) {
             files.push(c[1].into());
         }
     }
-    Some(Crash { at: last[1].parse().ok()?, files })
+    Some(Crash { at: last[1].parse().ok()?, files, incomplete: STOPPED.is_match(log) })
 }
 
 #[cfg(test)]
@@ -507,7 +512,12 @@ mod tests {
                    unix time 200, process 9\nlarp: unhandled exception 0xc0000005 at game.exe+0x5\n  #0  vi_radio.asi+0x10\n  #1  ViceHook.dll+0x2\n\
                    unix time 201, process 9\n  #0  VI_RADIO.asi+0x99\n";
         let c = parse_crash(log).unwrap();
-        assert_eq!((c.at, c.files), (201, vec!["vi_radio.asi".to_string(), "ViceHook.dll".into()]));
+        assert_eq!((c.at, c.files, c.incomplete), (201, vec!["vi_radio.asi".to_string(), "ViceHook.dll".into()], false));
+        let stopped = |at: &str| parse_crash(&format!("unix time 300, process 4\nlarp: unhandled exception {at}+0x2237178\n")).unwrap().incomplete;
+        assert!(stopped("0x80000003 at larp-image-b99f876b74d4a77f.dll"));
+        assert!(!stopped("0x80000003 at vi_radio.asi") && !stopped("0xc0000005 at larp-image-b99f876b74d4a77f.dll"));
+        let before = "unix time 100, process 7\nlarp: unhandled exception 0x80000003 at larp-image-1.dll+0x1\nunix time 200, process 9\nlarp: unhandled exception 0xc0000005 at x.asi+0x1\n";
+        assert!(!parse_crash(before).unwrap().incomplete, "only the last crash counts");
         assert_eq!(parse_crash(""), None);
     }
 }

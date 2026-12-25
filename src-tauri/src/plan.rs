@@ -660,6 +660,21 @@ pub fn cmp_version(a: &str, b: &str) -> std::cmp::Ordering {
     parts(a).cmp(&parts(b))
 }
 
+/// Is `tag` a later release than `have`? With the same number a test version comes before the finished one.
+pub fn later(tag: &str, have: &str) -> bool {
+    let (Some(a), Some(b)) = (first_version(tag), first_version(have)) else { return false };
+    cmp_version(&a, &b).then_with(|| stage(tag).cmp(&stage(have))).is_gt()
+}
+
+/// How far a version is from finished, from the word right behind its number: `v1.2-rc.3`, `1.2.0beta2`.
+fn stage(v: &str) -> (usize, u64) {
+    let re = Regex::new(r"(?i)\d+(?:\.\d+)+[-_. ]?(alpha|beta|preview|pre|rc)(?:[-_. ]?(\d+))?(?:[^a-z\d]|$)").unwrap();
+    let Some(c) = re.captures(v) else { return (usize::MAX, 0) };
+    let word = c[1].to_lowercase();
+    let rank = ["alpha", "beta", "pre", "preview", "rc"].iter().position(|w| *w == word).unwrap_or(0);
+    (rank, c.get(2).and_then(|n| n.as_str().parse().ok()).unwrap_or(0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -844,5 +859,11 @@ mod tests {
         assert_eq!(cmp_version("v0.10.1", "0.9.9"), Greater);
         assert_eq!(cmp_version("1.0", "1.0.0"), Equal);
         assert_eq!(cmp_version("0.4.0-beta", "0.5"), Less);
+        for (new, old) in [("v0.3.4", "v0.3.4-rc.1"), ("v0.3.4-rc.10", "v0.3.4-rc.9"), ("1.2-rc1", "1.2-beta3"), ("1.2.0beta2", "1.2.0beta"), ("0.3.5-rc.1", "0.3.4")] {
+            assert!(later(new, old) && !later(old, new), "{new} comes after {old}");
+        }
+        for (a, b) in [("v1.0.3-vodka", "v1.0.3"), ("1.0.3-preset", "1.0.3"), ("1.0", "v1.0.0"), ("nightly-b", "nightly-a")] {
+            assert!(!later(a, b) && !later(b, a), "{a} and {b} are not told apart");
+        }
     }
 }

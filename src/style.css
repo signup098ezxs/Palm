@@ -675,6 +675,20 @@ button.get:active {
   white-space: pre-line;
   animation: rise 0.25s var(--ease);
 }
+.more-sites {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.more-sites > span {
+  min-width: 0;
+}
+.more-sites > .btn,
+.more-sites > .icon {
+  flex: none;
+}
 .note.bad {
   border-color: rgb(255 114 114 / 0.22);
   background: rgb(255 114 114 / 0.09);
@@ -3864,8 +3878,16 @@ nav.rail.wide > .status > span:not(.dot) {
   flex: 1;
 }
 .card.own .by {
+  gap: 6px;
   margin-top: auto;
   padding-top: 8px;
+}
+.card.own .by .get {
+  flex: 1;
+}
+/* Fits beside the longest status and runner on the narrowest tile. */
+.card.own .by .btn {
+  padding-inline: 9px;
 }
 .card.own .by > .row {
   flex-wrap: nowrap;

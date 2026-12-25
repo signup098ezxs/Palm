@@ -142,11 +142,11 @@ pub struct Item {
 
 /// The version `to` already has of this mod, when it is newer than the one being copied.
 pub fn newer_there(rec: &Record, all: &[Record], to: &Runner) -> Option<String> {
-    let have = crate::plan::first_version(rec.version.as_deref()?)?;
+    let have = rec.version.as_deref()?;
     all.iter()
         .filter(|o| o.info.uid == rec.info.uid && same_path(&o.runner_dir, &to.dir))
         .filter_map(|o| o.version.clone())
-        .find(|v| crate::plan::first_version(v).is_some_and(|t| crate::plan::cmp_version(&t, &have).is_gt()))
+        .find(|v| crate::plan::later(v, have))
 }
 
 /// What copying each of `records` from `from` to `to` would change, without changing anything.

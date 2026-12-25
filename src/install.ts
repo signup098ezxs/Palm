@@ -31,14 +31,28 @@ class Cancelled extends Error {}
 /** What the core says when its last look, right before the install, finds something to decide. Word for word as in app.rs. */
 const DOUBT = "The check found a possible problem. Read it and confirm before installing.";
 
+const alsoStopped = (why: string, names: string[]) => (names.length ? `${why.replace(/[.。]$/, "")}. ${t("Not installed because of this: {names}.", { names: names.join(", ") })}` : why);
+
 export function useInstaller(onInstalled: (name: string) => Promise<void>, fail: (text: string, failed: Failed) => void, fetchLoaders: () => boolean, doubt: (uid: string) => Word | null) {
   const [jobs, setJobs] = useState<Record<string, Job>>({});
   const [asks, setAsks] = useState<Ask[]>([]);
-  const running = useRef(new Set<string>());
+  /** Each install under way, with how it ends. */
+  const running = useRef(new Map<string, Promise<boolean>>());
+  /** Which other install each one waits for. */
+  const waitsFor = useRef(new Map<string, { key: string; name: string }>());
   const waiting = useRef(new Map<string, { key: string; ok: () => void; no: (e: Error) => void }>());
 
   const set = useCallback((key: string, job: Job | null) => {
     setJobs(({ [key]: _, ...rest }) => (job ? { ...rest, [key]: job } : rest));
+  }, []);
+
+  /** Has the user taken this download off the list? A list sent before it was added may arrive late, so ask for the current one. */
+  const checkGone = useCallback(async (id: string) => {
+    const items = await api.downloads().catch(() => null);
+    if (!items || items.some((x) => x.id === id)) return;
+    const w = waiting.current.get(id);
+    waiting.current.delete(id);
+    w?.no(new Cancelled());
   }, []);
 
   /** Feed every change of the download list through here. */
@@ -46,17 +60,20 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
     (items: Item[]) => {
       for (const [id, w] of waiting.current) {
         const i = items.find((x) => x.id === id);
-        if (i && i.state !== "done" && i.state !== "failed") {
+        if (!i) {
+          void checkGone(id);
+          continue;
+        }
+        if (i.state !== "done" && i.state !== "failed") {
           set(w.key, { phase: "download", pct: i.size ? Math.min(1, i.received / i.size) : 0 });
           continue;
         }
         waiting.current.delete(id);
-        if (!i) w.no(new Cancelled());
-        else if (i.state === "failed") w.no(new Error(i.error ?? t("The download failed")));
+        if (i.state === "failed") w.no(new Error(i.error ?? t("The download failed")));
         else w.ok();
       }
     },
-    [set],
+    [checkGone, set],
   );
 
   useEffect(() => {
@@ -130,7 +147,9 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
   const install = useCallback(
     async (t: Target, asked = false): Promise<boolean> => {
       if (running.current.has(t.key)) return false;
-      running.current.add(t.key);
+      let end!: (ok: boolean) => void;
+      let ok = false;
+      running.current.set(t.key, new Promise((r) => (end = r)));
       let token = "";
       try {
         set(t.key, { phase: "start", pct: 0 });
@@ -158,7 +177,16 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
             const a: Answer = auto ? (need === "vise" ? "vise" : { dep: VICEHOOK, name: "ViceHook" }) : await ask({ name: t.name, review });
             if (!a) return false;
             if (a === "vise" || (a !== "go" && "dep" in a)) {
-              if (!(await install(a === "vise" ? { key: VISE, name: "VISE" } : { key: a.dep, name: a.name }, true))) return false;
+              const dep = a === "vise" ? { key: VISE, name: "VISE" } : { key: a.dep, name: a.name };
+              // Two mods that need each other would wait forever, so the user is asked again.
+              let last: string | undefined = dep.key;
+              while (last && last !== t.key) last = waitsFor.current.get(last)?.key;
+              if (last) continue;
+              waitsFor.current.set(t.key, { key: dep.key, name: t.name });
+              // Another mod may be getting it already: its end counts for this one too.
+              const got = await (running.current.get(dep.key) ?? install(dep, true));
+              waitsFor.current.delete(t.key);
+              if (!got) return false;
               set(t.key, { phase: "verify", pct: 1 });
               review = await api.choose(token, review.plan.variant, "auto", review.plan.replaceGame);
             } else accepted = true;
@@ -179,18 +207,24 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
         set(t.key, { phase: "done", pct: 1 });
         await onInstalled(t.name);
         await new Promise((r) => setTimeout(r, 1600));
+        ok = true;
         return true;
       } catch (e) {
         if (!(e instanceof Cancelled)) {
           play("warn");
           const why = e instanceof Error ? e.message : String(e);
-          fail(`${t.name}: ${tr(why)}`, { uid: t.key, name: t.name, tag: t.tag, error: why });
+          // One message for all: Palm shows only the last three, and the reason must be among them.
+          const stopped = [t.key];
+          for (const key of stopped) for (const [k, w] of waitsFor.current) if (w.key === key) stopped.push(k);
+          const names = stopped.slice(1).map((k) => waitsFor.current.get(k)!.name);
+          fail(`${t.name}: ${alsoStopped(tr(why), names)}`, { uid: t.key, name: t.name, tag: t.tag, error: why });
         }
         return false;
       } finally {
         if (token) void api.discard(token);
         running.current.delete(t.key);
         set(t.key, null);
+        end(ok);
       }
     },
     [ask, doubt, fail, fetchAndCheck, fetchLoaders, onInstalled, set],

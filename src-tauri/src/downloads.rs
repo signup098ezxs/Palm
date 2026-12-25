@@ -63,6 +63,8 @@ pub struct Downloads {
     file: PathBuf,
     net: Arc<Net>,
     items: Mutex<Vec<Item>>,
+    /// Held while a list is saved and shown, so an older one never replaces a newer one.
+    order: Mutex<()>,
     signals: Mutex<HashMap<String, Arc<AtomicU8>>>,
     slots: Semaphore,
     notify: Notify,
@@ -100,7 +102,7 @@ impl Downloads {
                 i.received = 0;
             }
         }
-        Ok(Arc::new(Self { file, net, items: Mutex::new(items), signals: Mutex::default(), slots: Semaphore::new(2), notify }))
+        Ok(Arc::new(Self { file, net, items: Mutex::new(items), order: Mutex::default(), signals: Mutex::default(), slots: Semaphore::new(2), notify }))
     }
 
     pub fn list(&self) -> Vec<Item> {
@@ -111,6 +113,7 @@ impl Downloads {
     }
 
     fn edit(&self, id: &str, save: bool, f: impl FnOnce(&mut Item)) {
+        let _in_order = self.order.lock().unwrap();
         let snapshot = {
             let mut items = self.items.lock().unwrap();
             if let Some(i) = items.iter_mut().find(|i| i.id == id) {
@@ -130,7 +133,11 @@ impl Downloads {
         ensure!(fsx::safe_name(&file), "The file has an unsafe name: {file}");
         ensure!(url.starts_with("https://"), "Only secure downloads are allowed");
         std::fs::create_dir_all(dir).with_context(|| format!("Cannot use the download folder {}", dir.display()))?;
-        if let Some(i) = self.list().into_iter().find(|i| i.url == url && i.sha256 == sha256) {
+        // Found, named and added in one go: "Update all" adds several at the same moment, and two
+        // with one id or one file would get mixed up.
+        let mut items = self.items.lock().unwrap();
+        if let Some(i) = items.iter().find(|i| i.url == url && i.sha256 == sha256).cloned() {
+            drop(items);
             match i.state {
                 State::Failed | State::Paused => self.start(&i.id),
                 State::Done if !i.path.exists() => self.start(&i.id),
@@ -138,13 +145,14 @@ impl Downloads {
             }
             return Ok(i.id);
         }
-        let id = format!("{}-{}", chrono::Utc::now().timestamp_millis(), self.list().len());
-        let path = free_name(dir, &file, &self.list());
+        let id = format!("{}-{}", chrono::Utc::now().timestamp_millis(), items.len());
+        let path = free_name(dir, &file, &items);
         let item = Item {
             id: id.clone(), info, version, file, url, path, sha256, size, received: 0,
             state: State::Queued, error: None, speed: 0, etag: None, added: chrono::Utc::now().to_rfc3339(),
         };
-        self.items.lock().unwrap().insert(0, item);
+        items.insert(0, item);
+        drop(items);
         self.start(&id);
         Ok(id)
     }
@@ -254,13 +262,22 @@ impl Downloads {
         if item.etag.is_none() || (item.size > 0 && have >= item.size) {
             have = 0;
         }
-        let mut req = self.net.client.get(&item.url);
-        if let (true, Some(tag)) = (have > 0, &item.etag) {
-            req = req.header("Range", format!("bytes={have}-")).header("If-Range", tag);
-        }
+        let resumed = |req: reqwest::RequestBuilder| match &item.etag {
+            Some(tag) if have > 0 => req.header("Range", format!("bytes={have}-")).header("If-Range", tag),
+            _ => req,
+        };
+        let ask = async {
+            let e = match resumed(self.net.client.get(&item.url)).send().await {
+                Ok(r) => return Ok(r),
+                Err(e) => Lost(friendly(&host, &e).to_string()),
+            };
+            let Some(req) = self.net.through_api(&item.url).await else { return Err(e) };
+            self.say(&item, &format!("{e}, so it is asked for through GitHub's API"));
+            resumed(req).send().await.ok().filter(|r| r.status().is_success()).ok_or(e)
+        };
         self.edit(id, true, |i| i.state = State::Active);
         let resp = tokio::select! {
-            r = req.send() => r.map_err(|e| Lost(friendly(&host, &e).to_string()))?,
+            r = ask => r?,
             () = stopped(signal) => return Ok(End::Stopped(signal.load(Ordering::SeqCst))),
         };
         // Hosts only: the full address can carry a token.
@@ -379,5 +396,66 @@ mod tests {
         std::fs::write(t.path().join("a.zip"), "").unwrap();
         assert_eq!(free_name(t.path(), "a.zip", &[]), t.path().join("a (2).zip"));
         assert_eq!(free_name(t.path(), "b.zip", &[]), t.path().join("b.zip"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_release_file_comes_through_the_api_when_github_does_not_answer() {
+        use crate::net::tests::{ok, stand_in};
+        let t = tempfile::tempdir().unwrap();
+        let url = "https://127.0.0.1:1/ann/mod/releases/download/v1/mod.zip";
+        let release = |api: &str| ok(&format!(r#"{{"assets":[{{"browser_download_url":"https://127.0.0.1:1/other","url":"http://{api}/no"}},{{"browser_download_url":"{url}","url":"http://{api}/file"}}]}}"#));
+        // The file is on a stand-in of its own, as its address must be known before the release names it.
+        let (files, asked) = stand_in(vec![ok("the mod")]);
+        let (api, looked) = stand_in(vec![release(&files)]);
+        let net = Net::new(t.path().join("cache"), None).unwrap().pointed("https://127.0.0.1:1", &format!("http://{api}"));
+        let all = Downloads::new(t.path().join("downloads.json"), Arc::new(net), Box::new(|_| {})).unwrap();
+        let id = all.add(t.path(), ModInfo::default(), None, "mod.zip".into(), url.into(), 0, Some(hex::encode(<sha2::Sha256 as sha2::Digest>::digest("the mod")))).unwrap();
+        for _ in 0..200 {
+            if !matches!(all.get(&id).unwrap().state, State::Queued | State::Active) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let got = all.get(&id).unwrap();
+        assert_eq!((got.state, got.error), (State::Done, None));
+        assert_eq!(std::fs::read_to_string(got.path).unwrap(), "the mod");
+        assert!(looked.recv().unwrap().starts_with("get /repos/ann/mod/releases/tags/v1 "));
+        assert!(asked.recv().unwrap().contains("accept: application/octet-stream"));
+    }
+
+    #[tokio::test]
+    #[ignore = "gets a small file from the real GitHub"]
+    async fn the_real_api_gives_the_same_file() {
+        let t = tempfile::tempdir().unwrap();
+        let net = Net::new(t.path().join("cache"), None).unwrap();
+        let url = "https://github.com/c4k3ss/GTA-VI-Spotify-Radio/releases/download/v0.3.4/SHA256SUMS.txt";
+        let direct = net.client.get(url).send().await.unwrap().text().await.unwrap();
+        let r = net.through_api(url).await.unwrap().send().await.unwrap();
+        assert!(r.status().is_success() && r.url().host_str() != Some("github.com"), "{}", r.url());
+        assert_eq!(r.text().await.unwrap(), direct);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn downloads_added_at_the_same_moment_stay_apart() {
+        let t = tempfile::tempdir().unwrap();
+        let net = Arc::new(Net::new(t.path().join("cache"), None).unwrap());
+        let all = Downloads::new(t.path().join("downloads.json"), net, Box::new(|_| {})).unwrap();
+        let rt = tokio::runtime::Handle::current();
+        let go = std::sync::Barrier::new(8);
+        std::thread::scope(|s| {
+            for n in 0..8 {
+                let (all, rt, go, dir) = (&all, &rt, &go, t.path());
+                s.spawn(move || {
+                    let _in = rt.enter();
+                    go.wait();
+                    // Nothing answers there; only the list matters.
+                    all.add(dir, ModInfo::default(), None, "mod.zip".into(), format!("https://127.0.0.1:1/{n}"), 0, None).unwrap();
+                });
+            }
+        });
+        let list = all.list();
+        let ids: std::collections::HashSet<_> = list.iter().map(|i| &i.id).collect();
+        let paths: std::collections::HashSet<_> = list.iter().map(|i| &i.path).collect();
+        assert_eq!((list.len(), ids.len(), paths.len()), (8, 8, 8));
     }
 }

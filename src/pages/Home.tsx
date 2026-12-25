@@ -15,16 +15,17 @@ function CrashNote() {
   const [busy, setBusy] = useState(false);
   useEffect(() => void api.lastCrash().then(setC, () => setC(null)), [s.tick]);
   if (!c) return null;
-  const pick = c.named[0] ?? c.newest;
+  const pick = c.named[0] ?? (c.incomplete ? null : c.newest);
   const dismiss = () => s.attempt(async () => s.setBoot(await api.saveSettings({ ...s.boot.settings, seenCrash: c.at })));
   return (
     <div className="note bad">
       <p>
         <b>{t("The game crashed {when}.", { when: ago(c.at) })}</b>{" "}
+        {c.incomplete && `${t("Code 0x80000003 usually means that a game file is missing or incomplete, such as appdata0.rpf. Check that your game files were copied completely.")} `}
         {c.named.length
           ? t("Its crash report mentions {names}. That is a hint, not proof.", { names: c.named.map((n) => n.name).join(", ") })
-          : c.newest
-            ? t("Its crash report names none of your mods. The last one you changed before it was {name}.", { name: c.newest.name })
+          : pick
+            ? t("Its crash report names none of your mods. The last one you changed before it was {name}.", { name: pick.name })
             : t("Its crash report names none of your mods.")}
         {pick && !pick.on ? ` ${t("{name} is off now.", { name: pick.name })}` : ""}
       </p>

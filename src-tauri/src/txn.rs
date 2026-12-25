@@ -80,6 +80,9 @@ fn temp_name(target: &Path) -> PathBuf {
 /// Move a new file into its place. A virus scanner may hold a file just written for a moment, so a
 /// refusal for being in use is tried again for a few seconds. A running game still stops it.
 fn swap(from: &Path, to: &Path) -> std::io::Result<()> {
+    if to.exists() {
+        fsx::writable(to)?;
+    }
     let mut left = 30;
     loop {
         match fs::rename(from, to) {
@@ -354,6 +357,26 @@ mod tests {
         fsx::write_json(&f.store.journal, &Journal { id: "t1".into(), applying: true, ..Default::default() }).unwrap();
         assert_eq!(f.store.recover(|id| id == "t1").unwrap(), None);
         assert!(f.p("game/sub/deep/b.asi").exists() && !f.store.pending());
+    }
+
+    #[test]
+    fn a_write_protected_file_is_replaced_removed_and_put_back() {
+        let protect = |f: &Fx| {
+            for p in ["game/keep.ini", "game/old.asi", "new/a"] {
+                let mut now = fs::metadata(f.p(p)).unwrap().permissions();
+                now.set_readonly(true);
+                fs::set_permissions(f.p(p), now).unwrap();
+            }
+        };
+        let f = Fx::new();
+        protect(&f);
+        f.store.run("t1", "x", f.changes(), &|_, _, _| {}, |_| Ok(())).unwrap();
+        assert_eq!(fs::read_to_string(f.p("game/keep.ini")).unwrap(), "A");
+        assert!(!f.p("game/old.asi").exists());
+        let f = Fx::new();
+        protect(&f);
+        assert!(f.store.run("t1", "x", f.changes(), &|_, _, _| {}, |_| anyhow::bail!("disk full")).is_err());
+        f.untouched();
     }
 
     #[test]

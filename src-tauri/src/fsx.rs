@@ -134,10 +134,22 @@ pub fn copy_verified(from: &Path, to: &Path) -> Result<String> {
         fs::create_dir_all(dir).with_context(|| format!("Creating {}", dir.display()))?;
     }
     fs::copy(from, to).with_context(|| format!("Copying to {}", to.display()))?;
+    writable(to)?; // Windows copies the write protection along
     fs::OpenOptions::new().write(true).open(to)?.sync_all()?;
     let (a, b) = (sha256_file(from)?, sha256_file(to)?);
     ensure!(a == b, "Copy of {} does not match its source", from.display());
     Ok(a)
+}
+
+/// Take the write protection off a file. Windows neither changes nor replaces one that has it.
+#[allow(clippy::permissions_set_readonly_false)] // Windows only, where it opens the file to nobody else
+pub fn writable(p: &Path) -> io::Result<()> {
+    let mut now = fs::metadata(p)?.permissions();
+    if now.readonly() {
+        now.set_readonly(false);
+        fs::set_permissions(p, now)?;
+    }
+    Ok(())
 }
 
 /// Rename that fails instead of replacing an existing destination.

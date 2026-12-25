@@ -215,7 +215,7 @@ pub fn build(stage: &Path, r: &Runner, variant: Option<&str>, place: Place) -> R
         } else if files.iter().any(|f| ["exe", "msi", "cmd", "bat"].contains(&ext(f).as_str())) {
             "This download only holds an installer program. Palm never runs files from a mod. Open the mod's page and follow its author's steps.".into()
         } else {
-            "Palm found nothing Vodka or VISE can load in this download.".into()
+            "Palm found nothing your runner or VISE can load in this download.".into()
         });
     }
     inspect_libraries(stage, &mut plan);
@@ -292,12 +292,12 @@ fn same_archive(f: &str, own: &[String]) -> Option<String> {
 }
 
 /// One alternative: use it. Several: take the user's choice, else the one naming the runner:
-/// LMB when that is the runner, otherwise Vodka, which the others are built on.
+/// LMB or Suspect when that is the runner, otherwise Vodka, which the others are built on.
 fn choose(options: Vec<String>, r: Option<&Runner>, wanted: Option<&str>, plan: &mut Plan) -> Option<String> {
     if options.len() == 1 {
         return options.into_iter().next();
     }
-    let own = options.iter().filter(|o| r.is_some_and(|r| r.name == runner::LMB) && runner::names_lmb(o)).cloned().collect::<Vec<_>>();
+    let own = options.iter().filter(|o| r.is_some_and(|r| runner::names_own(&r.name, o))).cloned().collect::<Vec<_>>();
     let vodka = options.iter().filter(|o| o.to_ascii_lowercase().contains("vodka")).cloned().collect::<Vec<_>>();
     let named = if own.is_empty() { vodka } else { own };
     let pick = wanted
@@ -478,7 +478,7 @@ fn vise_bundle(stage: &Path, files: &[String], root: &str, r: &Runner, plan: &mu
     }
     // VISE-Kelvaroq: a script hook for the Kelvaroq runner, with no xinput1_4.dll that Vodka or Shadder would load.
     if bundle["entry_hook"].is_string() && bundle["entry_proxy"].is_null() {
-        plan.problems.push("This VISE download is for the Kelvaroq runner. Vodka, Shadder and LMB need VISE-Runner-Bundle.".into());
+        plan.problems.push("This VISE download is for the Kelvaroq runner. The other runners need VISE-Runner-Bundle.".into());
         return Ok(());
     }
     if let Some(b) = bundle["target_build"].as_str() {

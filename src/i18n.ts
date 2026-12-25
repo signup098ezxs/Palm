@@ -22,6 +22,8 @@ export const resolve = (setting?: string): Lang => {
 
 let lang: Lang = resolve();
 
+export const language = () => lang;
+
 export const setLang = (l: Lang) => {
   lang = l;
   document.documentElement.lang = tags[l];

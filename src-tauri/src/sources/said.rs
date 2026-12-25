@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 
 /// The runners Palm knows, by the name `runner::kind` gives them, with PortWatch's id for each.
 /// Add a runner here, its spelling in `named`, and its mark in `mark`.
-pub const RUNNERS: [(&str, &str); 3] = [("Vodka", "vodka"), ("Shadder", "shadder"), (crate::runner::LMB, "larp-more-better")];
+pub const RUNNERS: [(&str, &str); 4] =
+    [("Vodka", "vodka"), ("Shadder", "shadder"), (crate::runner::LMB, "larp-more-better"), (crate::runner::SUSPECT, "victory-suspect")];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Said {
@@ -24,18 +25,21 @@ fn re(s: &str) -> Regex {
     Regex::new(s).unwrap()
 }
 
-/// In the text below, runners are written as `§V`, `§S` and `§L`, so every rule sees one spelling.
+/// In the text below, runners are written as `§V`, `§S`, `§L` and `§C`, so every rule sees one spelling.
 fn mark(runner: &str) -> char {
     match runner {
         "Vodka" => 'V',
         "Shadder" => 'S',
+        crate::runner::SUSPECT => 'C',
         _ => 'L',
     }
 }
 
-static FORKS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\bvodka[\s_-]*(?:rdna|biscuit|like|based|compatible)\b|\b(?:vodka|shadder|larp)[\w-]*\.exe\b|\bvodka(?:['’]s|[\s_-]+(?:folder|patcher|install\w*|log|launcher['’]s))\b"));
+static FORKS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\bvodka[\s_-]*(?:rdna|biscuit|like|based|compatible)\b|\b(?:vodka|shadder|larp|victory-suspect)[\w-]*\.exe\b|\bvodka(?:['’]s|[\s_-]+(?:folder|patcher|install\w*|log|launcher['’]s))\b"));
 static VODKA: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\bvodka\b"));
 static SHADDER: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\bshadder\b"));
+/// Only by its full name: police mods are full of suspects.
+static SUSPECT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\bvictory[\s_-]?suspect\b"));
 static LONG_LMB: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\blarp[\s_-]?more[\s_-]?better\b(?:\s*\(LMB\))?"));
 static SHORT_LMB: LazyLock<Regex> = LazyLock::new(|| re(r"\bLMB\b"));
 /// LMB is also the left mouse button.
@@ -45,27 +49,28 @@ fn named(clause: &str, lmb: bool) -> String {
     let s = FORKS.replace_all(clause, "fork");
     let s = VODKA.replace_all(&s, "§V");
     let s = SHADDER.replace_all(&s, "§S");
+    let s = SUSPECT.replace_all(&s, "§C");
     let s = LONG_LMB.replace_all(&s, "§L").into_owned();
     if (lmb || s.contains('§')) && !MOUSE.is_match(&s) { SHORT_LMB.replace_all(&s, "§L").into_owned() } else { s }
 }
 
 /// Runners in a row: "Vodka, Shadder and LMB".
-const ROW: &str = r"(?:(?:the\s+)?§[VSL](?:\s+v?\d[\w.+-]*)?\s*(?:,|/|&|and|or|,\s*and)\s*)*(?:the\s+)?";
+const ROW: &str = r"(?:(?:the\s+)?§[VSLC](?:\s+v?\d[\w.+-]*)?\s*(?:,|/|&|and|or|,\s*and)\s*)*(?:the\s+)?";
 static NO: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     vec![
-        re(&format!(r"(?i)\b(?:(?:does|do|will|is|are)\s+not|doesn['’]t|don['’]t|won['’]t|isn['’]t|cannot|can['’]t)\s+(?:currently\s+|yet\s+)?(?:work|run|load|support|supported|compatible|working)\s+(?:(?:on|with|under|in|by)\s+)?{ROW}§([VSL])")),
-        re(r"(?i)§([VSL])\s*(?:is|are|:|-|–|—)?\s*(?:currently\s+|yet\s+)?(?:not\s+(?:yet\s+|currently\s+)?(?:supported|compatible)|unsupported|incompatible)\b"),
-        re(&format!(r"(?i)\b(?:incompatible\s+with|no\s+support\s+for|not\s+(?:compatible\s+with|supported\s+on|for))\s+{ROW}§([VSL])")),
+        re(&format!(r"(?i)\b(?:(?:does|do|will|is|are)\s+not|doesn['’]t|don['’]t|won['’]t|isn['’]t|cannot|can['’]t)\s+(?:currently\s+|yet\s+)?(?:work|run|load|support|supported|compatible|working)\s+(?:(?:on|with|under|in|by)\s+)?{ROW}§([VSLC])")),
+        re(r"(?i)§([VSLC])\s*(?:is|are|:|-|–|—)?\s*(?:currently\s+|yet\s+)?(?:not\s+(?:yet\s+|currently\s+)?(?:supported|compatible)|unsupported|incompatible)\b"),
+        re(&format!(r"(?i)\b(?:incompatible\s+with|no\s+support\s+for|not\s+(?:compatible\s+with|supported\s+on|for))\s+{ROW}§([VSLC])")),
     ]
 });
 static YES: LazyLock<Regex> = LazyLock::new(|| {
     re(&format!(
-        r"(?i)\b(?:works?|working|runs|running|played|tested|tried|compatible|compatibility|supports?|supported|confirmed|verified)\b(?:[^§]{{0,80}}\b(?:on|with|under|through|via|by|in|for|across|only|as)\b[^§]{{0,160}}|[\s:(]*{ROW})§[VSL]|\b(?:supports|supported)\b[^§]{{0,120}}§[VSL]|§[VSL][^§]{{0,30}}?\b(?:works|supported|tested|compatible|compatibility|confirmed|verified)\b"
+        r"(?i)\b(?:works?|working|runs|running|played|tested|tried|compatible|compatibility|supports?|supported|confirmed|verified)\b(?:[^§]{{0,80}}\b(?:on|with|under|through|via|by|in|for|across|only|as)\b[^§]{{0,160}}|[\s:(]*{ROW})§[VSLC]|\b(?:supports|supported)\b[^§]{{0,120}}§[VSLC]|§[VSLC][^§]{{0,30}}?\b(?:works|supported|tested|compatible|compatibility|confirmed|verified)\b"
     ))
 });
 /// "Needs Vodka", "a car loader for the Vodka and LMB launchers": what the mod is made for.
 static FOR: LazyLock<Regex> = LazyLock::new(|| {
-    re(&format!(r"(?i)\b(?:(?:needs?|requires?|(?:made|built|designed|written|mod|mods|loader|plugin|trainer|menu|script|version|build|edition|add-on|addon)\s+for)\s+(?:either\s+)?){ROW}§[VSL]"))
+    re(&format!(r"(?i)\b(?:(?:needs?|requires?|(?:made|built|designed|written|mod|mods|loader|plugin|trainer|menu|script|version|build|edition|add-on|addon)\s+for)\s+(?:either\s+)?){ROW}§[VSLC]"))
 });
 static DOUBT: LazyLock<Regex> = LazyLock::new(|| {
     re(r"(?i)\b(?:not|never|no|nor|without|cannot|\w+n['’]t|untested|should|may|might|could|would|expect\w*|except|plan(?:s|ned)?|coming|soon|pending|simulated|outside|if|unless|unverified|conditional|experimental|wip|install(?:er|ers|ing)|repair\w*|select|choose|pick|finds?|setups?|layouts?|looks?\s+for|(?:auto-?)?detect\w*|thanks|credits?|affiliated|contributors?|bugs?|crash\w*|problems?|issues?|fix(?:ed|es)?|later|future|todo|unlike|than|instead|previously|formerly|used\s+to|partial\w*|limited|ask|request\w*)\b|\?")
@@ -221,6 +226,9 @@ mod tests {
             ("It doesn't support Vodka or Shadder.", "-V -S"),
             ("LMB is not supported, use Vodka.", "-L"),
             ("Shadder: unsupported", "-S"),
+            ("Tested on Vodka, LMB and VIctory Suspect 2.2.1.", "+V +L +C"),
+            ("Does not work on victory-suspect.", "-C"),
+            ("Works with every suspect you arrest. Tested on Vodka.", "+V"),
             ("Works with: Vodka, LMB", "+V +L"),
             ("Tested on\nVodka 0.8.1 by the author.", "+V"),
             ("Not tested on\nVodka 0.8.1.", ""),

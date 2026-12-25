@@ -1131,6 +1131,30 @@ dialog:has(.unsafe) {
 .unsafe > p {
   text-align: center;
 }
+/* Everyone sees this one once: as large as the window allows, with nothing to scroll for. */
+dialog.wide:has(.giant) {
+  width: min(1320px, 96vw);
+  max-height: 97vh;
+}
+dialog:has(.giant) > header .icon {
+  display: none;
+}
+.giant .unsafe-top {
+  padding: 2.2vh 20px 3vh;
+}
+.giant .unsafe-top > svg {
+  width: min(92px, 11vh);
+  height: min(92px, 11vh);
+}
+.giant .unsafe-top > strong {
+  font-size: clamp(40px, min(7.4vw, 13vh), 108px);
+}
+.giant .unsafe-top > p {
+  font-size: clamp(17px, 2.8vh, 24px);
+}
+.giant li > b {
+  font-size: 17px;
+}
 .viewer img {
   display: block;
   margin: 0 auto;

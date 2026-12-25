@@ -4,7 +4,7 @@ import { api, day, size, SOURCES, type ModInfo, type Foundation, type Installed,
 import { Button, Get, Modal, Switch, useStore } from "../ui";
 import { Text } from "./Details";
 import { fields, IniForm } from "./IniForm";
-import { Menus } from "./Loaders";
+import { BROUGHT, COMES, Menus } from "./Loaders";
 import { t, tn, tr } from "../i18n";
 
 const base = (p: string) => p.replace(/^.*[\\/]/, "");
@@ -534,7 +534,9 @@ export function Base({ f, flag }: { f: Foundation; flag?: ReactNode }) {
     ? f.id === "vicehook" && f.viaVise
       ? t("Not installed by itself. VISE brings a ViceHook bridge, so mods that need ViceHook still load.")
       : t("Not installed")
-    : [f.version ?? t("version unknown"), rec ? (rec.adopted ? t("managed by Palm") : t("installed by Palm")) : t("installed by hand")].join(" · ");
+    : f.fixed
+      ? [f.version, t(f.files.length ? BROUGHT : COMES)].filter(Boolean).join(" · ")
+      : [f.version ?? t("version unknown"), rec ? (rec.adopted ? t("managed by Palm") : t("installed by Palm")) : t("installed by hand")].join(" · ");
   return (
     <li className={`mod base ${open ? "open" : ""} ${f.present && !f.enabled ? "dim" : ""} ${update && f.present ? "has-update" : ""}`}>
       <div className="line">
@@ -559,17 +561,17 @@ export function Base({ f, flag }: { f: Foundation; flag?: ReactNode }) {
           </Button>
         )}
         {!f.present && (needed || f.id === "vise") && !(f.id === "vicehook" && f.viaVise) && <Get mod={{ uid: f.uid, name: f.name }} />}
-        {f.id === "vise" && f.present && !f.files.some((p) => /xinput1_4\.dll/i.test(p)) && (
+        {f.id === "vise" && f.present && !f.fixed && !f.files.some((p) => /xinput1_4\.dll/i.test(p)) && (
           <Button kind="fix" icon={<Wrench size={15} />} disabled={busy || running || !!s.jobs[f.uid]} title={t("Its loader file xinput1_4.dll is missing, so it cannot load")} onClick={() => s.install({ key: f.uid, name: f.name })}>
             {t("Repair")}
           </Button>
         )}
-        {f.present && !rec && f.enabled && (
+        {f.present && !f.fixed && !rec && f.enabled && (
           <Button kind="fix" icon={<Wrench size={15} />} disabled={busy || running} title={t("Palm then manages {name} like a mod it installed: with uninstall, backups and undo. No file is changed.", { name: f.name })} onClick={() => void adopt()}>
             {t("Let Palm manage it")}
           </Button>
         )}
-        {f.present && (
+        {f.present && !f.fixed && (
           <Switch
             on={f.enabled}
             disabled={busy || running}
@@ -587,7 +589,7 @@ export function Base({ f, flag }: { f: Foundation; flag?: ReactNode }) {
       {open && (
         <div className="more">
           <p className="soft">{f.id === "vise" ? t("VISE loads the plugins in plugins and the scripts in scripts. It is not a mod but the ground mods stand on.") : t("ViceHook loads the .asi files beside it in mods. It is not a mod but the ground mods stand on.")}</p>
-          {!rec && <p className="soft">{t("Installed by hand: Palm shows it and can switch and update it. Let Palm manage it adds uninstall, backups and undo, and changes no file.")}</p>}
+          {!rec && !f.fixed && <p className="soft">{t("Installed by hand: Palm shows it and can switch and update it. Let Palm manage it adds uninstall, backups and undo, and changes no file.")}</p>}
           <details open>
             <summary>{files(f.files.length)}</summary>
             <ul className="paths">

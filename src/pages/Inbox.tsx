@@ -1,6 +1,6 @@
 // "Inbox": the reports and ideas sent from this PC, and a short chat with Palm's developer about each.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Inbox as Tray, Lock, Send } from "lucide-react";
+import { ArrowLeft, Inbox as Tray, Lock, RotateCcw, Send } from "lucide-react";
 import { ago, api, unread, type Chat, type Mail } from "../api";
 import { Button, Modal } from "../ui";
 import { en, t, tr } from "../i18n";
@@ -14,7 +14,7 @@ const STATUS: Record<string, string> = {
   unresolved: en("Not solved"),
   closed: en("Closed"),
 };
-/** The developer ended it: still there to read, but nobody writes on. */
+/** The developer ended it: still there to read, but the user can only ask to open it again. */
 const over = (c?: Chat) => !!c && ["resolved", "fixed", "unresolved", "closed"].includes(c.status);
 const status = (c: Chat) => (["resolved", "fixed"].includes(c.status) && c.fixedIn ? t("Fixed in Palm {version}", { version: c.fixedIn }) : t(STATUS[c.status] ?? c.status));
 
@@ -61,6 +61,7 @@ export function InboxGuide({ onOpen, onClose }: { onOpen: () => void; onClose: (
 export function Inbox({ mail, guide, onMail, reload, onClose }: { mail: Mail; /** Opened from the guide: say what to do here. */ guide: boolean; onMail: (chat: Chat) => void; reload: () => void; onClose: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const end = useRef<HTMLDivElement>(null);
@@ -69,6 +70,7 @@ export function Inbox({ mail, guide, onMail, reload, onClose }: { mail: Mail; /*
   const last = chat?.messages.at(-1)?.n;
   const waiting = chat ? unread(chat) : 0;
   const ended = over(chat);
+  const writes = !ended || (asking && !chat!.reopen);
 
   // While it is open, an answer shows up without a click.
   useEffect(() => {
@@ -91,10 +93,12 @@ export function Inbox({ mail, guide, onMail, reload, onClose }: { mail: Mail; /*
     setBusy(true);
     setError("");
     try {
-      onMail(await api.reportAnswer(open!, text));
+      onMail(await (ended ? api.reportReopen : api.reportAnswer)(open!, text));
       setText("");
+      setAsking(false);
     } catch (e) {
       setError(String(e));
+      reload();
     }
     setBusy(false);
   };
@@ -108,16 +112,27 @@ export function Inbox({ mail, guide, onMail, reload, onClose }: { mail: Mail; /*
         title={sent.title}
         onClose={onClose}
         locked={busy}
-        dirty={!ended && !!text.trim()}
+        dirty={writes && !!text.trim()}
         foot={
           <>
-            <Button icon={<ArrowLeft size={15} />} disabled={busy || (!ended && !!text.trim())} onClick={() => (setOpen(null), setText(""), setError(""))}>
+            <Button icon={<ArrowLeft size={15} />} disabled={busy || (writes && !!text.trim())} onClick={() => (setOpen(null), setText(""), setAsking(false), setError(""))}>
               {t("Back")}
             </Button>
-            {!ended && (
-              <Button kind="main" icon={<Send size={15} />} busy={busy} disabled={!chat || !text.trim()} onClick={() => void send()}>
-                {t("Send")}
+            {ended && writes && (
+              <Button disabled={busy} onClick={() => (setAsking(false), setText(""), setError(""))}>
+                {t("Cancel")}
               </Button>
+            )}
+            {writes ? (
+              <Button kind="main" icon={<Send size={15} />} busy={busy} disabled={!chat || !text.trim()} onClick={() => void send()}>
+                {ended ? t("Send request") : t("Send")}
+              </Button>
+            ) : (
+              !chat!.reopen && (
+                <Button icon={<RotateCcw size={15} />} onClick={() => setAsking(true)}>
+                  {t("Ask to reopen")}
+                </Button>
+              )
             )}
           </>
         }
@@ -132,7 +147,8 @@ export function Inbox({ mail, guide, onMail, reload, onClose }: { mail: Mail; /*
             <li key={m.n} className={m.dev ? "" : "own"}>
               <p>{m.text}</p>
               <small>
-                {m.dev ? t("Palm's developer") : t("You")} · {ago(m.at)}
+                {m.dev ? t("Palm's developer") : t("You")} · {m.reopen && `${t("Asked to reopen")} · `}
+                {ago(m.at)}
                 {!m.dev && ` · ${m.seen ? t("Read") : t("Not read yet")}`}
               </small>
             </li>
@@ -140,19 +156,22 @@ export function Inbox({ mail, guide, onMail, reload, onClose }: { mail: Mail; /*
         </ul>
         {chat && !ended && !chat.messages.length && <p className="soft">{t("No answer yet. It will appear here.")}</p>}
         <div ref={end} />
-        {ended ? (
+        {ended && (
           <p className="report-safe">
             <Lock size={20} aria-hidden />
             <span>
               <b>{status(chat!)}</b>
               <br />
-              {t("This report is closed. You can still read it here. If you need help again, send a new report.")}
+              {chat!.reopen
+                ? t("You asked to reopen this report. The answer will appear here.")
+                : t("This report is closed. You can still read it here. If the problem is not solved, ask to reopen it.")}
             </span>
           </p>
-        ) : (
+        )}
+        {writes && (
           <label className="field">
-            {t("Your message")}
-            <textarea data-focus rows={3} maxLength={2000} value={text} disabled={busy || !chat} onChange={(e) => setText(e.target.value)} />
+            {ended ? t("Why should it be reopened?") : t("Your message")}
+            <textarea key={String(ended)} autoFocus={ended} data-focus rows={3} maxLength={2000} value={text} disabled={busy || !chat} onChange={(e) => setText(e.target.value)} />
           </label>
         )}
         {error && <p className="bad-text" role="alert">{tr(error)}</p>}
@@ -182,6 +201,7 @@ export function Inbox({ mail, guide, onMail, reload, onClose }: { mail: Mail; /*
                 <small>
                   {ago(r.at)}
                   {c && ` · ${status(c)}`}
+                  {c?.reopen && ` · ${t("Asked to reopen")}`}
                   {own && !own.dev && ` · ${own.seen ? t("Your message was read") : t("Your message was not read yet")}`}
                 </small>
                 {!!n && <i>{t("New answer")}</i>}

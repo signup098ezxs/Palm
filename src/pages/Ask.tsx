@@ -516,7 +516,7 @@ function Problem({ ask, first }: { ask: Ask; first: Review }) {
               {t("Load with")}
               <select value={place} onChange={(e) => choose(r.plan.variant, e.target.value as Place)}>
                 <option value="auto">{t("Let Palm decide")}</option>
-                <option value="native">{t("Vodka (mods folder)")}</option>
+                <option value="native">{t("The runner (mods folder)")}</option>
                 <option value="plugin">{t("VISE (plugins folder)")}</option>
               </select>
             </label>

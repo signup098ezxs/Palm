@@ -65,7 +65,7 @@ try {
   const about = async (what, more) => call(`v1/chats${what}`, "POST", more, null);
   const chat = async () => (await about("", { keys: [mine, "f".repeat(32)] }))[1].chats;
   const row = async () => (await call("v1/reports"))[1].reports.find((r) => r.id === id);
-  assert.deepEqual(await chat(), [{ id, key: mine, status: "new", fixedIn: "", messages: [] }]);
+  assert.deepEqual(await chat(), [{ id, key: mine, status: "new", fixedIn: "", reopen: false, messages: [] }]);
   assert.equal((await row()).answerSeen, null);
   assert.equal((await call(`v1/reports/${id}/messages`, "POST", { text: "Try\u001b this\nplease" }))[0], 200);
   await call(`v1/reports/${id}/messages`, "POST", { text: "Try\u001b this\nplease" });
@@ -91,9 +91,31 @@ try {
   await call(`v1/reports/${id}/seen`, "POST", { upto: messages[1].n });
   assert.equal((await row()).unread, 0);
   assert.match((await chat())[0].messages[1].seen, /^20/);
+
+  // The sender of a closed report asks to open it again, with a reason, once until the developer decides.
+  const ask = (text) => about("/reopen", { key: mine, text });
+  const listed = async () => (await call("v1/reports?status=open"))[1].reports.some((r) => r.id === id);
+  assert.equal((await ask(" "))[0], 400, "not without a reason");
+  assert.equal(await listed(), false);
+  // The same words as the last message still count as a request.
+  const [asked, { chats: [wants] }] = await ask("It works");
+  assert.deepEqual([asked, wants.status, wants.reopen, wants.messages.map((m) => m.reopen)], [200, "closed", true, [false, false, true]]);
+  assert.equal((await ask("It works"))[1].chats[0].messages.length, 3, "one request at a time");
+  assert.equal((await about("/send", { key: mine, text: "x" }))[0], 409, "still closed");
+  await call(`v1/reports/${id}/seen`, "POST", { upto: wants.messages[2].n });
+  assert.deepEqual([(await row()).unread, (await row()).reopen, await listed()], [0, 1, true], "read, but not decided");
+  assert.equal((await call(`v1/reports/${id}`))[1].messages[2].reopen, 1);
+  await call(`v1/reports/${id}`, "PATCH", { status: "closed", note: "thinking" });
+  assert.equal((await chat())[0].reopen, true, "a note decides nothing");
+  await call(`v1/reports/${id}/messages`, "POST", { text: "It stays closed" });
+  assert.deepEqual([(await chat())[0].reopen, await listed()], [false, false], "an answer without opening it is a no");
+  assert.equal((await ask("Look again"))[1].chats[0].reopen, true);
+  await call(`v1/reports/${id}`, "PATCH", { status: "investigating" });
+  assert.deepEqual([(await chat())[0].reopen, (await chat())[0].messages.at(-1).reopen], [false, true]);
+  assert.equal((await ask("Again"))[0], 409, "it is open");
   await call(`v1/reports/${id}`, "PATCH", { status: "new" });
   // Nobody writes or reads without the key of that report, or the developer's.
-  for (const what of ["/send", "/seen"]) for (const key of ["f".repeat(32), "", null, id]) assert.equal((await about(what, { key, text: "x", upto: 9 }))[0], 404);
+  for (const what of ["/send", "/seen", "/reopen"]) for (const key of ["f".repeat(32), "", null, id]) assert.equal((await about(what, { key, text: "x", upto: 9 }))[0], 404);
   for (const what of ["messages", "seen"]) assert.equal((await call(`v1/reports/${id}/${what}`, "POST", { text: "x" }, mine))[0], 401);
   assert.deepEqual((await about("", { keys: [id, ""] }))[1].chats, []);
   assert.equal((await about("", { keys: Array(51).fill("x") }))[0], 400);
@@ -113,8 +135,8 @@ try {
     await run("get", id);
     assert.equal(readFileSync(join(kept, "application.log"), "utf8"), "line one\nüñ 中文");
     assert.equal(JSON.parse(readFileSync(join(kept, "summary.json"), "utf8")).title, "It broke");
-    assert.match(await run("set", id, "--status", "resolved", "--fix", "abc123", "--fixed-in", "1.0.0", "--note", "a note"), /resolved, fixed by abc123 in 1\.0\.0, 1 notes/);
-    assert.match(await run("reply", id, "--text", "Fixed"), /answered, 3 messages/);
+    assert.match(await run("set", id, "--status", "resolved", "--fix", "abc123", "--fixed-in", "1.0.0", "--note", "a note"), /resolved, fixed by abc123 in 1\.0\.0, 2 notes/);
+    assert.match(await run("reply", id, "--text", "Fixed"), /answered, 6 messages/);
     assert.match(await run("list", "--status", "all"), /reply not read yet/);
     assert.match(await run("groups"), /2 reports, 1 open {2}install {2}Palm (0\.9\.10, 0\.9\.9|0\.9\.9, 0\.9\.10)[\s\S]*fixed: abc123 in 1\.0\.0/);
     assert.doesNotMatch(await run("list"), new RegExp(id));
@@ -125,7 +147,7 @@ try {
     rmSync(kept, { recursive: true, force: true });
   }
   assert.equal((await call(`v1/reports/${id}`))[0], 404);
-  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS n FROM messages").first()).n, 0, "a deleted report takes its messages along");
+  assert.equal((await env.DB.prepare("SELECT (SELECT COUNT(*) FROM messages) + (SELECT COUNT(*) FROM reopens) AS n").first()).n, 0, "a deleted report takes its messages along");
   writeFileSync(config, JSON.stringify({ url, key: "wrong" }));
   await assert.rejects(run("list"), /401/);
 

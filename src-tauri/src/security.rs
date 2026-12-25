@@ -62,7 +62,7 @@ pub fn check(c: &Candidate, r: &Runner, env: &Env, out: &mut Report) {
     if !vital.is_empty() {
         let f = add(out, Level::Block, Basis::Checked, "Would replace part of the runner", "These files belong to the runner itself.");
         f.files = vital;
-        f.risk("The runner might stop starting.").advice("Look for a version of this mod made for Vodka.");
+        f.risk("The runner might stop starting.").advice("Look for a version of this mod made for your runner.");
     }
     if !plan.game.is_empty() && plan.replace_game != Some(false) {
         let level = if plan.replace_game.is_none() { Level::Block } else { Level::Warn };

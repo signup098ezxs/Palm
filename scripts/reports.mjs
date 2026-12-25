@@ -14,7 +14,7 @@ const HELP = `node scripts/reports.mjs <command>
   fetch                 the same for every new report
   groups                the same errors together, with their Palm versions and fixes
   set <id>... [--status s] [--note text] [--fix commit] [--fixed-in version]
-                        resolved, fixed, unresolved and closed end the chat: the sender can read it, but not write
+                        resolved, fixed, unresolved and closed end the chat: the sender can read it, but only ask to reopen it
   reply <id> --text "..."  write to whoever sent it; they read it in Palm's inbox. Only with the user's yes
   delete <id> --yes     for good, when a user asks for it
   setup <address>       make a developer key and keep it with the address in your user folder
@@ -72,7 +72,7 @@ const commands = {
   async list() {
     const { reports } = await call(`reports?${query()}`);
     for (const r of reports) {
-      console.log(`${r.id}  ${r.at.slice(0, 16).replace("T", " ")}  ${r.status}  ${r.category}  Palm ${line(r.version, 40)}  ${line(r.runner, 40)}${r.same > 1 ? `  same error x${r.same} (${r.fingerprint})` : ""}${r.unread ? `  ${r.unread} new messages` : r.answerSeen ? "  reply read" : r.answerSeen === "" ? "  reply not read yet" : ""}\n    ${line(r.title)}`);
+      console.log(`${r.id}  ${r.at.slice(0, 16).replace("T", " ")}  ${r.status}${r.reopen ? " (asks to reopen)" : ""}  ${r.category}  Palm ${line(r.version, 40)}  ${line(r.runner, 40)}${r.same > 1 ? `  same error x${r.same} (${r.fingerprint})` : ""}${r.unread ? `  ${r.unread} new messages` : r.answerSeen ? "  reply read" : r.answerSeen === "" ? "  reply not read yet" : ""}\n    ${line(r.title)}`);
       if (r.error) console.log(`    error: ${line(r.error)}`);
     }
     console.log(`${reports.length} reports`);

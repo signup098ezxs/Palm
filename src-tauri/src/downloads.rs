@@ -57,6 +57,11 @@ const RUN: u8 = 0;
 const PAUSE: u8 = 1;
 const CANCEL: u8 = 2;
 
+/// Seconds to wait before another try after a lost connection.
+const PAUSES: [u64; 2] = if cfg!(test) { [0, 0] } else { [2, 6] };
+/// Bytes that must arrive for a try to count as getting on.
+const PROGRESS: u64 = if cfg!(test) { 1 } else { 1 << 20 };
+
 pub type Notify = Box<dyn Fn(&[Item]) + Send + Sync>;
 
 pub struct Downloads {
@@ -182,11 +187,17 @@ impl Downloads {
                 };
                 match slot {
                     Some(_held) => {
+                        let size = || me.get(&id).ok().and_then(|i| std::fs::metadata(part(&i.path)).ok()).map_or(0, |m| m.len());
+                        let (mut tries, mut had) = (0, size());
                         let mut end = me.transfer(&id, &signal).await;
-                        for pause in [2, 6] {
-                            if !end.as_ref().is_err_and(|e| e.is::<Lost>()) {
-                                break;
-                            }
+                        while end.as_ref().is_err_and(|e| e.is::<Lost>()) {
+                            // A large file over a weak line breaks off often. While more of it arrives, it goes on.
+                            let has = size();
+                            tries = if has >= had + PROGRESS { 0 } else { tries + 1 };
+                            // The most so far: a server that starts over each time must not keep this going for ever.
+                            had = had.max(has);
+                            let Some(pause) = PAUSES.get(tries.max(1) - 1) else { break };
+                            let pause = *pause;
                             tokio::select! {
                                 () = tokio::time::sleep(Duration::from_secs(pause)) => {}
                                 () = stopped(&signal) => {}
@@ -421,6 +432,41 @@ mod tests {
         assert_eq!(std::fs::read_to_string(got.path).unwrap(), "the mod");
         assert!(looked.recv().unwrap().starts_with("get /repos/ann/mod/releases/tags/v1 "));
         assert!(asked.recv().unwrap().contains("accept: application/octet-stream"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_line_that_keeps_breaking_still_gets_the_whole_file() {
+        use crate::net::tests::stand_in;
+        let run = async |replies: Vec<String>| {
+            let t = tempfile::tempdir().unwrap();
+            let (host, asked) = stand_in(replies);
+            let net = Net::new(t.path().join("cache"), None).unwrap();
+            let all = Downloads::new(t.path().join("downloads.json"), Arc::new(net), Box::new(|_| {})).unwrap();
+            // Put in the list by hand: only a secure address may be added.
+            let id = "1".to_string();
+            all.items.lock().unwrap().push(Item {
+                id: id.clone(), info: ModInfo::default(), version: None, file: "mod.zip".into(), url: format!("http://{host}/mod.zip"), path: t.path().join("mod.zip"),
+                sha256: None, size: 0, received: 0, state: State::Queued, error: None, speed: 0, etag: None, added: String::new(),
+            });
+            all.start(&id);
+            for _ in 0..200 {
+                if !matches!(all.get(&id).unwrap().state, State::Queued | State::Active) {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            let got = all.get(&id).unwrap();
+            (got.state, std::fs::read_to_string(got.path).unwrap_or_default(), asked.try_iter().count())
+        };
+        // Each answer promises the rest and breaks off after one letter.
+        let rest = |n: usize, status: &str, sent: &str| format!("HTTP/1.1 {status}\r\nETag: \"a\"\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n{sent}");
+        let mut replies = vec![rest(6, "200 OK", "p")];
+        replies.extend(["a", "l", "m", "e"].iter().enumerate().map(|(i, c)| rest(5 - i, "206 Partial Content", c)));
+        replies.push(rest(1, "206 Partial Content", "r"));
+        assert_eq!(run(replies).await, (State::Done, "palmer".into(), 6));
+        // A server that starts over each time gets nowhere, so Palm gives up.
+        let (state, _, asked) = run((0..9).map(|_| rest(6, "200 OK", "pa")).collect()).await;
+        assert!(state == State::Failed && asked < 9, "{asked} tries");
     }
 
     #[tokio::test]

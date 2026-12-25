@@ -31,6 +31,8 @@ pub struct Foundation {
     pub needed_by: Vec<String>,
     /// ViceHook only: VISE brings its own copy, so mods that need ViceHook still load.
     pub via_vise: bool,
+    /// The runner's launcher brings and switches it: Palm only shows it.
+    pub fixed: bool,
     /// The in-game menus and keys this loader brings.
     pub menus: Vec<Menu>,
 }
@@ -295,6 +297,7 @@ pub fn list(r: &Runner, records: &[Record]) -> Vec<Foundation> {
         files: vise_files,
         needed_by: needing("vise"),
         via_vise: false,
+        fixed: r.vise.as_ref().is_some_and(|v| v.own),
         menus: vise_menus(r),
     };
 
@@ -312,6 +315,7 @@ pub fn list(r: &Runner, records: &[Record]) -> Vec<Foundation> {
         files: hook_files,
         needed_by: needing("vicehook"),
         via_vise: r.vise.as_ref().is_some_and(|v| v.has_vicehook),
+        fixed: false,
         menus: vicehook_menus(r, hook_rec.and_then(|x| x.version.as_deref())),
     };
     vec![vise, hook]

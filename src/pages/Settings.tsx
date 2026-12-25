@@ -283,13 +283,13 @@ export function SettingsPage() {
               set.modsDir ? (
                 <span className="path">{set.modsDir}</span>
               ) : (
-                t("Only needed if you set one in Vodka too. Otherwise Vodka's own mods folder is used.")
+                t("Only needed if you set one in your runner too. Otherwise the runner's own mods folder is used.")
               )
             }
           >
             {set.modsDir && (
               <Button kind="quiet" onClick={() => void save({ modsDir: null })}>
-                {t("Use Vodka's own")}
+                {t("Use the runner's own")}
               </Button>
             )}
             <Button onClick={() => void folder(t("Choose your mods folder"), "modsDir")}>{t("Change")}</Button>
@@ -297,7 +297,7 @@ export function SettingsPage() {
           <Line name={t("Download folder")} text={<span className="path">{set.downloadDir}</span>}>
             <Button onClick={() => void folder(t("Choose a download folder"), "downloadDir")}>{t("Change")}</Button>
           </Line>
-          <Line name={t("Search again")} text={t("Look for Vodka and your game on every drive.")}>
+          <Line name={t("Search again")} text={t("Look for your runner and your game on every drive.")}>
             <Button onClick={() => void save({ onboarded: false })}>{t("Open setup")}</Button>
           </Line>
         </section>

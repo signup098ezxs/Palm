@@ -5,10 +5,12 @@ import { Art, Button, Category, Empty, Findings, gameMoved, Get, Head, Modal, Sw
 import { GameMods } from "./GameMods";
 import { GoneNote } from "./Gone";
 import { Base, Keep, LinkTo, Note, Options, Own, Places, Remove, Sets, Unmanaged, WhatsNew } from "./Installed";
+import { ModUse } from "./Keys";
 import { KeyClash } from "./Loaders";
 import { Share } from "./Share";
 import { Transfer } from "./Transfer";
 import { en, t, tn, tr } from "../i18n";
+import { said } from "../modtext";
 
 const NEEDS: Record<string, string> = { vise: "VISE", vicehook: "ViceHook", "scripthook-vi": "ScriptHook VI" };
 const SORTS: Record<string, string> = { name: en("Name"), changed: en("Last changed"), type: en("Type of mod"), attention: en("Problems first") };
@@ -180,7 +182,7 @@ function Tile({ mod, update, onOpen }: { mod: Installed; update: boolean; onOpen
         </div>
         <h3>
           <button type="button" title={r.info.name} onClick={onOpen}>
-            {r.info.name}
+            {said(r.info).name}
           </button>
         </h3>
         <small className="author" title={about(mod)}>
@@ -228,7 +230,7 @@ function Row({ mod }: { mod: Installed }) {
           <Art mod={r.info} size="row" />
         </button>
         <div className="who">
-          <b>{r.info.name}</b>
+          <b>{said(r.info).name}</b>
           <small>{more.filter(Boolean).join(" · ")}</small>
           {note && <small className="mine">{note}</small>}
         </div>
@@ -338,7 +340,8 @@ function Inside({ mod, sw, row }: { mod: Installed; sw: ReturnType<typeof useSwi
       )}
       {matches.length > 0 && <Own rec={r} matches={matches} />}
       {own && <LinkTo rec={r} />}
-      {r.info.summary && <p>{r.info.summary}</p>}
+      {r.info.summary && <p>{said(r.info).summary}</p>}
+      <ModUse uid={r.info.uid} />
       <dl className="facts">
         <dt>{t("Version")}</dt>
         <dd>{r.version ?? t("unknown")}</dd>
@@ -417,7 +420,7 @@ function Panel({ mod, onClose }: { mod: Installed; onClose: () => void }) {
     <Modal
       side
       glass
-      title={r.info.name}
+      title={said(r.info).name}
       onClose={onClose}
       foot={
         <>
@@ -483,7 +486,7 @@ export function Library() {
   const types = [...new Set(s.installed.map(typeOf))].sort((a, b) => a.localeCompare(b));
   const kind = types.includes(type) ? type : "";
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const text = (m: Installed) => [m.record.info.name, m.record.info.author, typeOf(m), s.boot.settings.notes[m.record.info.uid]].join(" ").toLowerCase();
+  const text = (m: Installed) => [m.record.info.name, said(m.record.info).name, m.record.info.author, typeOf(m), s.boot.settings.notes[m.record.info.uid]].join(" ").toLowerCase();
   const by: Record<string, (a: Installed, b: Installed) => number> = {
     name: () => 0,
     changed: (a, b) => b.record.updatedAt.localeCompare(a.record.updatedAt),

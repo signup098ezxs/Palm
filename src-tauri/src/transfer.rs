@@ -149,6 +149,12 @@ pub fn newer_there(rec: &Record, all: &[Record], to: &Runner) -> Option<String> 
         .find(|v| crate::plan::later(v, have))
 }
 
+/// Why `to` must not get this mod at all.
+pub fn refused(rec: &Record, to: &Runner) -> Option<String> {
+    let own = rec.framework.as_deref() == Some("vise") && to.vise.as_ref().is_some_and(|v| v.own);
+    own.then(|| "Suspect brings its own VISE, so this one is not copied.".into())
+}
+
 /// What copying each of `records` from `from` to `to` would change, without changing anything.
 pub fn preview(records: &[Record], all: &[Record], from: &Runner, to: &Runner) -> Vec<Item> {
     records
@@ -164,6 +170,10 @@ pub fn preview(records: &[Record], all: &[Record], from: &Runner, to: &Runner) -
                 skipped: p.skipped.clone(),
                 ..Default::default()
             };
+            if let Some(why) = refused(rec, to) {
+                it.blocked = Some(why);
+                return it;
+            }
             if let Some(v) = newer_there(rec, all, to) {
                 it.blocked = Some(format!("{} already has a newer version ({v}). Copying would undo that update.", to.name));
                 return it;
@@ -290,6 +300,24 @@ mod tests {
         let kept = |rel: &str| p.plan.files.iter().find(|f| f.rel.eq_ignore_ascii_case(rel)).map(|f| f.keep_existing);
         assert_eq!(kept("profiles/9.9.json"), Some(false), "a copy must bring the profile, or VISE loads nothing");
         assert_eq!(kept("vise.ini"), Some(true));
+    }
+
+    #[test]
+    fn vise_is_never_copied_over_the_one_suspect_brings() {
+        let (t, exe) = fixture();
+        let (_t3, other) = fixture();
+        let (_t2, engine, _) = runner::tests::suspect_fixture();
+        let (a, b) = (runner::inspect(&exe, None, None).unwrap(), runner::inspect(&engine, None, None).unwrap());
+        let stage = t.path().join("stage");
+        fs::create_dir_all(&stage).unwrap();
+        fs::write(stage.join("vise.txt"), "x").unwrap();
+        let file = PlannedFile { src: "vise.txt".into(), root: Root::Runner, rel: "vise.txt".into(), size: 1, slot: None, keep_existing: false };
+        let plan = Plan { framework: Some("vise".into()), files: vec![file], ..Default::default() };
+        let info = ModInfo { uid: "vise".into(), name: "VISE".into(), ..Default::default() };
+        let job = Install { runner: &a, game: None, stage: &stage, plan: &plan, info: &info, version: None, asset: "v.zip".into(), report: Report::default(), game_build: None };
+        let all = [Library::new(&t.path().join("data")).install(job, &|_, _, _| {}).unwrap()];
+        assert!(preview(&all, &all, &a, &b)[0].blocked.as_deref().is_some_and(|w| w.contains("own VISE")));
+        assert!(preview(&all, &all, &a, &runner::inspect(&other, None, None).unwrap())[0].blocked.is_none());
     }
 
     #[test]

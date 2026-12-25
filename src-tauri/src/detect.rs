@@ -56,8 +56,31 @@ impl Found {
                     self.game(game, "LMB's launcher");
                 }
             }
+            if r.name == runner::SUSPECT {
+                if self.runners.iter().any(|c| runner::is_suspect_launcher(&c.path)) {
+                    return;
+                }
+                // One Suspect: the engine its launcher starts, whichever was found first.
+                let home = runner::suspect_home(&r.dir);
+                if let Some(now) = runner::suspect_engine(&home).filter(|now| !runner::same_path(now, &exe)) {
+                    return self.runner(now, by);
+                }
+                if let Some(game) = runner::suspect_config(&home).game {
+                    self.game(game, "Suspect's launcher");
+                }
+            }
             self.runners.push(Candidate { path: exe, found_by: by.into(), version: r.version, test: r.test });
         }
+    }
+}
+
+/// Suspect's launcher, which can be in any folder. It stands for the engine it starts, so that
+/// choosing it also tells Palm what to start the game with.
+fn suspect(launcher: PathBuf, local: &Path, found: &mut Found) {
+    let Some(engine) = runner::suspect_engine(&runner::suspect_root(local)) else { return };
+    found.runner(engine.clone(), "Suspect's launcher");
+    if let Some(c) = found.runners.iter_mut().find(|c| runner::same_path(&c.path, &engine)) {
+        c.path = launcher;
     }
 }
 
@@ -69,7 +92,7 @@ fn skip(name: &str) -> bool {
 }
 
 /// Bounded search: folder names only, `depth` levels deep, links not followed.
-fn sweep(dir: &Path, depth: u8, found: &mut Found) {
+fn sweep(dir: &Path, depth: u8, local: &Path, found: &mut Found) {
     let Ok(entries) = fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         let Ok(kind) = entry.file_type() else { continue };
@@ -81,9 +104,11 @@ fn sweep(dir: &Path, depth: u8, found: &mut Found) {
                 found.runner(entry.path(), "Found on this PC");
             } else if name.eq_ignore_ascii_case(runner::LMB_LAUNCHER) {
                 found.runner(dir.join("bin").join("larp.exe"), "Found on this PC"); // its bin may lie below the depth
+            } else if runner::is_suspect_launcher(&entry.path()) && !found.runners.iter().any(|c| runner::is_suspect_launcher(&c.path)) {
+                suspect(entry.path(), local, found);
             }
         } else if kind.is_dir() && depth > 0 && !skip(&name) {
-            sweep(&entry.path(), depth - 1, found);
+            sweep(&entry.path(), depth - 1, local, found);
         }
     }
 }
@@ -116,8 +141,11 @@ pub fn run(local: &Path, roaming: &Path, roots: &[PathBuf]) -> Found {
     if let Some(dir) = env::var_os("LARP_GAME_DIR").filter(|v| !v.is_empty()) {
         found.game(dir.into(), "LARP_GAME_DIR");
     }
+    if let Some(engine) = runner::suspect_engine(&runner::suspect_root(local)) {
+        found.runner(engine, "Suspect's launcher");
+    }
     for root in roots {
-        sweep(root, 3, &mut found);
+        sweep(root, 3, local, &mut found);
     }
     found
 }
@@ -146,6 +174,27 @@ mod tests {
             assert_eq!(f.runners.iter().map(|r| (r.path.clone(), r.version.as_deref())).collect::<Vec<_>>(), [(exe.clone(), Some("0.8.1"))]);
             assert_eq!(f.games.iter().map(|g| g.path.clone()).collect::<Vec<_>>(), [game.clone()]);
         }
+    }
+
+    #[test]
+    fn suspect_is_found_by_its_launcher_wherever_that_is() {
+        let (t, exe, launcher) = runner::tests::suspect_fixture();
+        let game = t.path().join("$hidden").join("game");
+        fs::create_dir_all(&game).unwrap();
+        fs::write(game.join(GAME_EXE), "MZ").unwrap();
+        let home = t.path().join("VIctorySuspect");
+        fs::create_dir_all(home.join("launcher")).unwrap();
+        fs::write(home.join("launcher/config.json"), serde_json::json!({ "game_dir": game }).to_string()).unwrap();
+        runner::tests::suspect_install(&home, "v2.1.0", "suspect.toml", 900);
+        let look = |roots: &[PathBuf]| run(t.path(), &t.path().join("roaming"), roots);
+        let paths = |f: &Found| f.runners.iter().map(|r| (r.path.clone(), r.version.clone().unwrap())).collect::<Vec<_>>();
+        assert_eq!(paths(&look(&[])), [(exe.clone(), "2.2.1".to_string())]);
+        let f = look(&[t.path().to_path_buf()]);
+        assert_eq!(paths(&f), [(launcher.clone(), "2.2.1".to_string())]);
+        assert_eq!(f.games.iter().map(|g| g.path.clone()).collect::<Vec<_>>(), [game]);
+        assert_eq!(runner::picked(launcher.clone(), t.path()).unwrap(), (exe.clone(), Some(launcher.clone())));
+        assert_eq!(runner::picked(exe.clone(), t.path()).unwrap(), (exe, None));
+        assert!(runner::picked(launcher, &t.path().join("empty")).unwrap_err().to_string().contains("no engine yet"));
     }
 
     #[test]

@@ -15,7 +15,7 @@ export type AiCase = {
 };
 
 function request(c: AiCase, ctx: AiContext, boot: Boot) {
-  const out = [t("I use Palm, a mod manager for GTA VI on PC runners such as Vodka. Something went wrong. Please help me understand why and what I can do.")];
+  const out = [t("I use Palm, a mod manager for GTA VI on PC runners such as Shadder. Something went wrong. Please help me understand why and what I can do.")];
   out.push("", `## ${t("What I tried")}`, c.tried);
   if (c.mod) {
     out.push("", `## ${t("The mod")}`, `- ${t("Name")}: ${c.mod.name}`);

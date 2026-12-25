@@ -39,3 +39,11 @@ CREATE TABLE IF NOT EXISTS messages (
   seen TEXT NOT NULL DEFAULT '' -- when the other side opened it
 );
 CREATE INDEX IF NOT EXISTS messages_id ON messages (id);
+
+-- The messages that ask to open a closed report again; the message holds the reason.
+CREATE TABLE IF NOT EXISTS reopens (
+  n INTEGER PRIMARY KEY, -- the message
+  id TEXT NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0 -- 1 once the developer answered or changed the status
+);
+CREATE INDEX IF NOT EXISTS reopens_id ON reopens (id);

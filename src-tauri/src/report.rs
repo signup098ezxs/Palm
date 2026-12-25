@@ -89,6 +89,8 @@ pub struct Chat {
     pub id: String,
     pub status: String,
     pub fixed_in: String,
+    /// The user asked to open it again and has no answer yet.
+    pub reopen: bool,
     pub messages: Vec<Message>,
 }
 
@@ -102,6 +104,8 @@ pub struct Message {
     text: String,
     /// When the other side opened it; empty until then.
     seen: String,
+    /// It asks to open the closed report again.
+    reopen: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -279,7 +283,7 @@ pub fn make(s: &App, draft: Draft, window: &[String]) -> Made {
     })));
 
     let of = |t: &app::TargetInfo| json!({"name": t.name, "version": t.version, "test": t.test, "current": t.current, "running": t.running, "mods": t.mods, "error": t.error, "warnings": t.warnings});
-    let kinds: serde_json::Map<String, Value> = ["Vodka", "Shadder", "LMB"].iter().map(|k| ((*k).into(), json!(targets.iter().any(|t| runner::kind(&t.exe) == Some(k))))).collect();
+    let kinds: serde_json::Map<String, Value> = ["Vodka", "Shadder", "LMB", runner::SUSPECT].iter().map(|k| ((*k).into(), json!(targets.iter().any(|t| runner::kind(&t.exe) == Some(k))))).collect();
     files.insert("runner-info.json".into(), page(json!({
         "setUp": kinds,
         "all": targets.iter().map(of).collect::<Vec<_>>(),
@@ -402,6 +406,7 @@ async fn chats(client: &reqwest::Client, url: &str, what: &str, body: Value) -> 
     match r.status().as_u16() {
         200 => Ok(r.json::<Got>().await.ok().context("The report inbox is not answering right now.")?.chats),
         404 => bail!("The report inbox no longer has this report."),
+        409 if what == "/reopen" => bail!("This report is already open again, or it has too many messages."),
         409 => bail!("This report is closed or has too many messages. Send a new report instead."),
         429 => bail!("Too many messages. Try again in a minute."),
         _ => bail!("The report inbox is not answering right now."),
@@ -493,6 +498,12 @@ pub async fn report_mail(s: Tauri<'_, App>) -> Res<Mail> {
 #[tauri::command]
 pub async fn report_answer(s: Tauri<'_, App>, key: String, text: String) -> Res<Chat> {
     chat(&s, "/send", json!({"key": key, "text": cut(&clean(&text), 2000)})).await.map_err(app::text)
+}
+
+/// Ask to open a closed report again. The reason becomes a message about it.
+#[tauri::command]
+pub async fn report_reopen(s: Tauri<'_, App>, key: String, text: String) -> Res<Chat> {
+    chat(&s, "/reopen", json!({"key": key, "text": cut(&clean(&text), 2000)})).await.map_err(app::text)
 }
 
 #[tauri::command]

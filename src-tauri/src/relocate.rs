@@ -153,7 +153,7 @@ pub fn under(path: &Path, base: &Path) -> Option<PathBuf> {
 
 /// Where a file of the runner in `from` belongs for the one in `to`. LMB also keeps mods and
 /// settings in the folder above its `bin`, so between two LMBs those go along.
-fn shift(path: &Path, from: &Path, to: &Path) -> Option<PathBuf> {
+pub fn shift(path: &Path, from: &Path, to: &Path) -> Option<PathBuf> {
     under(path, from).map(|rel| to.join(rel)).or_else(|| Some(runner::lmb_home(to)?.join(under(path, &runner::lmb_home(from)?)?)))
 }
 
@@ -170,9 +170,44 @@ fn tracked(records: &[Record], dir: &Path) -> usize {
 pub fn maybe(current: Option<&Path>, records: &[Record]) -> bool {
     // A custom folder has no exe that could move.
     let Some(exe) = current.filter(|e| !e.is_dir()) else { return false };
+    if runner::kind(exe) == Some(runner::SUSPECT) {
+        return updated(exe).is_some();
+    }
     let dir = exe.parent().unwrap_or(exe);
     let mine = tracked(records, dir);
     (mine > 0 && (!exe.is_file() || is_build(exe))) || (mine == 0 && records.iter().any(|r| !has_runner(&r.runner_dir)))
+}
+
+/// The engine Suspect starts now, when an update or the user's choice made it another one than this.
+pub fn updated(exe: &Path) -> Option<PathBuf> {
+    let now = runner::suspect_engine(&runner::suspect_home(exe.parent()?))?;
+    (runner::kind(exe) == Some(runner::SUSPECT) && !runner::same_path(&now, exe)).then_some(now)
+}
+
+/// Mods in this engine's own folder that the engine in `to_dir` lacks, tracked or put there by hand.
+/// Suspect gives every version a folder of its own; only the `mods` folder in its home is for all.
+pub fn left_behind(exe: &Path, to_dir: &Path, records: &[Record]) -> usize {
+    let dir = exe.parent().unwrap_or(exe);
+    let old = runner::inspect(exe, None, None).ok();
+    let (items, _) = plan(dir, to_dir, old.as_ref(), records, None);
+    let todo: Vec<&Item> = items.iter().filter(|i| !i.there).collect();
+    let of = |r: &&Record| r.files.iter().filter_map(|f| f.locate()).any(|(at, _)| todo.iter().any(|i| runner::same_path(&i.from, &at)));
+    let loads = |i: &&&Item| i.part == Part::Other && i.from.file_name().is_some_and(|n| n != crate::keylist::SCRIPT) && i.from.extension().is_some_and(|e| ["asi", "dll", "luau"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+    records.iter().filter(|r| runner::same_path(&r.runner_dir, dir)).filter(of).count() + todo.iter().filter(loads).count()
+}
+
+/// Whether a record has nothing in its runner's own folder, as mods in the folder Suspect's versions share.
+pub fn stays(r: &Record) -> bool {
+    r.files.iter().all(|f| under(&f.path, &r.runner_dir).is_none())
+}
+
+/// What Suspect's launcher puts into an engine's folder by itself. An older version's copy in a
+/// newer engine would keep the launcher from installing its own.
+fn suspect_brings(rel: &Path) -> bool {
+    let n = rel.to_string_lossy().replace('\\', "/").to_lowercase();
+    ["scripts/lib/", "plugins/locales/", "plugins/disabled/", "plugins/kerosene", "profiles/", "tools/"].iter().any(|d| n.starts_with(d))
+        || (n.starts_with("plugins/vise-") && n.ends_with(".asi"))
+        || ["plugins/spotifyradiovise.asi", "plugins/vi-emotes-pose.asi"].contains(&n.as_str())
 }
 
 fn has_runner(dir: &Path) -> bool {
@@ -197,6 +232,11 @@ pub fn offer(current: &Path, records: &[Record], found: &[detect::Candidate], kn
             gone,
         })
     };
+    if runner::kind(current) == Some(runner::SUSPECT) {
+        let to = updated(current)?;
+        let left = left_behind(current, to.parent()?, records);
+        return (left > 0).then(|| make(current, dir, &to, left, !current.is_file())).flatten();
+    }
     if mine > 0 {
         // The launcher now runs another copy of this runner, or this one is gone.
         let gone = !current.is_file();
@@ -237,6 +277,7 @@ pub fn plan(old_dir: &Path, new_dir: &Path, old: Option<&Runner>, records: &[Rec
     let mut files: BTreeMap<String, (PathBuf, Part)> = BTreeMap::new();
     let key = |p: &Path| p.to_string_lossy().replace('/', "\\").to_lowercase();
     let mut missing = 0;
+    let suspect = new_dir.join("victory-suspect.exe").is_file();
     // What the tracked mods own, wherever it is parked.
     for r in &mine {
         let part = if is_loader(r) { Part::Loaders } else { Part::Mods };
@@ -264,7 +305,7 @@ pub fn plan(old_dir: &Path, new_dir: &Path, old: Option<&Runner>, records: &[Rec
             let p = d.join(rel.replace('/', "\\"));
             let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
             // LMB's launcher keeps rollback copies of its own in its mods folder.
-            if leftover(&name) || rel.starts_with(".clean-session-stash") || rel.starts_with(".versions") {
+            if (suspect && under(&p, old_dir).is_some_and(|r| suspect_brings(&r))) || leftover(&name) || rel.starts_with(".clean-session-stash") || rel.starts_with(".versions") {
                 continue;
             }
             let part = if loaders { Part::Loaders } else if library::is_settings(&p) { Part::Settings } else { Part::Other };
@@ -274,7 +315,7 @@ pub fn plan(old_dir: &Path, new_dir: &Path, old: Option<&Runner>, records: &[Rec
     // Beside the exe: what VISE and ViceHook need to load, and the runner's key bindings.
     for e in fs::read_dir(old_dir).into_iter().flatten().flatten() {
         let (p, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
-        if p.is_file() && loader_file(&name) && !leftover(&name) {
+        if !suspect && p.is_file() && loader_file(&name) && !leftover(&name) {
             let part = if library::is_settings(&p) { Part::Settings } else { Part::Loaders };
             files.entry(key(&p)).or_insert((p, part));
         }
@@ -392,6 +433,39 @@ mod tests {
         assert_eq!(rehomed(&r, old, new).files[0].path, home2.join("mods").join("Tracked.asi"));
         take_back(&Done { from_dir: old.into(), to_dir: new.into(), created, ..Default::default() });
         assert!(!home2.join("mods/Hand.asi").exists() && !home2.join("bindings.ini").exists() && exe2.is_file());
+    }
+
+    #[test]
+    fn a_suspect_update_takes_only_the_mods_of_the_old_version_along() {
+        let (_t, exe, _) = runner::tests::suspect_fixture();
+        let old = exe.parent().unwrap();
+        let home = runner::suspect_home(old);
+        let recs = [rec("plugin", "github:a/p", old, &["plugins/P.asi", "plugins/P.ini"]), {
+            let mut n = rec("native", "github:a/n", &home, &["mods/N.asi"]);
+            n.runner_dir = old.into();
+            n
+        }];
+        // What the launcher brings, and a script put there by hand
+        for f in ["vise_core.dll", "xinput1_4.dll", "vise-bundle.json", "plugins/vise-menu.asi", "scripts/lib/ui_kit.luau", "profiles/1.0.2.1.json", "scripts/hand.luau"] {
+            fs::create_dir_all(old.join(f).parent().unwrap()).unwrap();
+            fs::write(old.join(f), f).unwrap();
+        }
+        assert!(!maybe(Some(&exe), &recs) && offer(&exe, &recs, &[], &[], None).is_none(), "nothing newer yet");
+        let now = runner::tests::suspect_install(&home, "v2.3.0", "suspect.toml", 200);
+        let new = now.parent().unwrap();
+        let o = offer(&exe, &recs, &[], &[], None).unwrap();
+        assert_eq!((o.mods, &o.to, o.version.as_deref(), o.gone), (2, &now, Some("2.3.0"), false));
+        assert!(offer(&exe, &recs, &[], &[], Some(&now)).is_none(), "not again after a no");
+        let from = runner::inspect(&exe, None, None).unwrap();
+        let (items, missing) = plan(old, new, Some(&from), &recs, None);
+        let created = copy(&items, &[Part::Loaders, Part::Mods, Part::Settings, Part::Other], new, &|_, _, _| {}).unwrap();
+        let mut names: Vec<_> = created.iter().map(|p| under(p, new).unwrap().to_string_lossy().replace('\\', "/")).collect();
+        names.sort();
+        assert_eq!((names, missing), (vec!["plugins/P.asi".to_string(), "plugins/P.ini".into(), "scripts/hand.luau".into()], 0));
+        assert!(stays(&recs[1]) && !stays(&recs[0]));
+        let moved = rehomed(&recs[1], old, new);
+        assert_eq!((moved.runner_dir.as_path(), &moved.files[0].path), (new, &recs[1].files[0].path), "a mod for every version stays where it is");
+        assert_eq!(left_behind(&exe, new, &recs), 0);
     }
     use crate::library::RecFile;
     use crate::runner::Slot;

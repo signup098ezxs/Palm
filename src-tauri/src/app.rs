@@ -83,6 +83,8 @@ pub struct Settings {
     pub move_skipped: Option<PathBuf>,
     /// The Palm version whose release notes were last shown.
     pub seen_notes: String,
+    /// The warning that Vodka is discontinued was read.
+    pub seen_vodka: bool,
     /// Show the notice about game files each time Palm starts.
     pub startup_notice: bool,
     /// "auto" follows the Windows language; otherwise "en", "de" or "zh".
@@ -174,6 +176,7 @@ impl Default for Settings {
             test_runners: BTreeMap::new(),
             move_skipped: None,
             seen_notes: String::new(),
+            seen_vodka: false,
             startup_notice: true,
             language: "auto".into(),
             classic_layout: false,
@@ -318,6 +321,35 @@ impl App {
         *lock(&self.settings) = s;
         Ok(())
     }
+    /// Suspect puts each version in a folder of its own. Palm goes along by itself unless mods in the
+    /// old version's folder would stay behind: those are offered first, see `relocate::offer`.
+    fn follow(&self) -> Result<()> {
+        let mut set = self.settings();
+        let mut moved = false;
+        let all = set.runner_exe.iter_mut().chain(set.targets.iter_mut().map(|t| &mut t.exe));
+        for exe in all {
+            let Some(now) = relocate::updated(exe) else { continue };
+            let (old, new) = (exe.parent().unwrap_or(exe).to_path_buf(), now.parent().unwrap_or(&now).to_path_buf());
+            let records = self.library.load()?;
+            if relocate::left_behind(exe, &new, &records) > 0 {
+                continue;
+            }
+            let mine: Vec<Record> = records.iter().filter(|r| runner::same_path(&r.runner_dir, &old)).map(|r| relocate::rehomed(r, &old, &new)).collect();
+            self.library.put(&mine)?;
+            self.rehome_sets(&old, &new);
+            self.say(&format!("Suspect now starts {}, so Palm follows it", now.display()));
+            *exe = now;
+            moved = true;
+        }
+        if moved {
+            // An older engine chosen by hand ends up as the one that was there already.
+            if let Some(cur) = set.runner_exe.clone() {
+                set.targets.retain(|t| !runner::same_path(&t.exe, &cur));
+            }
+            self.save_settings(set)?;
+        }
+        Ok(())
+    }
     pub(crate) fn runner(&self) -> Result<Option<Runner>> {
         let s = self.settings();
         let Some(exe) = &s.runner_exe else { return Ok(None) };
@@ -364,7 +396,7 @@ impl App {
     }
     /// The runner, ready to be changed.
     pub(crate) fn idle_runner(&self) -> Result<Runner> {
-        let r = self.runner()?.context("Set your Vodka folder first")?;
+        let r = self.runner()?.context("Set up a runner first")?;
         ensure!(!r.running, "{} is running. Close the game first.", r.name);
         Ok(r)
     }
@@ -483,7 +515,7 @@ impl App {
         let staged = lock(&self.staged);
         let s = staged.get(token).context("This review has expired. Open the mod again.")?;
         self.with_env(|env| {
-            let r = env.runner.context("Set your Vodka folder first")?.clone();
+            let r = env.runner.context("Set up a runner first")?.clone();
             let mut plan = plan::build(&s.dir, &r, s.variant.as_deref(), s.place)?;
             let game = self.game_dir();
             plan::game_archives(&mut plan, &s.dir, game.as_deref(), s.variant.as_deref(), s.replace_game)?;
@@ -556,6 +588,7 @@ pub struct Boot {
     targets: Vec<TargetInfo>,
     /// Palm was updated since the release notes were last shown.
     show_notes: bool,
+    show_vodka: bool,
     /// The Windows account name, for the welcome on Home. Shown only inside the app.
     user_name: Option<String>,
     /// This palm.exe, for the command that connects an AI agent.
@@ -639,6 +672,12 @@ pub(crate) fn status_now(s: &App) -> serde_json::Value {
 }
 
 fn boot_now(s: &App) -> Boot {
+    // A move that can still be undone keeps both versions as they are.
+    if !s.data.join(MOVED).is_file()
+        && let Err(e) = s.follow()
+    {
+        say(&s.data, &format!("Palm could not follow Suspect's update: {e:#}"));
+    }
     let settings = s.settings();
     let (runner, runner_error) = match s.runner() {
         Ok(r) => (r, None),
@@ -659,6 +698,7 @@ fn boot_now(s: &App) -> Boot {
         notice: lock(&s.notice).clone(),
         targets: s.targets(),
         show_notes: settings.onboarded && settings.seen_notes != env!("CARGO_PKG_VERSION"),
+        show_vodka: !settings.seen_vodka,
         user_name: user_name(),
         moved: move_offer(s),
         move_done: move_done(s),
@@ -695,6 +735,14 @@ fn save_settings(s: Tauri<App>, settings: Settings) -> Res<Boot> {
     let mut new = settings;
     (|| -> Result<()> {
         let old = s.settings();
+        let mut starts = None;
+        if let Some(e) = new.runner_exe.take() {
+            let (exe, launcher) = runner::picked(e, &local())?;
+            (new.runner_exe, starts) = (Some(exe), launcher);
+        }
+        if old.auto_update != new.auto_update {
+            s.say(if new.auto_update { "Automatic updates were turned on" } else { "Automatic updates were turned off" });
+        }
         if let Some(e) = new.runner_exe.as_ref().filter(|e| old.runner_exe.as_ref() != Some(e)) {
             runner::inspect(e, None, None)?;
         }
@@ -711,17 +759,25 @@ fn save_settings(s: Tauri<App>, settings: Settings) -> Res<Boot> {
         ensure!(new.download_dir.is_absolute(), "Choose a full path for downloads");
         fs::create_dir_all(&new.download_dir).with_context(|| format!("Cannot use {}", new.download_dir.display()))?;
         // Added through `add_link`, which checks them.
-        new.links = old.links;
+        new.links = old.links.clone();
+        // The window may still hold the settings from before it was read.
+        new.seen_vodka |= old.seen_vodka;
         // Switching runner keeps the old one, with its own folders, and brings back the new one's.
         new.targets = old.targets.clone();
         if new.runner_exe.as_ref() != old.runner_exe.as_ref() {
             let back = new.runner_exe.as_ref().and_then(|e| new.targets.iter().position(|t| runner::same_path(&t.exe, e)));
             let back = back.map(|i| new.targets.remove(i)).unwrap_or_default();
             (new.mods_dir, new.launcher_exe) = (back.mods_dir, back.launcher_exe);
+            if new.launcher_exe.is_none() && new.runner_exe.as_deref().and_then(runner::kind) == Some(runner::SUSPECT) {
+                new.launcher_exe = suspect_launcher(&old);
+            }
             if let Some(exe) = old.runner_exe.clone() {
                 new.targets.retain(|t| !runner::same_path(&t.exe, &exe));
                 new.targets.insert(0, Target { exe, mods_dir: old.mods_dir.clone(), launcher_exe: old.launcher_exe.clone() });
             }
+        }
+        if starts.is_some() {
+            new.launcher_exe = starts;
         }
         s.save_settings(new)
     })()
@@ -927,8 +983,8 @@ pub(crate) async fn releases_now(s: &App, uid: &str, fresh: bool) -> Result<Vec<
 /// A mod's releases, with the file for the current runner recommended.
 async fn builds(s: &App, m: &ModInfo, fresh: bool) -> Result<Vec<forge::Release>> {
     let mut all = forge::releases(&s.net, m, fresh).await?;
-    if s.settings().runner_exe.as_deref().and_then(runner::kind) == Some(runner::LMB) {
-        forge::prefer_lmb(&mut all);
+    if let Some(kind) = s.settings().runner_exe.as_deref().and_then(runner::kind).filter(|k| [runner::LMB, runner::SUSPECT].contains(k)) {
+        forge::prefer(&mut all, kind);
     }
     Ok(all)
 }
@@ -1596,7 +1652,7 @@ pub(crate) async fn updates_now(s: &App, fresh: bool) -> Result<Updates> {
     }
     // VISE or ViceHook put there by hand still has a version to compare. One that is off is not worth a notice.
     if let Ok(Some(r)) = s.runner() {
-        for f in s.bases(&r, &s.library.load()?).into_iter().filter(|f| f.enabled && f.record.is_none()) {
+        for f in s.bases(&r, &s.library.load()?).into_iter().filter(|f| f.enabled && !f.fixed && f.record.is_none()) {
             let Some(have) = f.version.clone() else { continue };
             match newer(s, &s.find(f.uid)?, f.uid, &have, false, fresh).await {
                 Ok(Some(u)) => {
@@ -1855,7 +1911,7 @@ impl App {
     /// release, and kept at its version when they do not. Anything else becomes a mod of its own.
     /// Without a matching checksum, the version is the one its files state, if they agree.
     pub(crate) fn adopt_now(&self, paths: &[PathBuf]) -> Result<Record> {
-        let r = self.runner()?.context("Set your Vodka folder first")?;
+        let r = self.runner()?.context("Set up a runner first")?;
         let found = paths.iter().map(|p| scanned(&r, p)).collect::<Result<Vec<_>>>()?;
         let first = found.first().context("Choose a file first")?;
         let table = known::load(&self.data);
@@ -1901,6 +1957,7 @@ impl App {
         let r = self.idle_runner()?;
         let f = self.bases(&r, &self.library.load()?).into_iter().find(|f| f.id == id).context("Palm does not know this loader")?;
         ensure!(f.present && f.record.is_none(), "{} is already in your installed list", f.name);
+        ensure!(!f.fixed, "Suspect's launcher manages its own VISE");
         ensure!(f.enabled, "Turn {} on first", f.name);
         let scan = runner::scan(&r);
         // VISE's settings stay the user's own: a file Palm never recorded is left alone by every update.
@@ -2289,7 +2346,8 @@ pub(crate) fn keybindings_now(s: &App) -> Result<Vec<ModKeys>> {
         let mut found = runnerkeys::list(r);
         // What the player chose in the runner's menu. The folder it wrote to last is the one in use.
         let set = s.titles(r).into_iter().map(|t| t.join("settings.ini")).filter_map(|p| Some((std::fs::metadata(&p).ok()?.modified().ok()?, p))).max();
-        if let Some(text) = set.and_then(|(_, p)| std::fs::read_to_string(p).ok()) {
+        // A Suspect with suspect.toml no longer reads that file.
+        if let Some(text) = set.filter(|_| r.name != runner::SUSPECT || !found.locked).and_then(|(_, p)| std::fs::read_to_string(p).ok()) {
             runnerkeys::chosen(&mut found.keys, &text);
         }
         let name = found.file.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
@@ -2324,6 +2382,13 @@ async fn palm_notes(s: Tauri<'_, App>, fresh: bool) -> Res<Vec<forge::Release>> 
 }
 
 #[tauri::command(async)]
+fn vodka_seen(s: Tauri<App>) -> Res<()> {
+    let mut set = s.settings();
+    set.seen_vodka = true;
+    s.save_settings(set).map_err(text)
+}
+
+#[tauri::command(async)]
 fn notes_seen(s: Tauri<App>) -> Res<()> {
     let mut set = s.settings();
     set.seen_notes = env!("CARGO_PKG_VERSION").into();
@@ -2334,21 +2399,30 @@ fn test_key(exe: &Path) -> String {
     exe.to_string_lossy().to_lowercase()
 }
 
+/// The launcher known for Suspect. It can be anywhere, so an engine chosen by hand must not lose it.
+fn suspect_launcher(set: &Settings) -> Option<PathBuf> {
+    let all = set.runner_exe.iter().map(|e| (e, &set.launcher_exe)).chain(set.targets.iter().map(|t| (&t.exe, &t.launcher_exe)));
+    all.filter(|(e, _)| runner::kind(e) == Some(runner::SUSPECT)).find_map(|(_, l)| l.clone())
+}
+
 /// A test build: what the user said, else what its version or folder name says. Only Vodka has a
-/// test slot; Shadder and LMB have one card for every build.
+/// test slot; the others have one card for every build.
 fn is_test(set: &Settings, exe: &Path) -> bool {
     runner::kind(exe) == Some("Vodka")
         && set.test_runners.get(&test_key(exe)).copied().unwrap_or_else(|| runner::inspect(exe, None, None).map_or_else(|_| runner::is_test_build(exe, None), |r| r.test))
 }
 
-/// Set up Vodka, Shadder or LMB without switching to it. One stable and one test build of each are
+/// Set up Shadder, LMB, Suspect or a custom folder, such as one with Vodka, without switching to it. One stable and one test build of each are
 /// kept: a new one replaces the old of its kind and channel. `test` is the slot it was chosen for.
 #[tauri::command(async)]
 fn add_target(s: Tauri<App>, exe: PathBuf, test: Option<bool>) -> Res<Boot> {
     (|| -> Result<()> {
+        let exe = runner::vodka_in(&exe).unwrap_or(exe);
+        let (exe, launcher) = runner::picked(exe, &local())?;
         let r = runner::inspect(&exe, None, None)?;
-        ensure!(["Vodka", "Shadder", runner::LMB].contains(&r.name.as_str()) || r.custom, "Palm supports Vodka, Shadder, LMB and a custom folder here");
+        ensure!(["Vodka", "Shadder", runner::LMB, runner::SUSPECT].contains(&r.name.as_str()) || r.custom, "Palm supports Shadder, LMB, Suspect and a custom folder here");
         let mut set = s.settings();
+        let launcher = launcher.or_else(|| suspect_launcher(&set).filter(|_| r.name == runner::SUSPECT));
         if let Some(t) = test {
             set.test_runners.insert(test_key(&exe), t);
         }
@@ -2362,11 +2436,14 @@ fn add_target(s: Tauri<App>, exe: PathBuf, test: Option<bool>) -> Res<Boot> {
                 set.targets.retain(|t| !runner::same_path(&t.exe, &exe));
                 (set.runner_exe, set.mods_dir, set.launcher_exe) = (Some(exe), None, None);
             }
+            if launcher.is_some() {
+                set.launcher_exe = launcher;
+            }
         } else {
             // By name, so an old copy that is gone (Shadder v10 after updating to v11) is replaced too.
             let gone: Vec<PathBuf> = set.targets.iter().filter(|t| runner::kind(&t.exe) == Some(r.name.as_str()) && is_test(&set, &t.exe) == chan).map(|t| t.exe.clone()).collect();
             set.targets.retain(|t| !gone.contains(&t.exe));
-            set.targets.push(Target { exe, ..Default::default() });
+            set.targets.push(Target { exe, launcher_exe: launcher, ..Default::default() });
         }
         s.save_settings(set)
     })()
@@ -2456,7 +2533,7 @@ async fn move_runner(app: AppHandle, from: PathBuf, to: PathBuf, parts: Vec<relo
         let created = relocate::copy(&items, &parts, &new.dir, &tell)?;
         // A mod whose files were left behind stays tracked where they are.
         let part = |r: &Record| if relocate::is_loader(r) { relocate::Part::Loaders } else { relocate::Part::Mods };
-        let before: Vec<Record> = records.iter().filter(|r| runner::same_path(&r.runner_dir, &old_dir) && parts.contains(&part(r))).cloned().collect();
+        let before: Vec<Record> = records.iter().filter(|r| runner::same_path(&r.runner_dir, &old_dir) && (parts.contains(&part(r)) || (runner::kind(&to) == Some(runner::SUSPECT) && relocate::stays(r)))).cloned().collect();
         let after: Vec<Record> = before.iter().map(|r| relocate::rehomed(r, &old_dir, &new.dir)).collect();
         if let Err(e) = s.library.put(&after) {
             relocate::remove(&created, &new.dir);
@@ -2471,6 +2548,7 @@ async fn move_runner(app: AppHandle, from: PathBuf, to: PathBuf, parts: Vec<relo
         set.targets.retain(|t| !runner::same_path(&t.exe, &to));
         set.move_skipped = None;
         s.save_settings(set)?;
+        s.rehome_sets(&old_dir, &new.dir);
         say(&s.data, &format!("Moved {} mods from {} to {} ({} files copied)", before.len(), old_dir.display(), new.dir.display(), created.len()));
         let done = relocate::Done {
             from,
@@ -2506,6 +2584,7 @@ async fn move_undo(app: AppHandle) -> Res<Boot> {
         }
         s.library.put(&done.before)?;
         relocate::take_back(&done);
+        s.rehome_sets(&done.to_dir, &done.from_dir);
         let mut set = s.settings();
         if set.runner_exe.as_deref().is_some_and(|e| runner::same_path(e, &done.to)) && done.runner_exe.as_deref().is_some_and(|e| !runner::same_path(e, &done.to)) {
             set.runner_exe = done.runner_exe.clone();
@@ -2564,6 +2643,9 @@ async fn copy_mods(app: AppHandle, from: PathBuf, to: PathBuf, ids: Vec<String>)
         let mut out = vec![];
         for rec in recs {
             let one = || -> Result<(String, Option<String>)> {
+                if let Some(why) = transfer::refused(&rec, &b) {
+                    bail!(why);
+                }
                 // Never undo an update made in the other runner.
                 if let Some(v) = transfer::newer_there(&rec, &s.library.load()?, &b) {
                     bail!("{} already has a newer version ({v})", b.name);
@@ -2770,7 +2852,7 @@ fn saves_missing_mods(s: Tauri<App>, from: PathBuf, to: PathBuf) -> Res<Vec<ModN
         let has = |uid: &str| all.iter().any(|o| o.info.uid == uid && runner::same_path(&o.runner_dir, &b.dir));
         Ok(all
             .iter()
-            .filter(|r| runner::same_path(&r.runner_dir, &a.dir) && r.state() != library::State::Off && !has(&r.info.uid))
+            .filter(|r| runner::same_path(&r.runner_dir, &a.dir) && r.state() != library::State::Off && !has(&r.info.uid) && transfer::refused(r, &b).is_none())
             .map(|r| ModName { id: r.id.clone(), name: r.info.name.clone() })
             .collect())
     })()
@@ -2813,6 +2895,21 @@ impl App {
     fn sets_file(&self) -> PathBuf {
         self.data.join("sets.json")
     }
+    /// Mod sets name files by their place, so they go along with a runner that moved. A failure never stops the move.
+    fn rehome_sets(&self, old: &Path, new: &Path) {
+        let go = || -> Result<()> {
+            let file = self.sets_file();
+            if !file.is_file() {
+                return Ok(());
+            }
+            let mut all: Sets = fsx::read_json(&file)?;
+            all.rehome(old, new);
+            fsx::write_json(&file, &all)
+        };
+        if let Err(e) = go() {
+            self.say(&format!("The mod sets could not follow the runner: {e:#}"));
+        }
+    }
 }
 
 #[tauri::command(async)]
@@ -2840,7 +2937,7 @@ async fn set_action(app: AppHandle, action: String, name: String) -> Res<()> {
             "save" => {
                 let name = name.trim().to_string();
                 ensure!(!name.is_empty() && name.chars().count() <= 40, "Give the set a name of up to 40 letters");
-                let r = s.runner()?.context("Set your Vodka folder first")?;
+                let r = s.runner()?.context("Set up a runner first")?;
                 all.sets.insert(name, sets::now(&r, &records)?);
             }
             "delete" => {
@@ -2895,6 +2992,8 @@ pub struct CrashInfo {
     named: Vec<Suspect>,
     /// The mod installed or updated last before the crash.
     newest: Option<Suspect>,
+    /// Libraries in it that are no mod Palm knows here, such as one removed since, and whether each still lies beside the runner.
+    strangers: Vec<(String, bool)>,
     /// The game's own files are the likely cause.
     incomplete: bool,
 }
@@ -2948,7 +3047,7 @@ fn watch_sessions(app: &AppHandle) {
         let mut next = sessions::step(last.clone(), seen, now, watched);
         // What was played while Palm was closed. A log is complete only once the game has ended.
         if !watched && !next.as_ref().is_some_and(|n| n.live) {
-            let mut logs: Vec<_> = s.targets().iter().filter_map(|t| sessions::lmb(&t.exe)).collect();
+            let mut logs: Vec<_> = s.targets().iter().filter_map(|t| if runner::kind(&t.exe) == Some(runner::SUSPECT) { sessions::suspect(&t.exe) } else { sessions::lmb(&t.exe) }).collect();
             logs.extend(launcher().and_then(|l| sessions::vodka(&l.path.parent()?.join("logs/launcher.log"))));
             next = sessions::later(next, logs);
         }
@@ -2975,11 +3074,20 @@ fn last_crash(s: Tauri<App>) -> Res<Option<CrashInfo>> {
         let Some(r) = env.runner else { return Ok(None) };
         let Some(c) = saves::last_crash(&s.titles(r)).filter(|c| c.at > s.settings().seen_crash) else { return Ok(None) };
         let suspect = |r: &Record| Suspect { id: Some(r.id.clone()), name: r.info.name.clone(), on: r.state() != library::State::Off };
-        let mut named: Vec<Suspect> = vec![];
+        let (mut named, mut strangers): (Vec<Suspect>, Vec<(String, bool)>) = (vec![], vec![]);
+        let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_default()).join("System32");
         for file in &c.files {
             // A name with spaces is cut at the last one in the report.
             let is = |n: &str| n.eq_ignore_ascii_case(file) || n.to_lowercase().ends_with(&format!(" {}", file.to_lowercase()));
-            let Some(f) = env.found.iter().find(|f| is(&f.name)) else { continue };
+            let Some(f) = env.found.iter().find(|f| is(&f.name)) else {
+                // A mod can also put its library beside the runner, where no list of mods looks.
+                match env.records.iter().find(|r| r.files.iter().any(|f| f.path.file_name().is_some_and(|n| is(&n.to_string_lossy())))) {
+                    Some(r) if !named.iter().any(|n| n.name == r.info.name) => named.push(suspect(r)),
+                    None if saves::may_be_a_mod(file, &system) => strangers.push((file.clone(), r.dir.join(file).is_file())),
+                    _ => {}
+                }
+                continue;
+            };
             let x = match env.records.iter().find(|r| r.owns(&f.path)) {
                 Some(r) => suspect(r),
                 None => Suspect { id: None, name: f.name.clone(), on: f.enabled },
@@ -2990,7 +3098,7 @@ fn last_crash(s: Tauri<App>) -> Res<Option<CrashInfo>> {
         }
         let crashed = chrono::DateTime::from_timestamp(c.at as i64, 0).unwrap_or_default().to_rfc3339();
         let newest = env.records.iter().filter(|r| !r.adopted && r.updated_at < crashed).max_by(|a, b| a.updated_at.cmp(&b.updated_at)).map(suspect);
-        Ok(Some(CrashInfo { at: c.at, named, newest, incomplete: c.incomplete }))
+        Ok(Some(CrashInfo { at: c.at, named, newest, strangers, incomplete: c.incomplete }))
     })
     .map_err(text)
 }
@@ -3001,7 +3109,7 @@ impl App {
     fn option_file(&self, id: &str, path: &Path) -> Result<String> {
         if id == RUNNER {
             // The runner has one settings file Palm edits: its keyboard and mouse controls.
-            let r = self.runner()?.context("Set your Vodka folder first")?;
+            let r = self.runner()?.context("Set up a runner first")?;
             ensure!(runnerkeys::controls_file(&r).is_some_and(|f| runner::same_path(path, &f)), "That is not a settings file of the runner");
         } else if let Some(name) = id.strip_prefix(GAME) {
             // A mod in the game's folder: the settings files Palm found for it there.
@@ -3108,11 +3216,11 @@ pub(crate) fn diagnostics_now(s: &App) -> String {
     let b = boot_now(s);
     let mut o = format!("Palm {}\n", b.version);
     let show = |p: &Option<PathBuf>| p.as_ref().map_or("not set".into(), |p| p.display().to_string());
-    let _ = writeln!(o, "Vodka: {} {}", show(&b.settings.runner_exe), b.runner_error.unwrap_or_default());
+    let _ = writeln!(o, "Runner: {} {}", show(&b.settings.runner_exe), b.runner_error.unwrap_or_default());
     let _ = writeln!(o, "Extra mods folder: {}", show(&b.settings.mods_dir));
     let _ = writeln!(o, "Game: {} build {} {}", show(&b.settings.game_dir), b.game_build.as_deref().unwrap_or("unknown"), b.game_error.unwrap_or_default());
     if let Some(r) = &b.runner {
-        let _ = writeln!(o, "Vodka version: {}, running: {}, native mods off: {}", r.version.as_deref().unwrap_or("unknown"), r.running, r.native_disabled.is_some());
+        let _ = writeln!(o, "Runner version: {}, running: {}, native mods off: {}", r.version.as_deref().unwrap_or("unknown"), r.running, r.native_disabled.is_some());
         match &r.vise {
             Some(v) => {
                 let _ = writeln!(o, "VISE: {} enabled: {}", v.version.as_deref().unwrap_or("unknown version"), v.enabled);
@@ -3301,10 +3409,44 @@ async fn app_update(app: AppHandle) -> Res<Option<String>> {
 
 /// Download the new version, check its signature, then hand over to the installer, which
 /// closes Palm and starts it again. Never begins while mod files are being changed.
+/// The folder this Palm runs from, when Windows has another one noted for it. The installer goes by that note, so it
+/// would update the other copy, and the old one would open again the next time.
+fn other_folder(noted: Option<&Path>, exe: &Path) -> Option<PathBuf> {
+    let here = exe.parent()?;
+    (!noted.is_some_and(|n| runner::same_path(n, here))).then(|| here.to_path_buf())
+}
+
+/// The folder in Windows' list of installed programs, where the installer looks too.
+fn noted_folder() -> Option<PathBuf> {
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let mut buf = [0u16; 1024];
+    let mut len = size_of_val(&buf) as u32;
+    // SAFETY: both names end in a zero, and `len` is the size of `buf` in bytes.
+    let code = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            wide(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Palm").as_ptr(),
+            wide("UninstallString").as_ptr(),
+            RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            buf.as_mut_ptr().cast(),
+            &mut len,
+        )
+    };
+    let text = String::from_utf16_lossy(buf.get(..(len as usize / 2).checked_sub(1)?)?);
+    (code == 0).then(|| Path::new(text.trim_matches('"')).parent().map(Path::to_path_buf))?
+}
+
 #[tauri::command]
 async fn app_update_install(app: AppHandle) -> Res<()> {
     let fail = |e: tauri_plugin_updater::Error| format!("The update failed: {e}");
-    let Some(update) = app.updater().map_err(fail)?.check().await.map_err(fail)? else { return Ok(()) };
+    let mut updater = app.updater_builder();
+    if let Some(dir) = std::env::current_exe().ok().and_then(|exe| other_folder(noted_folder().as_deref(), &exe)) {
+        // Last and without quotes, also with spaces in it: that is how NSIS reads it.
+        updater = updater.installer_arg(format!("/D={}", dir.display()));
+    }
+    let Some(update) = updater.build().map_err(fail)?.check().await.map_err(fail)? else { return Ok(()) };
     let bytes = update.download(|_, _| {}, || {}).await.map_err(fail)?;
     work(app, "Updating Palm", move |s| {
         say(&s.data, &format!("Updating Palm to {}", update.version));
@@ -3507,7 +3649,9 @@ impl App {
         for n in &notes {
             say(&app.data, n);
         }
-        say(&app.data, &format!("Palm {} started{}", env!("CARGO_PKG_VERSION"), if agent { " for an AI agent" } else { "" }));
+        let from = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.display().to_string())).unwrap_or_default();
+        // The folder tells two copies of Palm apart.
+        say(&app.data, &format!("Palm {} started{} from {}", env!("CARGO_PKG_VERSION"), if agent { " for an AI agent" } else { "" }, scrub(&from)));
         *lock(&app.notice) = (!notes.is_empty()).then(|| notes.join("\n"));
         Ok(app)
     }
@@ -3668,9 +3812,9 @@ pub fn run() {
             uninstall, set_enabled, check_updates, set_keep, set_source, rename_mod, merge_mods, own_matches, link_mod, mod_files, foundations, place_check, move_file, toggle_file, toggle_vise, adopt, adopt_base, keybindings, keys_switch, keys_in_game, keyboard, vicehook_keys, stream_deck, stream_deck_save, stream_deck_install, stream_deck_link, stream_deck_export, program_icon, backups, restore_backup,
             purge_backups, log_tail, diagnostics, clear_cache, app_update, app_update_install, open_url, blocked, open_protection_history, restart_app, reveal,
             start_game, save_list, save_now, save_restore, save_forget, mod_sets, set_action, last_crash, last_played,
-            options_list, options_read, options_write, browser_files, palm_notes, notes_seen, add_target, set_runner_test, forget_target, copy_preview, copy_mods, copy_undo, game_mods, move_preview, move_runner, move_undo, move_keep, share_saves, runner_saves, saves_missing_mods, import_saves,
+            options_list, options_read, options_write, browser_files, palm_notes, notes_seen, vodka_seen, add_target, set_runner_test, forget_target, copy_preview, copy_mods, copy_undo, game_mods, move_preview, move_runner, move_undo, move_keep, share_saves, runner_saves, saves_missing_mods, import_saves,
             github_state, github_sign_in, github_sign_out, github_device_start, github_device_wait, github_device_cancel, ai_context,
-            report::report_state, report::report_make, report::report_send, report::report_mail, report::report_answer, report::report_seen, report::report_retry, report::report_drop, report::report_save
+            report::report_state, report::report_make, report::report_send, report::report_mail, report::report_answer, report::report_reopen, report::report_seen, report::report_retry, report::report_drop, report::report_save
         ])
         .run(context)
         .expect("Palm could not start");
@@ -3679,6 +3823,15 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_update_goes_to_the_copy_that_runs() {
+        let exe = Path::new(r"D:\Games pack\Palm\palm.exe");
+        assert_eq!(other_folder(Some(Path::new(r"d:\games pack\palm")), exe), None);
+        for noted in [None, Some(Path::new(r"C:\Users\a\AppData\Local\Palm"))] {
+            assert_eq!(other_folder(noted, exe), Some(r"D:\Games pack\Palm".into()));
+        }
+    }
 
     #[test]
     fn the_last_session_and_save_are_never_mixed_up() {

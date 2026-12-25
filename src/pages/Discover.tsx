@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Grid2x2, LayoutGrid, Link2, List, type Lucid
 import { ago, api, CATEGORIES, SOURCES, type Listed } from "../api";
 import { Art, Button, Category, Empty, Fav, Get, Ghosts, ICONS, isNew, isToday, markSeen, Modal, ModCard, ModRow, ModWide, RunnerPick, shownList, SourceTag, Tabs, useStore, wordNow } from "../ui";
 import { en, t, tn, tr } from "../i18n";
+import { said } from "../modtext";
 import { modsOfWeek, weekOf } from "../week";
 import { Slots } from "../Slots";
 
@@ -79,10 +80,10 @@ function Week({ all }: { all: Listed[] }) {
           </span>
           <h2>
             <button type="button" title={mod.name} onClick={() => s.openMod(mod.uid)}>
-              {mod.name}
+              {said(mod).name}
             </button>
           </h2>
-          <p>{mod.summary}</p>
+          <p>{said(mod).summary}</p>
           <div className="week-foot">
             <Category id={mod.category} />
             {mod.author && <small>{t("by {author}", { author: mod.author })}</small>}
@@ -187,7 +188,7 @@ export function Discover() {
       .filter((m) => !hide || !here.has(m.uid))
       .filter((m) => !list || (lists[list] ?? []).includes(m.uid))
       .filter((m) => !source || m.source === source)
-      .filter((m) => words.every((w) => `${m.name} ${m.summary} ${m.author}`.toLowerCase().includes(w)))
+      .filter((m) => words.every((w) => `${m.name} ${m.summary} ${m.author} ${said(m).name} ${said(m).summary}`.toLowerCase().includes(w)))
       .sort(SORTS[sort][1]);
   }, [all, q, sort, works, saved, fresh, today, hide, list, lists, source, favs, s.installed, s.boot.runner?.name]);
   const shown = matching.filter((m) => !cat || group(m.category) === cat);
@@ -196,11 +197,11 @@ export function Discover() {
   // What is listed from now on counts as new the next time Palm starts.
   useEffect(() => markSeen, []);
   const cats = Object.keys(CATEGORIES).filter((c) => c !== "unsorted" && all.some((m) => group(m.category) === c));
-  const known = settings.runnerExe && s.boot.runner && !s.boot.runner.custom ? s.boot.runner.name : "Vodka";
+  const known = settings.runnerExe && s.boot.runner && !s.boot.runner.custom ? s.boot.runner.name : "";
   const filters: [name: string, on: boolean, set: (v: boolean) => void, title: string][] = [
     [t("New in 24 h"), today, setToday, t("First listed in the last 24 hours")],
     [t("New this week"), fresh, setFresh, t("First listed in the last seven days")],
-    [t("Works on {runner}", { runner: known }), works, setWorks, t("Confirmed by testers or by its author")],
+    [known ? t("Works on {runner}", { runner: known }) : t("Works on a supported runner"), works, setWorks, t("Confirmed by testers or by its author")],
     [t("Saved"), saved, setSaved, t("Mods you marked with the heart")],
     [t("Hide installed"), hide, setHide, t("Leave out mods you already have")],
   ];

@@ -60,7 +60,7 @@ export type Runner = {
   exe: string;
   dir: string;
   isVodka: boolean;
-  /** Vodka, Shadder or the exe's own name. */
+  /** Vodka, Shadder, LMB, Suspect or the exe's own name. */
   name: string;
   dataDir: string | null;
   version: string | null;
@@ -162,7 +162,7 @@ export type Launcher = { path: string; name: string; direct: boolean };
 export type SaveCopy = { id: string; runner: string | null; at: string; why: string; by_hand: boolean; size: number; settings: string[]; slots: { name: string; at: string | null }[] };
 export type ModSets = { sets: { name: string; active: boolean }[]; paused: boolean };
 export type Suspect = { id: string | null; name: string; on: boolean };
-export type Crash = { at: number; named: Suspect[]; newest: Suspect | null; /** The game's own files are the likely cause. */ incomplete: boolean };
+export type Crash = { at: number; named: Suspect[]; newest: Suspect | null; /** Libraries in it that are none of the mods Palm sees, and whether each still lies beside the runner. */ strangers: [string, boolean][]; /** The game's own files are the likely cause. */ incomplete: boolean };
 /** The last session and the latest save. What is not known is null. Times are Unix seconds. */
 export type Played = {
   running: boolean;
@@ -213,6 +213,8 @@ export type Boot = {
   notice: string | null;
   targets: RunnerTarget[];
   showNotes: boolean;
+  /** The warning that Vodka is discontinued was not read yet. */
+  showVodka: boolean;
   /** The Windows account name, for the welcome on Home. */
   userName: string | null;
   /** This palm.exe, for connecting an AI agent. */
@@ -296,6 +298,8 @@ export type Foundation = {
   neededBy: string[];
   /** ViceHook only: VISE brings its own copy. */
   viaVise: boolean;
+  /** Suspect's launcher brings and switches this VISE: Palm only shows it. */
+  fixed: boolean;
   /** The in-game menus and keys this loader brings. */
   menus: LoaderMenu[];
 };
@@ -349,6 +353,7 @@ export const api = {
   setRunnerTest: (exe: string, test: boolean) => invoke<Boot>("set_runner_test", { exe, test }),
   palmNotes: (fresh = false) => invoke<Release[]>("palm_notes", { fresh }),
   notesSeen: () => invoke<void>("notes_seen"),
+  vodkaSeen: () => invoke<void>("vodka_seen"),
   gameMods: () => invoke<GameMod[]>("game_mods"),
   movePreview: (from: string, to: string) => invoke<MovePreview>("move_preview", { from, to }),
   moveRunner: (from: string, to: string, parts: MovePart[]) => invoke<Boot>("move_runner", { from, to, parts }),
@@ -465,6 +470,7 @@ export const api = {
   /** What was sent from this PC, with the answers when the inbox can be reached. */
   reportMail: () => invoke<Mail>("report_mail"),
   reportAnswer: (key: string, text: string) => invoke<Chat>("report_answer", { key, text }),
+  reportReopen: (key: string, text: string) => invoke<Chat>("report_reopen", { key, text }),
   reportSeen: (key: string, upto: number) => invoke<Chat>("report_seen", { key, upto }),
   reportRetry: () => invoke<number>("report_retry"),
   reportDrop: (key: string) => invoke<void>("report_drop", { key }),
@@ -479,7 +485,7 @@ export const api = {
 
 export const pickFolder = (title: string) => open({ directory: true, title }) as Promise<string | null>;
 export const pickRunner = async () => {
-  const exe = (await open({ title: t("Choose vodka.exe, Shadder's engine\\shadder-v11-engine.exe, or larp-launcher.exe"), filters: [{ name: "Runner", extensions: ["exe"] }] })) as string | null;
+  const exe = (await open({ title: t("Choose Shadder's engine\\shadder-v11-engine.exe, larp-launcher.exe, or Suspect's launcher"), filters: [{ name: "Runner", extensions: ["exe"] }] })) as string | null;
   // LMB's mods belong to the engine its launcher starts, in the bin folder beside it.
   return exe && exe.replace(/larp-launcher\.exe$/i, "bin\\larp.exe");
 };
@@ -546,7 +552,7 @@ export type Draft = { key: string; title: string; category: string; description:
 export type Made = Draft & { version: string; build: string; os: string; runner: string; fingerprint: string; files: Record<string, string> };
 export type Sent = { key: string; id: string; at: string; title: string; version: string; fingerprint: string };
 /** One report's messages; `dev` are from Palm's developer, `seen` says when the other side opened it. */
-export type Chat = { key: string; id: string; status: string; fixedIn: string; messages: { n: number; at: string; dev: boolean; text: string; seen: string }[] };
+export type Chat = { key: string; id: string; status: string; fixedIn: string; /** The user asked to open it again and has no answer yet. */ reopen: boolean; messages: { n: number; at: string; dev: boolean; text: string; seen: string; reopen: boolean }[] };
 export type Mail = { sent: Sent[]; chats: Chat[]; error: string | null };
 export const unread = (c: Chat) => c.messages.filter((m) => m.dev && !m.seen).length;
 export type Reports = { /** An inbox is set up for this Palm. */ ready: boolean; sent: Sent[]; waiting: Sent[]; /** The error Palm itself stopped at last time. */ crash: string | null };

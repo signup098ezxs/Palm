@@ -37,6 +37,8 @@ pub fn find(chosen: Option<&Path>, r: &Runner, cfg: Option<&LauncherConfig>, loc
         None if r.dir.starts_with(local.join("AmericasLauncher")) => americas(local, game),
         None if r.name == "Shadder" => r.dir.parent().map(|d| d.join(SHADDER)).filter(|p| p.is_file()),
         None if r.name == runner::LMB => r.dir.parent().map(|d| d.join(LMB)).filter(|p| p.is_file()),
+        // Suspect's launcher can be anywhere, so only the user's choice says where.
+        None if r.name == runner::SUSPECT => None,
         None => Some(r.dir.join(VODKA)).filter(|p| p.is_file()),
     }?;
     let file = path.file_name()?.to_string_lossy().into_owned();
@@ -45,6 +47,8 @@ pub fn find(chosen: Option<&Path>, r: &Runner, cfg: Option<&LauncherConfig>, loc
     // LMB's launcher always starts the engine in its own `bin`, once its first setup is done.
     let own = |home: &Path| file.eq_ignore_ascii_case(LMB) && runner::same_path(home, path.parent().unwrap_or(&path)) && runner::lmb_config(home).ready;
     let direct = direct || (r.name == runner::LMB && r.dir.parent().is_some_and(own));
+    // Suspect's launcher only ever starts Suspect. When shaders are missing it opens its window instead.
+    let direct = direct || (r.name == runner::SUSPECT && runner::is_suspect_launcher(&path));
     Some(Launcher { name: name(&file), path, direct })
 }
 
@@ -52,6 +56,7 @@ fn name(file: &str) -> String {
     match file.to_ascii_lowercase().as_str() {
         "vodka-launcher.exe" => "Vodka's launcher".into(),
         LMB => "LMB's launcher".into(),
+        n if runner::is_suspect_launcher(Path::new(n)) => "Suspect's launcher".into(),
         "americaslauncher.exe" => "AmericasLauncher".into(),
         _ => file[..file.len() - 4].into(),
     }
@@ -100,6 +105,15 @@ pub fn start(l: &Launcher) -> Result<()> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn suspect_plays_through_the_launcher_the_user_chose() {
+        let (t, exe, launcher) = runner::tests::suspect_fixture();
+        let r = runner::inspect(&exe, None, None).unwrap();
+        assert_eq!(find(None, &r, None, t.path(), None), None);
+        let l = find(Some(&launcher), &r, None, t.path(), None).unwrap();
+        assert_eq!((l.name.as_str(), l.direct, &l.path), ("Suspect's launcher", true, &launcher));
+    }
 
     #[test]
     fn plays_directly_only_when_the_launcher_starts_this_vodka() {

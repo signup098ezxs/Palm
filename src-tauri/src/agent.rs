@@ -47,7 +47,7 @@ const NONE: &str = r#"{"type":"object","properties":{}}"#;
 const UID: &str = r#"{"type":"object","properties":{"uid":{"type":"string","description":"The mod's uid, from search_mods or installed_mods"}},"required":["uid"]}"#;
 
 const TOOLS: &[Tool] = &[
-    Tool { name: "status", about: "Palm's version, the runner (such as Vodka) with its version and folders, the game build, whether the game is running, and whether agents may change mods.", args: NONE, change: false, run: |s, _| Box::pin(async move { Ok(app::status_now(s)) }) },
+    Tool { name: "status", about: "Palm's version, the runner (such as Shadder) with its version and folders, the game build, whether the game is running, and whether agents may change mods.", args: NONE, change: false, run: |s, _| Box::pin(async move { Ok(app::status_now(s)) }) },
     Tool {
         name: "search_mods",
         about: "Search the GTA VI mods Palm lists in Discover, by words in the name, summary, author or category.",
@@ -218,7 +218,7 @@ async fn answer(s: &App, msg: &Value) -> Option<Value> {
                 "protocolVersion": VERSIONS.iter().find(|v| **v == asked).unwrap_or(&VERSIONS[0]),
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "palm", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Palm manages GTA VI mods for PC runners such as Vodka. The user turns the connection on in Palm's Settings, AI agents, and allows changing mods there separately. Palm never installs past a conflict or a mod that unlocks paid content. When a site only lets people download, ask the user to download the file and pass it to install_mod.",
+                "instructions": "Palm manages GTA VI mods for PC runners such as Shadder. The user turns the connection on in Palm's Settings, AI agents, and allows changing mods there separately. Palm never installs past a conflict or a mod that unlocks paid content. When a site only lets people download, ask the user to download the file and pass it to install_mod.",
             }))
         }
         "ping" => Ok(json!({})),

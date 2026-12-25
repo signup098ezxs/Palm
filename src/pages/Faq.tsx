@@ -133,7 +133,7 @@ const HELP: { id: string; name: string; icon: ReactNode; list: Entry[] }[] = [
       {
         id: "runner",
         q: en("What are runners?"),
-        a: en("A runner is the program that runs GTA VI on your PC and loads your mods. Palm supports Vodka, Shadder and LMB. Each keeps its own mods, and Palm installs into the one in use."),
+        a: en("A runner is the program that runs GTA VI on your PC and loads your mods. Palm supports Shadder, LMB and Suspect. Each keeps its own mods, and Palm installs into the one in use."),
         go: [[en("Runners"), "runners"]],
       },
       {
@@ -145,19 +145,25 @@ const HELP: { id: string; name: string; icon: ReactNode; list: Entry[] }[] = [
       {
         id: "vodka",
         q: en("What is Vodka?"),
-        a: en("One of the supported runners. Choose vodka.exe itself, not its launcher. A test build has its own place under Runners, so its mods stay apart."),
+        a: en("A runner that has been discontinued. Palm no longer officially maintains its support for it. Saves, backups and mods you already manage with Vodka stay in Palm. You can still use a copy you have, also offline, as a custom runner: under Runners, press Set up beside Custom folder and choose the folder that holds vodka.exe."),
         go: [[en("Runners"), "runners"]],
       },
       {
         id: "shadder",
         q: en("What is Shadder?"),
-        a: en("Another supported runner. Choose the engine program inside its engine folder, not Shadder.exe. Few authors say whether their mods run on it, so most show as unknown there."),
+        a: en("One of the supported runners. Choose the engine program inside its engine folder, not Shadder.exe. Few authors say whether their mods run on it, so most show as unknown there."),
         go: [[en("Runners"), "runners"]],
       },
       {
         id: "lmb",
         q: en("What is LMB?"),
-        a: en("Short for larp-more-better, the third supported runner. Choose larp-launcher.exe. Palm installs into its bin folder and also shows mods in the mods folder beside the launcher. When a mod has its own build for LMB, Palm takes that one."),
+        a: en("Short for larp-more-better, another supported runner. Choose larp-launcher.exe. Palm installs into its bin folder and also shows mods in the mods folder beside the launcher. When a mod has its own build for LMB, Palm takes that one."),
+        go: [[en("Runners"), "runners"]],
+      },
+      {
+        id: "suspect",
+        q: en("What is Suspect?"),
+        a: en("Victory Suspect, another supported runner. Choose its launcher, VIctory-Suspect-Launcher.exe. Every version of Suspect has a folder of its own, and Palm follows its updates. Mods in the mods folder stay for every version. Mods for VISE lie in the version's folder, so Home offers to take them along after an update. VISE itself comes with Suspect."),
         go: [[en("Runners"), "runners"]],
       },
       {
@@ -169,7 +175,7 @@ const HELP: { id: string; name: string; icon: ReactNode; list: Entry[] }[] = [
           en("Press Set up beside Custom folder and choose the folder."),
           en("Press Use if it is not in use yet."),
         ],
-        note: en("There, Palm only copies files, backs up what they replace and removes them again. It cannot start the game, read saves or check whether mods work."),
+        note: en("There, Palm only copies files, backs up what they replace and removes them again. It cannot start the game, read saves or check whether mods work. A folder that holds Vodka is the exception: there all of that still works."),
         go: [[en("Runners"), "runners"]],
       },
       {
@@ -192,7 +198,7 @@ const HELP: { id: string; name: string; icon: ReactNode; list: Entry[] }[] = [
       {
         id: "folders",
         q: en("Which folder is loaded by whom?"),
-        a: en("mods\\*.dll is loaded by the runner: Vodka, Shadder or LMB, which reads the mods folder beside its launcher as well as the one in bin. mods\\*.asi is loaded by ViceHook when ViceHook.dll sits in mods, and otherwise by the runner. plugins\\*.asi is loaded by VISE. scripts\\*.luau is run by VISE, through its vise-luau.asi."),
+        a: en("mods\\*.dll is loaded by the runner: Shadder, Suspect or LMB, which reads the mods folder beside its launcher as well as the one in bin. mods\\*.asi is loaded by ViceHook when ViceHook.dll sits in mods, and otherwise by the runner. plugins\\*.asi is loaded by VISE. scripts\\*.luau is run by VISE, through its vise-luau.asi."),
       },
       {
         id: "twice",
@@ -310,7 +316,7 @@ const HELP: { id: string; name: string; icon: ReactNode; list: Entry[] }[] = [
         steps: [
           en("VISE is missing or off: get it or switch it on under Loaders."),
           en("Files are missing: install the mod again. Check Protection history too, in case Windows removed them."),
-          en("Native mods are switched off: turn them on in Vodka, or in LMB's launcher."),
+          en("Native mods are switched off: turn them on in your runner, or in LMB's launcher."),
           en("Wrong folder or a second copy: fix it under Files in your folders."),
         ],
         go: [[en("Loaders"), "installed", "loaders"], [en("Files in your folders"), "installed", "folders"]],
@@ -349,7 +355,7 @@ const HELP: { id: string; name: string; icon: ReactNode; list: Entry[] }[] = [
         q: en("Why can't Palm find my game or runner?"),
         a: en("It may be in an unusual folder, or it was moved."),
         steps: [
-          en("For the runner, press Set up or Change under Runners and choose its program: vodka.exe, Shadder's engine program, or larp-launcher.exe."),
+          en("For the runner, press Set up or Change under Runners and choose its program: Shadder's engine program, larp-launcher.exe, or Suspect's launcher."),
           en("For the game, press Change beside Game folder in Settings, Folders and choose the folder with the game's program."),
           en("If a runner has moved, Home offers Take the mods along."),
         ],

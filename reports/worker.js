@@ -6,7 +6,7 @@ import { page } from "./dashboard.js";
 const CATEGORIES = ["crash", "install", "download", "runner", "compatibility", "ui", "performance", "other", "idea"];
 const FREQUENCIES = ["once", "sometimes", "always"];
 const GOING = ["new", "investigating", "fixing"];
-/** Any other status closes a report: its sender can read it, but writes no more. */
+/** Any other status closes a report: its sender can read it, but only write to ask for it to be opened again. */
 const STATUSES = [...GOING, "resolved", "fixed", "unresolved", "closed"];
 const OPEN = `(${GOING.map((s) => `'${s}'`).join(", ")})`;
 /** The longest text of each field. */
@@ -23,6 +23,9 @@ const MESSAGES = 200;
 const CHATS = 50;
 /** A report's messages from its sender that the developer has not opened. */
 const UNREAD = "(SELECT COUNT(*) FROM messages m WHERE m.id = r.id AND m.dev = 0 AND m.seen = '')";
+
+/** Its sender asked to open it again, and the developer has not answered that yet. */
+const REOPEN = "EXISTS (SELECT 1 FROM reopens o WHERE o.id = r.id AND o.done = 0)";
 
 const FACTS = "id, at, title, category, frequency, version, build, os, runner, error, fingerprint, status, fix, fixed_in, size";
 
@@ -120,7 +123,7 @@ async function list(url, env) {
     where.push(`${k} = ?`);
     values.push(q.get(k));
   }
-  if (q.get("status") === "open") where.push(`(status IN ${OPEN} OR ${UNREAD} > 0)`);
+  if (q.get("status") === "open") where.push(`(status IN ${OPEN} OR ${UNREAD} > 0 OR ${REOPEN})`);
   else if (q.get("status")) {
     where.push("status = ?");
     values.push(q.get("status"));
@@ -132,7 +135,7 @@ async function list(url, env) {
   const most = Math.min(Math.max(Number(q.get("limit")) || 100, 1), 500);
   const twins = "(SELECT COUNT(*) FROM reports t WHERE t.fingerprint = r.fingerprint AND r.fingerprint <> '') AS same";
   const answered = "(SELECT seen FROM messages m WHERE m.id = r.id AND m.dev = 1 ORDER BY n DESC LIMIT 1) AS answerSeen";
-  const sql = `SELECT ${FACTS}, ${twins}, ${UNREAD} AS unread, ${answered} FROM reports r ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY at DESC LIMIT ${most}`;
+  const sql = `SELECT ${FACTS}, ${twins}, ${UNREAD} AS unread, ${REOPEN} AS reopen, ${answered} FROM reports r ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY at DESC LIMIT ${most}`;
   const { results } = await env.DB.prepare(sql).bind(...values).all();
   const versions = await env.DB.prepare("SELECT DISTINCT version FROM reports ORDER BY version DESC").all();
   return json({ reports: results, versions: versions.results.map((v) => v.version) });
@@ -165,22 +168,28 @@ async function one(id, env) {
 }
 
 async function messages(id, env) {
-  return (await env.DB.prepare("SELECT n, at, dev, text, seen FROM messages WHERE id = ? ORDER BY n").bind(id).all()).results;
+  return (await env.DB.prepare("SELECT m.n, m.at, m.dev, m.text, m.seen, o.n IS NOT NULL AS reopen FROM messages m LEFT JOIN reopens o ON o.n = m.n WHERE m.id = ? ORDER BY m.n").bind(id).all()).results;
 }
 
 /** Everything the other side wrote up to message `upto` was opened. */
 const seen = (id, dev, upto, env) => env.DB.prepare("UPDATE messages SET seen = ? WHERE id = ? AND dev = ? AND seen = '' AND n <= ?").bind(new Date().toISOString(), id, dev ? 0 : 1, upto);
 
-/** One more message. Whoever writes has read what came before. */
-async function write(id, dev, value, env) {
+/** The developer decided about a request to open the report again. */
+const decided = (id, env) => env.DB.prepare("UPDATE reopens SET done = 1 WHERE id = ? AND done = 0").bind(id);
+
+/** One more message. Whoever writes has read what came before. `reopen`: it asks to open the closed report again. */
+async function write(id, dev, value, env, reopen = false) {
   const text = plain(value, MESSAGE);
   if (!text) throw new Refused(400, "The message is empty");
   const all = await messages(id, env);
   const last = all.at(-1);
   // Sent again after a lost answer.
-  if (last && !!last.dev === dev && last.text === text) return;
+  if (!reopen && last && !!last.dev === dev && last.text === text) return;
   if (all.length >= MESSAGES) throw new Refused(409, "There are too many messages about this report");
-  await env.DB.batch([seen(id, dev, last?.n ?? 0, env), env.DB.prepare("INSERT INTO messages (id, at, dev, text) VALUES (?, ?, ?, ?)").bind(id, new Date().toISOString(), dev ? 1 : 0, text)]);
+  const steps = [seen(id, dev, last?.n ?? 0, env), env.DB.prepare("INSERT INTO messages (id, at, dev, text) VALUES (?, ?, ?, ?)").bind(id, new Date().toISOString(), dev ? 1 : 0, text)];
+  if (reopen) steps.push(env.DB.prepare("INSERT INTO reopens (n, id) SELECT MAX(n), id FROM messages WHERE id = ?").bind(id));
+  if (dev) steps.push(decided(id, env));
+  await env.DB.batch(steps);
 }
 
 /** What a sender may see of their own reports: how each one stands, and its messages. */
@@ -188,22 +197,24 @@ async function chats(keys, env) {
   if (!Array.isArray(keys) || keys.length > CHATS || !keys.every((k) => typeof k === "string")) throw new Refused(400, "keys is no list of keys");
   if (!keys.length) return json({ chats: [] });
   const marks = keys.map(() => "?").join(", ");
-  const { results } = await env.DB.prepare(`SELECT id, key, status, fixed_in AS fixedIn FROM reports WHERE key IN (${marks})`).bind(...keys).all();
-  const { results: all } = await env.DB.prepare(`SELECT m.id, m.n, m.at, m.dev, m.text, m.seen FROM messages m JOIN reports r ON r.id = m.id WHERE r.key IN (${marks}) ORDER BY m.n`).bind(...keys).all();
-  return json({ chats: results.map((r) => ({ ...r, messages: all.filter((m) => m.id === r.id).map(({ id: _, ...m }) => ({ ...m, dev: !!m.dev })) })) });
+  const { results } = await env.DB.prepare(`SELECT r.id, r.key, r.status, r.fixed_in AS fixedIn, ${REOPEN} AS reopen FROM reports r WHERE r.key IN (${marks})`).bind(...keys).all();
+  const { results: all } = await env.DB.prepare(`SELECT m.id, m.n, m.at, m.dev, m.text, m.seen, o.n IS NOT NULL AS reopen FROM messages m JOIN reports r ON r.id = m.id LEFT JOIN reopens o ON o.n = m.n WHERE r.key IN (${marks}) ORDER BY m.n`).bind(...keys).all();
+  return json({ chats: results.map((r) => ({ ...r, reopen: !!r.reopen, messages: all.filter((m) => m.id === r.id).map(({ id: _, ...m }) => ({ ...m, dev: !!m.dev, reopen: !!m.reopen })) })) });
 }
 
 /** The sender's side. The report's key is in the body, so it is in no address and no log. */
 async function chat(what, request, env) {
   const b = await body(request);
   if (!what) return chats(b.keys, env);
-  const own = await env.DB.prepare("SELECT id, status FROM reports WHERE key = ?").bind(typeof b.key === "string" ? b.key : "").first();
+  const own = await env.DB.prepare(`SELECT id, status, ${REOPEN} AS reopen FROM reports r WHERE key = ?`).bind(typeof b.key === "string" ? b.key : "").first();
   if (!own) throw new Refused(404, "There is no such report");
   if (what === "seen") await seen(own.id, false, Number(b.upto) || 0, env).run();
   else {
     if (env.LIMIT && !(await env.LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") ?? "" })).success) throw new Refused(429, "Too many messages. Try again in a minute.");
-    if (!GOING.includes(own.status)) throw new Refused(409, "This report is closed");
-    await write(own.id, false, b.text, env);
+    const reopen = what === "reopen";
+    if (reopen === GOING.includes(own.status)) throw new Refused(409, reopen ? "This report is open" : "This report is closed");
+    // One request at a time; the same one also comes again after a lost answer.
+    if (!own.reopen) await write(own.id, false, b.text, env, reopen);
   }
   return chats([b.key], env);
 }
@@ -219,7 +230,7 @@ async function answerReport(id, what, request, env) {
 
 async function change(id, request, env) {
   const c = await body(request);
-  const known = await env.DB.prepare("SELECT id FROM reports WHERE id = ?").bind(id).first();
+  const known = await env.DB.prepare("SELECT status FROM reports WHERE id = ?").bind(id).first();
   if (!known) throw new Refused(404, "There is no such report");
   if (c.status !== undefined && !STATUSES.includes(c.status)) throw new Refused(400, `status is one of ${STATUSES.join(", ")}`);
   const steps = [];
@@ -227,12 +238,13 @@ async function change(id, request, env) {
     if (typeof c[k] === "string") steps.push(env.DB.prepare(`UPDATE reports SET ${column} = ? WHERE id = ?`).bind(plain(c[k], 300), id));
   if (plain(c.note, 4000)) steps.push(env.DB.prepare("INSERT INTO notes (id, at, text) VALUES (?, ?, ?)").bind(id, new Date().toISOString(), plain(c.note, 4000)));
   if (!steps.length) throw new Refused(400, "Nothing to change");
+  if (c.status !== undefined && c.status !== known.status) steps.push(decided(id, env));
   await env.DB.batch(steps);
   return one(id, env);
 }
 
 async function remove(id, env) {
-  const [gone] = await env.DB.batch(["reports", "bundles", "notes", "messages"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE id = ?`).bind(id)));
+  const [gone] = await env.DB.batch(["reports", "bundles", "notes", "messages", "reopens"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE id = ?`).bind(id)));
   if (!gone.meta.changes) throw new Refused(404, "There is no such report");
   return json({ deleted: id });
 }
@@ -242,7 +254,7 @@ async function answer(request, env) {
   const [method, path] = [request.method, url.pathname];
   if (path === "/" && method === "GET") return page();
   if (path === "/v1/reports" && method === "POST") return submit(request, env);
-  const mine = /^\/v1\/chats(?:\/(seen|send))?$/.exec(path);
+  const mine = /^\/v1\/chats(?:\/(seen|send|reopen))?$/.exec(path);
   if (mine && method === "POST") return chat(mine[1], request, env);
   if (!path.startsWith("/v1/")) throw new Refused(404, "Nothing here");
   if (!(await allowed(request, env))) throw new Refused(401, "The developer key is missing or wrong");

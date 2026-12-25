@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
-import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Images, Languages } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Copy, ExternalLink, Images, Languages } from "lucide-react";
 import { ago, api, day, size, SOURCES, thumb, type ModInfo, type Release, type Report } from "../api";
 import { byFeatured } from "./Discover";
+import { ModUse } from "./Keys";
+import { said } from "../modtext";
 import { t, tr, translated } from "../i18n";
 import { Art, Button, Category, Empty, Fav, Findings, Get, Link, Lists, ModCard, Modal, Tabs, useStore, verdictLook, verdictText, RunList } from "../ui";
 
@@ -217,14 +219,23 @@ export function Details({ uid, near, onBack }: { uid: string; near: string[] | n
         <Gallery mod={mod} />
         <div>
           <Category id={mod.category} />
-          <h1>{mod.name}</h1>
+          <h1>{said(mod).name}</h1>
+          {said(mod).name !== mod.name && <p className="soft">{t("Original name: {name}. Translated by Palm.", { name: mod.name })}</p>}
           <p className="soft">{t("by {author}", { author: mod.author || t("unknown") })}</p>
-          <p>{mod.summary || (told && !repo ? "" : t("The author has not written a summary."))}</p>
+          <p>{said(mod).summary || (told && !repo ? "" : t("The author has not written a summary."))}</p>
           <div className="row">
             <Get mod={mod} big />
             <Fav mod={mod} />
             <Lists mod={mod} />
           </div>
+          {(mod.beside || mod.program) && !here && !set.allowPrograms && (
+            <p className="soft">
+              {t("This mod comes with a program (.exe). Palm blocks those, because a program can harm your PC. You can get it from its page, or turn the blocking off in the settings.")}{" "}
+              <button type="button" className="src-link" onClick={() => s.go("settings", "behaviour")}>
+                {t("Open settings")}
+              </button>
+            </p>
+          )}
           {report && !mod.beside && (
             <p className={`health ${report.verdict} ${verdictLook(report)}`}>
               <span className={`dot ${verdictLook(report)}`} />
@@ -250,6 +261,11 @@ export function Details({ uid, near, onBack }: { uid: string; near: string[] | n
               <Button kind="quiet" icon={<Languages size={15} />} title={t("Opens its page in Google Translate, in your browser")} onClick={() => void s.attempt(() => api.openUrl(translated(source)))}>
                 {t("Translate with Google")}
               </Button>
+              {about && (
+                <Button kind="quiet" icon={<Copy size={15} />} title={t("Copies the description, so you can paste it into any translator")} onClick={() => void s.attempt(() => navigator.clipboard.writeText(about), t("Copied"))}>
+                  {t("Copy description")}
+                </Button>
+              )}
             </div>
           )}
           {view === "versions" ? (
@@ -355,6 +371,7 @@ export function Details({ uid, near, onBack }: { uid: string; near: string[] | n
           )}
         </section>
         <aside className="panel">
+          {here && <ModUse uid={uid} />}
           <dl className="facts">
             <dt>{t("Version")}</dt>
             <dd>{here?.record.version ? t("{version} installed", { version: here.record.version }) : (rel?.tag ?? mod.version ?? t("unknown"))}</dd>

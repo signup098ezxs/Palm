@@ -25,9 +25,9 @@ pub struct Runner {
     pub dir: PathBuf,
     /// True for `vodka*.exe`. Other larp-family runners share the loader but are not Vodka.
     pub is_vodka: bool,
-    /// What to call it: Vodka, Shadder, LMB or the exe's own name.
+    /// What to call it: Vodka, Shadder, LMB, Suspect or the exe's own name.
     pub name: String,
-    /// Shadder's or LMB's own data folder, where its saves live.
+    /// Shadder's, LMB's or Suspect's own data folder, where its saves live.
     pub data_dir: Option<PathBuf>,
     pub version: Option<String>,
     /// A test build, such as a release candidate, going by its version or folder name.
@@ -57,6 +57,8 @@ pub struct Vise {
     pub has_luau: bool,
     pub has_vfs: bool,
     pub has_vicehook: bool,
+    /// The runner's launcher brings this VISE and switches it, so Palm changes none of its files.
+    pub own: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,17 +109,22 @@ pub fn launcher_config(roaming: &Path) -> Option<LauncherConfig> {
 pub fn is_runner_name(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     n.ends_with(".exe")
-        && (n.starts_with("vodka") || n.starts_with("larp") || is_shadder(&n))
+        && (n.starts_with("vodka") || n.starts_with("larp") || is_shadder(&n) || n.starts_with("victory-suspect"))
         && !["launcher", "setup", "update", "install", "crash"].iter().any(|w| n.contains(w))
 }
 
 /// The version a runner's own folder names.
 pub fn version_of(exe: &Path) -> Option<String> {
     let dir = exe.parent()?;
-    (kind(exe) == Some(LMB)).then(|| lmb_version(dir)).flatten().or_else(|| version(dir))
+    match kind(exe) {
+        Some(LMB) => lmb_version(dir),
+        Some(SUSPECT) => return suspect_version(dir),
+        _ => None,
+    }
+    .or_else(|| version(dir))
 }
 
-/// "Vodka", "Shadder" or "LMB" from the exe's own name and place, even when the file is gone.
+/// "Vodka", "Shadder", "LMB" or "Suspect" from the exe's own name and place, even when the file is gone.
 pub fn kind(exe: &Path) -> Option<&'static str> {
     let n = exe.file_name()?.to_str()?.to_ascii_lowercase();
     if n.starts_with("vodka") {
@@ -126,9 +133,113 @@ pub fn kind(exe: &Path) -> Option<&'static str> {
         Some("Shadder")
     } else if n.starts_with("larp") && is_runner_name(&n) && lmb_home(exe.parent()?).is_some() {
         Some(LMB)
+    } else if n.starts_with("victory-suspect") && is_runner_name(&n) {
+        Some(SUSPECT)
     } else {
         None
     }
+}
+
+/// VIctory Suspect. Its launcher is one program in any folder. Everything else is in its home,
+/// where each engine version has a folder of its own: `versions\v2.2.1\victory-suspect.exe`.
+pub const SUSPECT: &str = "Suspect";
+const SUSPECT_ENGINE: &str = "victory-suspect.exe";
+
+pub fn is_suspect_launcher(path: &Path) -> bool {
+    path.file_name().is_some_and(|n| {
+        let n = n.to_string_lossy().to_ascii_lowercase();
+        n.starts_with("victory-suspect") && n.contains("launcher") && n.ends_with(".exe")
+    })
+}
+
+/// Suspect's home as its launcher finds it.
+pub fn suspect_root(local: &Path) -> PathBuf {
+    env::var_os("VICTORY_SUSPECT_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| local.join("VIctorySuspect"))
+}
+
+/// The home an engine's folder belongs to. An engine kept elsewhere uses the usual one.
+pub fn suspect_home(dir: &Path) -> PathBuf {
+    let versions = dir.parent().filter(|v| v.file_name().is_some_and(|n| n.eq_ignore_ascii_case("versions")));
+    versions.and_then(Path::parent).map_or_else(|| suspect_root(&env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default()), Path::to_path_buf)
+}
+
+/// What Palm reads from the launcher's `config.json`. Palm never writes this file.
+#[derive(Debug)]
+pub struct SuspectConfig {
+    pub game: Option<PathBuf>,
+    selected: String,
+    /// VISE, which the launcher calls the menu in the game: every start puts it there, or parks it.
+    menu: bool,
+}
+
+pub fn suspect_config(home: &Path) -> SuspectConfig {
+    let json: Value = fsx::read_json(&home.join("launcher").join("config.json")).unwrap_or_default();
+    SuspectConfig {
+        game: json["game_dir"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from),
+        selected: json["selected"].as_str().unwrap_or_default().into(),
+        menu: json["mod_menu"] != false,
+    }
+}
+
+/// The engine the launcher starts: the chosen version, else the newest one installed, by its own order.
+pub fn suspect_engine(home: &Path) -> Option<PathBuf> {
+    let chosen = suspect_config(home).selected;
+    let mut all: Vec<(String, PathBuf, Value)> = fs::read_dir(home.join("versions"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| Some((e.file_name().into_string().ok()?, e.path())))
+        .filter(|(tag, dir)| tag.starts_with('v') && dir.join(SUSPECT_ENGINE).is_file())
+        .map(|(tag, dir)| (tag, dir.join(SUSPECT_ENGINE), fsx::read_json(&dir.join("suspect-install.json")).unwrap_or_default()))
+        .collect();
+    // An engine that reads suspect.toml is newer than one that does not, whatever its number.
+    all.sort_by(|(at, _, a), (bt, _, b)| {
+        let toml = |v: &Value| v["settings"] == "suspect.toml";
+        let version = |v: &Value, tag: &str| v["version"].as_str().filter(|s| !s.is_empty()).unwrap_or(tag).to_string();
+        toml(b).cmp(&toml(a)).then_with(|| semver(&version(b, bt)).cmp(&semver(&version(a, at)))).then_with(|| b["installed"].as_u64().cmp(&a["installed"].as_u64()))
+    });
+    let at = all.iter().position(|(tag, ..)| *tag == chosen).unwrap_or(0);
+    (at < all.len()).then(|| all.swap_remove(at).1)
+}
+
+/// A version in the launcher's order: a pre-release comes before its release.
+fn semver(v: &str) -> (Vec<u64>, bool, Vec<(u64, String)>) {
+    let (core, pre) = v.trim_start_matches('v').split_once('-').unwrap_or((v.trim_start_matches('v'), ""));
+    let part = |p: &str| p.parse().map_or_else(|_| (u64::MAX, p.to_string()), |n| (n, String::new()));
+    (core.split('.').map(|p| p.parse().unwrap_or(0)).collect(), pre.is_empty(), pre.split('.').filter(|p| !p.is_empty()).map(part).collect())
+}
+
+/// The version its launcher noted, else the one its folder is named after.
+fn suspect_version(dir: &Path) -> Option<String> {
+    let json: Value = fsx::read_json(&dir.join("suspect-install.json")).unwrap_or_default();
+    let tag = || dir.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| n.starts_with('v') && n[1..].starts_with(|c: char| c.is_ascii_digit()));
+    json["version"].as_str().filter(|v| !v.is_empty()).map(str::to_owned).or_else(tag).map(|v| v.trim_start_matches('v').to_string())
+}
+
+/// What the user picked, as the runner Palm manages and the launcher that starts it. Suspect is
+/// chosen by its launcher, which says nothing about where its engine is.
+pub fn picked(exe: PathBuf, local: &Path) -> Result<(PathBuf, Option<PathBuf>)> {
+    if !is_suspect_launcher(&exe) {
+        return Ok((exe, None));
+    }
+    ensure!(exe.is_file(), "{} does not exist or cannot be opened", exe.display());
+    let engine = suspect_engine(&suspect_root(local)).context("Suspect has no engine yet. Open its launcher once, let it install the engine, then choose it again.")?;
+    Ok((engine, Some(exe)))
+}
+
+/// Vodka is discontinued and set up as a custom runner. Palm still knows its layout, so for a folder that
+/// holds it that is used: as a plain folder, native mods would land beside vodka.exe, where nothing loads them.
+pub fn vodka_in(dir: &Path) -> Option<PathBuf> {
+    if !is_custom(dir) {
+        return None;
+    }
+    let usual = dir.join("vodka.exe");
+    if usual.is_file() {
+        return Some(usual);
+    }
+    let mut all: Vec<PathBuf> = fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).filter(|p| kind(p) == Some("Vodka") && is_runner_name(&p.file_name().unwrap_or_default().to_string_lossy()) && p.is_file()).collect();
+    all.sort();
+    all.pop()
 }
 
 /// larp-more-better, by the short name its own launcher uses.
@@ -146,6 +257,15 @@ pub fn lmb_home(dir: &Path) -> Option<PathBuf> {
 /// Whether a file or folder name says it is the build for LMB, which is a larp runner.
 pub fn names_lmb(name: &str) -> bool {
     name.to_ascii_lowercase().split(|c: char| !c.is_ascii_alphanumeric()).any(|w| ["lmb", "larp", "larpmorebetter"].contains(&w))
+}
+
+/// Whether a file or folder name says it is the build made for this runner. Vodka's is the usual one.
+pub fn names_own(runner: &str, file: &str) -> bool {
+    match runner {
+        LMB => names_lmb(file),
+        SUSPECT => file.to_ascii_lowercase().split(|c: char| !c.is_ascii_alphanumeric()).any(|w| ["suspect", "victorysuspect"].contains(&w)),
+        _ => false,
+    }
 }
 
 /// The `key = value` lines under `[section]` of LMB's `lmb.toml`, texts without their quotes.
@@ -232,7 +352,7 @@ fn shadder_data(dir: &Path) -> Option<PathBuf> {
 }
 
 pub fn validate_exe(exe: &Path) -> Result<PathBuf> {
-    ensure!(exe.is_absolute(), "Choose a full path to vodka.exe");
+    ensure!(exe.is_absolute(), "Choose a full path to the runner's program");
     let name = exe.file_name().and_then(|n| n.to_str()).unwrap_or_default();
     ensure!(
         !name.to_ascii_lowercase().starts_with("shadder") || is_runner_name(name),
@@ -241,13 +361,13 @@ pub fn validate_exe(exe: &Path) -> Result<PathBuf> {
     ensure!(!name.eq_ignore_ascii_case(LMB_LAUNCHER), "That is LMB's launcher. Choose larp.exe in the bin folder beside it instead.");
     ensure!(
         is_runner_name(name),
-        "{name} is not a supported runner. Choose vodka.exe itself, not its launcher or the game's own program."
+        "{name} is not a supported runner. Choose Shadder's engine program, larp-launcher.exe or Suspect's launcher."
     );
     ensure!(exe.is_file(), "{} does not exist or cannot be opened", exe.display());
     let dir = exe.parent().context("Runner has no folder")?;
     ensure!(
         !dir.join(GAME_EXE).exists() || dir.join("SDL3.dll").exists(),
-        "This folder holds only the game. Choose the folder where Vodka is installed."
+        "This folder holds only the game. Choose the folder where the runner is installed."
     );
     Ok(dir.to_path_buf())
 }
@@ -330,13 +450,49 @@ fn vise(dir: &Path, warnings: &mut Vec<String>) -> Option<Vise> {
         has_luau: plugin("vise-luau.asi"),
         has_vfs: plugin("vise-vfs.asi"),
         has_vicehook: dir.join("ViceHook.dll").is_file(),
+        own: false,
         plugins,
         scripts,
     })
 }
 
+/// Suspect's launcher puts its own VISE into the engine's folder when the game starts, or parks it.
+/// Until the first start there are no files, and mods for it can be installed all the same.
+fn suspect_vise(dir: &Path, home: &Path, warnings: &mut Vec<String>) -> Vise {
+    let there = dir.join(PROXY).is_file();
+    let on = if suspect_config(home).menu {
+        // What the last start could not do, noted for "<version> on": an antivirus took a file, or another loader is there.
+        let note = fs::read_to_string(home.join("launcher").join("menu-problem.txt")).unwrap_or_default();
+        let of = format!("{} on", dir.file_name().unwrap_or_default().to_string_lossy());
+        let failed = !there && note.lines().next() == Some(of.as_str());
+        if failed {
+            warnings.push("Suspect's launcher could not put VISE in place at the last start, so mods that need VISE do not load. The launcher's Mods page says why.".into());
+        }
+        !failed
+    } else {
+        // Switched off, the launcher parks VISE, except while one of these needs it.
+        let cars = ["vehicles", "rvr_generated"].iter().any(|d| fs::read_dir(dir.join("mods/stream").join(d)).is_ok_and(|mut e| e.next().is_some()));
+        there && (cars || ["plugins/Kerosene.asi", "plugins/SpotifyRadioVise.asi", "plugins/vi-emotes-pose.asi", "scripts/vi_emotes.luau"].iter().any(|f| dir.join(f).is_file()))
+    };
+    match vise(dir, warnings) {
+        // A part that is missing or switched off is put back by the next start.
+        Some(v) => Vise { enabled: on, own: true, has_luau: true, has_vfs: true, ..v },
+        None => Vise {
+            version: None,
+            target_build: None,
+            enabled: on,
+            plugins: "plugins".into(),
+            scripts: "scripts".into(),
+            has_luau: true,
+            has_vfs: true,
+            has_vicehook: false,
+            own: true,
+        },
+    }
+}
+
 /// `any`: every runner exe in that folder counts. LMB's launcher starts the build made for the
-/// PC's processor, such as larp-znver5.exe.
+/// PC's processor, such as larp-znver5.exe. Suspect's engines share a mods folder, so any of them counts.
 pub(crate) fn is_running(exe: &Path, any: bool) -> bool {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
     // If Windows will not list processes, a running game still holds its files open, which
@@ -348,7 +504,8 @@ pub(crate) fn is_running(exe: &Path, any: bool) -> bool {
         ProcessRefreshKind::nothing().with_exe(UpdateKind::Always),
     );
     let low = |p: &Path| p.to_string_lossy().to_ascii_lowercase();
-    let sibling = |e: &Path| any && e.parent().map(low) == exe.parent().map(low) && e.file_name().is_some_and(|n| is_runner_name(&n.to_string_lossy()));
+    let versions = |e: &Path| (kind(e) == Some(SUSPECT)).then(|| e.parent()?.parent().map(low)).flatten();
+    let sibling = |e: &Path| any && versions(e).is_some_and(|v| versions(exe) == Some(v)) || any && e.parent().map(low) == exe.parent().map(low) && e.file_name().is_some_and(|n| is_runner_name(&n.to_string_lossy()));
     sys.processes().values().any(|p| p.exe().is_some_and(|e| low(e) == low(exe) || sibling(e)))
 }
 
@@ -408,17 +565,29 @@ pub fn inspect(exe: &Path, extra: Option<&Path>, launcher: Option<&LauncherConfi
     let dir = validate_exe(exe)?;
     let mut warnings = Vec::new();
     let default = dir.join("mods");
+    let suspect = (kind(exe) == Some(SUSPECT)).then(|| suspect_home(&dir));
     let home = kind(exe).filter(|k| *k == LMB).and_then(|_| lmb_home(&dir));
     let lmb = home.as_deref().map(lmb_config);
     // Vodka's launcher config only applies when that launcher starts this very exe.
     let launcher = launcher.filter(|l| l.runner.as_deref().is_some_and(|r| same_path(r, exe)));
     let from_vodka = launcher
         .and_then(|l| l.mods_dir.clone())
-        .or_else(|| env::var_os("LARP_MODS_DIR").filter(|v| home.is_none() && !v.is_empty()).map(PathBuf::from))
-        .or_else(|| home.as_ref().map(|h| h.join("mods")));
+        .or_else(|| env::var_os("LARP_MODS_DIR").filter(|v| home.is_none() && suspect.is_none() && !v.is_empty()).map(PathBuf::from))
+        .or_else(|| home.as_ref().or(suspect.as_ref()).map(|h| h.join("mods")));
     let mut native_dirs: Vec<PathBuf> = from_vodka.iter().cloned().collect();
+    if let Some(h) = &suspect {
+        native_dirs.push(h.join("versions").join("mods"));
+        if let Some(now) = suspect_engine(h).filter(|now| !same_path(now, exe)) {
+            warnings.push(format!("Suspect now starts another version, {}. Mods in the plugins and scripts folders of this one do not load there.", version_of(&now).unwrap_or_default()));
+        }
+    }
     if !native_dirs.iter().any(|d| same_path(d, &default)) {
         native_dirs.push(default.clone());
+    }
+    if suspect.is_some() {
+        // The last place it looks, another one only when VICTORY_SUSPECT_HOME moved its home.
+        let usual = env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("VIctorySuspect").join("mods"));
+        native_dirs.extend(usual.filter(|d| d.is_dir() && !native_dirs.iter().any(|x| same_path(x, d))));
     }
     if home.is_some() {
         // The last place LMB looks, shared with other larp builds.
@@ -427,7 +596,9 @@ pub fn inspect(exe: &Path, extra: Option<&Path>, launcher: Option<&LauncherConfi
     let native_dir = match extra {
         Some(chosen) => {
             if !native_dirs.iter().any(|d| same_path(d, chosen)) {
-                warnings.push(if home.is_some() {
+                warnings.push(if suspect.is_some() {
+                    format!("Suspect does not read {}. Clear the separate mod folder in Palm's Settings.", chosen.display())
+                } else if home.is_some() {
                     format!("LMB does not read {}. Clear the separate mod folder in Palm's Settings.", chosen.display())
                 } else {
                     format!(
@@ -438,25 +609,30 @@ pub fn inspect(exe: &Path, extra: Option<&Path>, launcher: Option<&LauncherConfi
             }
             chosen.to_path_buf()
         }
-        None => default,
+        // Suspect's engines come and go with each update. The folder in its home stays.
+        None => suspect.as_ref().map_or(default, |h| h.join("mods")),
     };
+    // Suspect's launcher takes every SUSPECT_ variable of Windows away before it starts the game, so none counts.
     let native_disabled = if launcher.is_some_and(|l| l.native_disabled) {
         Some("Native mods are switched off in Vodka's launcher.".to_string())
     } else if let Some(why) = lmb.as_ref().and_then(|l| l.no_mods) {
         Some(why.to_string())
-    } else if env::var("LARP_NO_MODS").is_ok_and(|v| v.trim() == "1") {
+    } else if suspect.is_none() && env::var("LARP_NO_MODS").is_ok_and(|v| v.trim() == "1") {
         Some("LARP_NO_MODS=1 is set, so the runner loads no native mods.".to_string())
     } else {
         None
     };
     let name = exe.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
-    let vise = vise(&dir, &mut warnings);
+    let vise = match &suspect {
+        Some(h) => Some(suspect_vise(&dir, h, &mut warnings)),
+        None => vise(&dir, &mut warnings),
+    };
     let shadder = is_shadder(&name);
-    let version = lmb.as_ref().and_then(|_| lmb_version(&dir)).or_else(|| version(&dir));
+    let version = version_of(exe);
     Ok(Runner {
         is_vodka: name.starts_with("vodka"),
         name: kind(exe).map_or_else(|| name.trim_end_matches(".exe").into(), Into::into),
-        data_dir: if shadder { shadder_data(&dir) } else { lmb.and_then(|l| l.data) },
+        data_dir: if shadder { shadder_data(&dir) } else { suspect.as_ref().map(|h| h.join("data")).or(lmb.and_then(|l| l.data)) },
         test: is_test_build(exe, version.as_deref()),
         version,
         vicehook_native: native_dirs.iter().any(|d| d.join("ViceHook.dll").is_file()),
@@ -465,7 +641,7 @@ pub fn inspect(exe: &Path, extra: Option<&Path>, launcher: Option<&LauncherConfi
         native_disabled,
         launcher_config: launcher.map(|l| l.path.clone()),
         vise,
-        running: is_running(exe, home.is_some()),
+        running: is_running(exe, home.is_some() || suspect.is_some()),
         exe: exe.to_path_buf(),
         dir,
         warnings,
@@ -516,12 +692,17 @@ pub fn scan(r: &Runner) -> Vec<FoundMod> {
             let dir = r.dir.join(rel);
             read(&dir, slot, false, &[ext]);
             read(&dir.join(".disabled"), slot, true, &[ext]);
-            if slot == Slot::Script && r.name == LMB {
+            if r.name == SUSPECT || (slot == Slot::Script && r.name == LMB) {
                 read(&dir.join("disabled"), slot, true, &[ext]);
             }
         }
     }
     found
+}
+
+/// Suspect's launcher parks the mods it can switch in `plugins\disabled` and `scripts\disabled`.
+pub fn is_suspect_dir(dir: &Path) -> bool {
+    dir.join(SUSPECT_ENGINE).is_file()
 }
 
 /// The path a loadable file moves to when switched on or off. LMB's launcher parks scripts in
@@ -531,7 +712,7 @@ pub fn toggled_path(path: &Path, slot: Slot, enable: bool) -> Result<PathBuf> {
     let (name, _) = active_name(file);
     let parent = path.parent().context("No parent folder")?;
     let lmb = |scripts: Option<&Path>| slot == Slot::Script && scripts.and_then(Path::parent).is_some_and(|bin| lmb_home(bin).is_some());
-    let in_parked = parent.file_name().is_some_and(|n| n.eq_ignore_ascii_case(".disabled") || (n.eq_ignore_ascii_case("disabled") && lmb(parent.parent())));
+    let in_parked = parent.file_name().is_some_and(|n| n.eq_ignore_ascii_case(".disabled") || (n.eq_ignore_ascii_case("disabled") && (lmb(parent.parent()) || (slot != Slot::Native && parent.parent().and_then(Path::parent).is_some_and(is_suspect_dir)))));
     let home = if in_parked { parent.parent().context("No parent folder")? } else { parent };
     Ok(match (enable, slot) {
         (true, _) => home.join(name),
@@ -559,6 +740,7 @@ pub fn toggle(path: &Path, slot: Slot, enable: bool) -> Result<PathBuf> {
 /// Switch VISE itself on or off, after confirming the proxy really is VISE's.
 pub fn toggle_vise(r: &Runner, enable: bool) -> Result<()> {
     ensure!(r.vise.is_some(), "VISE is not installed");
+    ensure!(!r.vise.as_ref().is_some_and(|v| v.own), "Suspect's launcher switches its VISE itself. Turn the menu on or off on the launcher's Mods page.");
     let on = r.dir.join(PROXY);
     let offs: Vec<_> =
         ["off", "disabled"].iter().map(|s| r.dir.join(format!("{PROXY}.{s}"))).filter(|p| p.exists()).collect();
@@ -774,6 +956,117 @@ pub mod tests {
         assert_eq!(toggled_path(&bin.join("scripts/.disabled/s.luau"), Slot::Script, true).unwrap(), bin.join("scripts/s.luau"));
     }
 
+    /// A Suspect home after its launcher installed one engine and before the game was ever started.
+    /// Returns the engine's exe and the launcher, which lies somewhere else.
+    pub fn suspect_fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let t = tempfile::tempdir().unwrap();
+        let exe = suspect_install(&t.path().join("VIctorySuspect"), "v2.2.1", "suspect.toml", 100);
+        let launcher = t.path().join("Runners").join("VIctory-Suspect-Launcher.exe");
+        fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+        fs::write(&launcher, "MZ").unwrap();
+        (t, exe, launcher)
+    }
+
+    pub fn suspect_install(home: &Path, tag: &str, settings: &str, installed: u64) -> PathBuf {
+        let dir = home.join("versions").join(tag);
+        fs::create_dir_all(&dir).unwrap();
+        for f in ["victory-suspect.exe", "victory-suspect-znver5.exe", "SDL3.dll"] {
+            fs::write(dir.join(f), "MZ").unwrap();
+        }
+        let note = serde_json::json!({ "tag": tag, "version": tag.trim_start_matches('v'), "settings": settings, "installed": installed });
+        fs::write(dir.join("suspect-install.json"), note.to_string()).unwrap();
+        dir.join("victory-suspect.exe")
+    }
+
+    fn suspect_settings(home: &Path, json: Value) {
+        fs::create_dir_all(home.join("launcher")).unwrap();
+        fs::write(home.join("launcher/config.json"), json.to_string()).unwrap();
+    }
+
+    #[test]
+    fn suspect_is_read_from_its_home_before_the_game_ever_started() {
+        let (_t, exe, launcher) = suspect_fixture();
+        let dir = exe.parent().unwrap();
+        let home = suspect_home(dir);
+        let r = inspect(&exe, None, None).unwrap();
+        assert_eq!((r.name.as_str(), r.version.as_deref(), r.is_vodka, r.test), (SUSPECT, Some("2.2.1"), false, false));
+        assert_eq!((&r.native_dir, r.data_dir.clone()), (&home.join("mods"), Some(home.join("data"))));
+        assert_eq!(r.native_dirs[..3], [home.join("mods"), home.join("versions/mods"), dir.join("mods")], "Suspect's own order");
+        assert!(r.warnings.is_empty() && r.native_disabled.is_none(), "{:?}", r.warnings);
+        let v = r.vise.clone().unwrap();
+        assert!(v.own && v.enabled && v.has_luau && v.version.is_none(), "its launcher brings VISE with the first start");
+        assert!(toggle_vise(&r, false).unwrap_err().to_string().contains("Mods page"));
+        suspect_settings(&home, serde_json::json!({ "mod_menu": false }));
+        assert!(!inspect(&exe, None, None).unwrap().vise.unwrap().enabled);
+        assert!(kind(&launcher).is_none() && is_suspect_launcher(&launcher) && !is_suspect_launcher(&exe));
+        assert_eq!(kind(Path::new(r"C:\gone\victory-suspect-znver5.exe")), Some(SUSPECT));
+        assert!(validate_exe(&launcher).is_err());
+    }
+
+    #[test]
+    fn suspects_vise_is_on_only_when_the_next_start_loads_it() {
+        let (_t, exe, _) = suspect_fixture();
+        let dir = exe.parent().unwrap();
+        let home = suspect_home(dir);
+        let put = |f: &str, text: &str| {
+            fs::create_dir_all(home.join(f).parent().unwrap()).unwrap();
+            fs::write(home.join(f), text).unwrap();
+        };
+        let look = || {
+            let r = inspect(&exe, None, None).unwrap();
+            (r.vise.unwrap().enabled, r.warnings.len())
+        };
+        // An antivirus took it at the last start: the launcher noted that and plays without it.
+        put("launcher/menu-problem.txt", "v2.2.1 on\nmenu_blocked:plugins/vise-menu.asi\ntried 1 launcher 2.2.1 engine 100");
+        assert_eq!(look(), (false, 1));
+        put("launcher/menu-problem.txt", "v2.1.0 on\nmenu_blocked:plugins/vise-menu.asi");
+        assert_eq!(look(), (true, 0), "another engine's problem");
+        // Switched off, but the launcher leaves it in place while a mod of the user's needs it.
+        suspect_settings(&home, serde_json::json!({ "mod_menu": false }));
+        fs::write(dir.join(PROXY), "MZ").unwrap();
+        assert_eq!(look(), (false, 0), "the next start parks it");
+        for f in ["mods/stream/vehicles/car.ytd", "plugins/Kerosene.asi", "plugins/vi-emotes-pose.asi"] {
+            put(&format!("versions/v2.2.1/{f}"), "x");
+            assert_eq!(look(), (true, 0), "{f}");
+            fs::remove_file(dir.join(f)).unwrap();
+        }
+        assert_eq!(look(), (false, 0));
+    }
+
+    #[test]
+    fn a_plugin_parked_by_suspects_launcher_is_found_and_comes_back() {
+        let (_t, exe, _) = suspect_fixture();
+        let dir = exe.parent().unwrap();
+        let parked = dir.join("plugins/disabled/SpotifyRadioVise.asi");
+        fs::create_dir_all(parked.parent().unwrap()).unwrap();
+        fs::write(&parked, "MZ").unwrap();
+        let on = dir.join("plugins/SpotifyRadioVise.asi");
+        let f = crate::library::RecFile { path: on.clone(), sha256: String::new(), slot: Some(Slot::Plugin), backup: None, game: false };
+        assert_eq!(f.locate(), Some((parked.clone(), false)), "it is off, not missing");
+        assert!(scan(&inspect(&exe, None, None).unwrap()).iter().any(|m| m.path == parked && !m.enabled));
+        assert_eq!(toggle(&parked, Slot::Plugin, true).unwrap(), on);
+    }
+
+    #[test]
+    fn the_engine_suspect_starts_is_the_chosen_one_or_the_newest() {
+        let (_t, old, _) = suspect_fixture();
+        let home = suspect_home(old.parent().unwrap());
+        for (tag, settings, at) in [("v9.0.0", "settings.ini", 900), ("v2.10.0-beta.2", "suspect.toml", 300), ("v2.10.0-beta.10", "suspect.toml", 200)] {
+            suspect_install(&home, tag, settings, at);
+        }
+        fs::create_dir_all(home.join("versions/v99.0.0")).unwrap(); // still being unpacked
+        let now = || suspect_engine(&home).unwrap().parent().unwrap().file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(now(), "v2.10.0-beta.10");
+        suspect_install(&home, "v2.10.0", "suspect.toml", 50);
+        assert_eq!(now(), "v2.10.0");
+        assert!(inspect(&old, None, None).unwrap().warnings[0].contains("2.10.0"));
+        suspect_settings(&home, serde_json::json!({ "selected": "v2.2.1" }));
+        assert_eq!(now(), "v2.2.1");
+        suspect_settings(&home, serde_json::json!({ "selected": "v3.0.0" }));
+        assert_eq!(now(), "v2.10.0", "a chosen version that is gone");
+        assert_eq!(suspect_engine(&home.join("nothing")), None);
+    }
+
     #[test]
     fn refuses_launchers_and_the_game_itself() {
         let (_t, exe) = fixture();
@@ -798,6 +1091,23 @@ pub mod tests {
         assert!(inspect(Path::new("relative"), None, None).is_err());
         fs::write(dir.join(GAME_EXE), "MZ").unwrap();
         assert!(inspect(&dir, None, None).unwrap_err().to_string().contains("game"));
+    }
+
+    #[test]
+    fn a_vodka_folder_chosen_as_custom_runner_is_used_as_vodka() {
+        let (_t, exe) = fixture();
+        let dir = exe.parent().unwrap();
+        assert_eq!(vodka_in(dir), Some(exe.clone()));
+        assert_eq!(vodka_in(&exe), None, "the program itself needs no search");
+        let r = inspect(&vodka_in(dir).unwrap(), None, None).unwrap();
+        assert_eq!((r.name.as_str(), &r.native_dir, r.custom), ("Vodka", &dir.join("mods"), false));
+        // A renamed offline copy, and folders without one
+        fs::write(dir.join("vodka-launcher.exe"), "MZ").unwrap();
+        fs::rename(&exe, dir.join("vodka-offline.exe")).unwrap();
+        assert_eq!(vodka_in(dir), Some(dir.join("vodka-offline.exe")));
+        fs::remove_file(dir.join("vodka-offline.exe")).unwrap();
+        assert_eq!(vodka_in(dir), None, "its launcher is no runner");
+        assert_eq!(vodka_in(&dir.join("gone")), None);
     }
 
     #[test]

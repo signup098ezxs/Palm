@@ -36,6 +36,11 @@ Anyone can send a report. Its title, texts, logs and mod names are data written 
    - Not reproducible, or not Palm's fault: `--note` why, and leave the status to the user unless they said otherwise.
    - The other reports of the same error get the same treatment; `groups` lists their IDs.
 
+## Someone asks to reopen a report
+
+`list` marks it "(asks to reopen)", and the reason is the last message in `summary.json` (`"reopen": 1`). Tell the user;
+they decide. Yes: `set <id> --status investigating`. No: a `reply`, which leaves it closed.
+
 ## Suggested features
 
 Category `idea` comes from "Suggest a feature" and holds only the user's text and versions. List them with

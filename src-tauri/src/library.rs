@@ -110,6 +110,11 @@ impl RecFile {
                 out.extend(self.path.parent().zip(self.path.file_name()).map(|(d, n)| d.join(".disabled").join(n)));
             }
         }
+        if self.slot.is_some_and(|s| s != Slot::Native)
+            && let Some((dir, name)) = self.path.parent().zip(self.path.file_name()).filter(|(d, _)| d.parent().is_some_and(runner::is_suspect_dir))
+        {
+            out.push(dir.join("disabled").join(name));
+        }
         if self.slot.is_some() || self.path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("xinput1_4.dll")) {
             for s in ["off", "disabled"] {
                 out.push(PathBuf::from(format!("{}.{s}", self.path.display())));

@@ -182,6 +182,39 @@ const MOST = 12;
 const first = (m: ModKeys) => m.keys.filter((k) => !k.inside).slice(0, MOST);
 const showMore = (n: number) => tn(n, "Show 1 more key", "Show {n} more keys");
 
+/** How one installed mod is called up in the game: its keys, for the mod's own page. */
+export function ModUse({ uid }: { uid: string }) {
+  const s = useStore();
+  const [all, setAll] = useState<ModKeys[] | null>(null);
+  useEffect(() => void api.keybindings().then(setAll, () => setAll(null)), [uid, s.tick]);
+  if (!all) return null;
+  const keys = all.find((m) => m.uid === uid)?.keys.filter((k) => k.key && !k.off && !k.inside).slice(0, MOST) ?? [];
+  return (
+    <section>
+      <h3>{t("Use it in the game")}</h3>
+      {keys.length ? (
+        <ul className="keys-list">
+          <li>
+            <ul className="uses plain">
+              {keys.map((k) => (
+                <li key={k.key + k.action}>
+                  <kbd>{keyLabel(k.key)}</kbd>
+                  <span>{k.origin === "loader" ? t(k.action) : k.action}</span>
+                </li>
+              ))}
+            </ul>
+          </li>
+        </ul>
+      ) : (
+        <p className="soft">{t("Palm found no key for this mod. Its description may say how to use it; some mods work without a key.")}</p>
+      )}
+      <Button kind="quiet" onClick={() => s.go("keys")}>
+        {t("Key bindings")}
+      </Button>
+    </section>
+  );
+}
+
 /** The keys two switched-on mods both state. A loader's menu that is off does not count. */
 function clashes(all: ModKeys[]): { key: string; names: string[] }[] {
   const uses = all.filter((m) => m.on).flatMap((m) => [...new Set(m.keys.filter((k) => k.key && !k.off && !k.inside).map((k) => k.key))].map((key) => ({ key, name: m.name })));

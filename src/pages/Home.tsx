@@ -32,7 +32,7 @@ function LastPlayed() {
         ([files, bases]) =>
           setByHand([
             ...byMod(files.filter((f) => !f.owner)).map((g) => g.some((f) => f.enabled) && g.every((f) => f.active || !f.enabled)),
-            ...bases.filter((b) => b.present && !b.record && !b.viaVise).map((b) => b.enabled),
+            ...bases.filter((b) => b.present && !b.fixed && !b.record && !b.viaVise).map((b) => b.enabled),
           ]),
         () => setByHand(null),
       ),
@@ -117,19 +117,25 @@ function CrashNote() {
   const [busy, setBusy] = useState(false);
   useEffect(() => void api.lastCrash().then(setC, () => setC(null)), [s.tick]);
   if (!c) return null;
-  const pick = c.named[0] ?? (c.incomplete ? null : c.newest);
+  const others = c.strangers;
+  const left = others.filter(([, beside]) => beside).map(([n]) => n);
+  const pick = c.named[0] ?? (c.incomplete || others.length ? null : c.newest);
   const dismiss = () => s.attempt(async () => s.setBoot(await api.saveSettings({ ...s.boot.settings, seenCrash: c.at })));
   return (
     <div className="note bad">
       <p>
         <b>{t("The game crashed {when}.", { when: ago(c.at) })}</b>{" "}
-        {c.incomplete && `${t("Code 0x80000003 usually means that a game file is missing or incomplete, such as appdata0.rpf. Check that your game files were copied completely.")} `}
+        {c.incomplete && !others.length && !c.named.length && `${t("Code 0x80000003 usually means that a game file is missing or incomplete, such as appdata0.rpf. Check that your game files were copied completely.")} `}
         {c.named.length
           ? t("Its crash report mentions {names}. That is a hint, not proof.", { names: c.named.map((n) => n.name).join(", ") })
-          : pick
+          : others.length
+            ? t("Its crash report mentions {names}, which is not among your mods now. It may belong to a mod you have removed since. That is a hint, not proof.", { names: others.map(([n]) => n).join(", ") })
+            : pick
             ? t("Its crash report names none of your mods. The last one you changed before it was {name}.", { name: pick.name })
             : t("Its crash report names none of your mods.")}
         {pick && !pick.on ? ` ${t("{name} is off now.", { name: pick.name })}` : ""}
+        {left.length > 0 && ` ${t("Still in your runner's folder, so it may still load: {names}.", { names: left.join(", ") })}`}
+        {c.incomplete && (others.length > 0 || c.named.length > 0) && ` ${t("If it crashes again without that mod, check that your game files were copied completely: code 0x80000003 can also mean a missing or incomplete game file, such as appdata0.rpf.")}`}
       </p>
       <div className="row">
         {pick?.id && pick.on && (
@@ -208,7 +214,7 @@ export function Home() {
           <h1>{s.boot.userName ? t("Welcome, {name}", { name: s.boot.userName }) : t("Welcome")}</h1>
           <p>
             {!runner
-              ? t("Set up Vodka, Shadder or LMB to start installing mods.")
+              ? t("Set up Shadder, LMB or Suspect to start installing mods.")
               : runner.running
                 ? t("{name} is running. Close the game to change your mods.", { name: runner.name })
                 : s.installed.length

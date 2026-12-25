@@ -112,6 +112,10 @@ pub fn slots(dir: &Path) -> Vec<Slot> {
 pub fn settings(r: &Runner, titles: &[PathBuf]) -> Vec<PathBuf> {
     let own = ["settings.ini", "menu_style.ini", "controls.ini", "storage/settings/settings.xml"];
     let mut out: Vec<PathBuf> = titles.iter().flat_map(|t| own.iter().map(|f| t.join(f))).collect();
+    if r.name == crate::runner::SUSPECT {
+        // Suspect keeps this one file for every title.
+        out.extend(r.data_dir.iter().map(|d| d.join("suspect.toml")));
+    }
     out.push(r.dir.join("vise.ini"));
     let plugins = r.vise.as_ref().map(|v| r.dir.join(&v.plugins));
     for dir in r.native_dirs.iter().chain([&r.native_dir]).chain(&plugins) {
@@ -130,7 +134,7 @@ pub fn folders(r: &Runner, cfg: Option<&LauncherConfig>, local: &Path) -> Vec<Pa
         return vec![];
     }
     let cfg = cfg.filter(|c| c.runner.as_deref().is_some_and(|p| same_path(p, &r.exe)));
-    let env = std::env::var_os("LARP_DATA_DIR").filter(|v| !v.is_empty()).map(PathBuf::from);
+    let env = std::env::var_os("LARP_DATA_DIR").filter(|v| r.name != crate::runner::SUSPECT && !v.is_empty()).map(PathBuf::from);
     let mut out: Vec<PathBuf> = vec![];
     // Shadder names its own data folder; the shared larp one belongs to Vodka.
     let larp = r.data_dir.is_none().then(|| local.join("larp").join("data"));
@@ -352,6 +356,18 @@ pub struct Crash {
     pub incomplete: bool,
 }
 
+/// A library in a crash report that is neither the game's, the runner's nor Windows' own, so it may come from a mod.
+pub fn may_be_a_mod(file: &str, system: &Path) -> bool {
+    static KNOWN: LazyLock<Regex> = LazyLock::new(|| {
+        // The runner and its parts, graphics drivers and programs that draw over games. Loaders are in nearly every report.
+        Regex::new(
+            r"(?i)^(?:larp|vodka|shadder|suspect-image-|victory-suspect|sdl\d|d3d|dx|sl\.|nvngx|nvwgf|nvapi|nvoglv|nvgpucomp|nvmemmap|nvcuda|nvppe|nvldumd|nvrtum|amdxc|amdxn|amd_|amdihk|atiu|atidx|aticfx|igd|igc|igx|intel|libxess|xess|msvc|vcruntime|ucrt|concrt|gameoverlay|rtss|discord|graphics-hook|steam|eos|vise_core\.|vicehook\.)",
+        )
+        .unwrap()
+    });
+    !KNOWN.is_match(file) && !system.join(file).is_file()
+}
+
 /// The newest report in any crash log.
 pub fn last_crash(titles: &[PathBuf]) -> Option<Crash> {
     titles.iter().filter_map(|t| parse_crash(&tail(&t.join("crashes.log"))?)).max_by_key(|c| c.at)
@@ -379,8 +395,8 @@ fn parse_crash(log: &str) -> Option<Crash> {
     static HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^unix time (\d+), process (\d+)").unwrap());
     static FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)([^\s\\/:]+\.(?:asi|dll))(?:\.disabled|\.off)?\+0x").unwrap());
     let last = HEAD.captures_iter(log).last()?;
-    // The game's own code is in larp-image-<hash>.dll. A mod can stop with the same code for its own reasons.
-    static STOPPED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)unhandled exception 0x80000003 at larp-image-").unwrap());
+    // The game's own code is in larp-image-<hash>.dll, in Suspect suspect-image-<hash>.dll. A mod can stop with the same code for its own reasons.
+    static STOPPED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)unhandled exception 0x80000003 at (?:larp|suspect)-image-").unwrap());
     // One crash can write several reports, all from the same process.
     let first = HEAD.captures_iter(log).find(|c| c[2] == last[2])?;
     let mut files: Vec<String> = vec![];
@@ -539,6 +555,21 @@ mod tests {
     }
 
     #[test]
+    fn suspects_settings_are_copied_and_put_back() {
+        let (t, exe, _) = crate::runner::tests::suspect_fixture();
+        let home = crate::runner::suspect_home(exe.parent().unwrap());
+        let (d, toml, store) = (title(&home), home.join("data/suspect.toml"), t.path().join("store"));
+        fs::write(&toml, "[controls]\nold = 1\n").unwrap();
+        let r = crate::runner::inspect(&exe, None, None).unwrap();
+        let found = settings(&r, &[d.clone()]);
+        assert_eq!(found, [toml.clone()]);
+        let c = keep(&store, &[d], &found, "x", true).unwrap().unwrap();
+        fs::write(&toml, "[controls]\nnew = 1\n").unwrap();
+        restore_settings(&store, &c.id).unwrap();
+        assert_eq!(fs::read_to_string(&toml).unwrap(), "[controls]\nold = 1\n");
+    }
+
+    #[test]
     fn old_automatic_copies_go_but_copies_by_hand_stay() {
         let t = tempfile::tempdir().unwrap();
         let (d, store) = (title(t.path()), t.path().join("store"));
@@ -577,5 +608,10 @@ mod tests {
         let before = "unix time 100, process 7\nlarp: unhandled exception 0x80000003 at larp-image-1.dll+0x1\nunix time 200, process 9\nlarp: unhandled exception 0xc0000005 at x.asi+0x1\n";
         assert!(!parse_crash(before).unwrap().incomplete, "only the last crash counts");
         assert_eq!(parse_crash(""), None);
+        // From a real report: the mod was no longer in the mods folder.
+        let real = "unix time 300, process 4\nlarp: unhandled exception 0x80000003 at larp-image-b99f876b74d4a77f.dll+0x3bf4\n  #0  larp-image-b99f876b74d4a77f.dll+0x3bf4\n  #8  bbc_mods.dll+0x8e94a\n  #15 vodka.exe+0x2a9c2e\n  #16 KERNEL32.DLL+0x2dda7\n  #17 ntdll.dll+0xc9c6c\n  #18 nvwgf2umx.dll+0x1\n  #19 D3D12Core.dll+0x1\n";
+        let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+        let odd: Vec<_> = parse_crash(real).unwrap().files.into_iter().filter(|f| may_be_a_mod(f, &system)).collect();
+        assert_eq!(odd, ["bbc_mods.dll"]);
     }
 }

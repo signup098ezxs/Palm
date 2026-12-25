@@ -62,13 +62,21 @@ pub fn running() -> Option<(PathBuf, u64)> {
     games.into_iter().filter(|p| shown.contains(&p.pid().as_u32())).max_by_key(|p| p.start_time()).map(|p| (p.exe().unwrap_or(Path::new("")).to_path_buf(), p.start_time()))
 }
 
-/// The processes that show a window.
+/// A message box, such as Suspect's question about the driver before the game, or a runner's error. It is not the game.
+fn is_box(w: windows_sys::Win32::Foundation::HWND) -> bool {
+    let mut class = [0u16; 16];
+    // SAFETY: the buffer is as long as the length passed; a window that is gone gives 0.
+    let n = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetClassNameW(w, class.as_mut_ptr(), class.len() as i32) };
+    String::from_utf16_lossy(&class[..n.max(0) as usize]) == "#32770"
+}
+
+/// The processes that show a window of their own.
 fn with_windows() -> Vec<u32> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible};
     unsafe extern "system" fn each(w: windows_sys::Win32::Foundation::HWND, out: isize) -> i32 {
         // SAFETY: `out` is the vector below, which outlives the call to EnumWindows.
         unsafe {
-            if IsWindowVisible(w) != 0 {
+            if IsWindowVisible(w) != 0 && !is_box(w) {
                 let mut pid = 0;
                 GetWindowThreadProcessId(w, &mut pid);
                 (*(out as *mut Vec<u32>)).push(pid);
@@ -103,6 +111,32 @@ pub fn lmb(exe: &Path) -> Option<Session> {
     let start = fsx::read_json::<Value>(&logs.join("session.json")).ok()?["start"].as_u64()?;
     let end = fs::metadata(logs.join("play.log.err")).ok()?.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();
     (end >= start).then(|| Session { exe: exe.into(), name: name(exe), start, end, live: false, whole: true })
+}
+
+/// The last session in Suspect's logs. Its launcher writes one note just before the game starts and one when it has ended,
+/// also when the user said no to the engine's question and nothing was played. Its own history leaves those out.
+pub fn suspect(exe: &Path) -> Option<Session> {
+    const NOTE: &str = "-runtime.log.launch.json";
+    let home = runner::suspect_home(exe.parent()?);
+    let secs = |p: &Path| Some(fs::metadata(p).ok()?.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs());
+    let notes = fs::read_dir(home.join("logs")).ok()?.flatten().map(|e| e.path()).filter(|p| p.to_string_lossy().ends_with(NOTE));
+    let mut notes: Vec<_> = notes.filter_map(|p| Some((secs(&p)?, p))).collect();
+    notes.sort();
+    let json = |p: &Path| fsx::read_json::<Value>(p).unwrap_or_default();
+    let history = json(&home.join("launcher").join("sessions.json"));
+    let played = |log: &str| history.as_array().is_some_and(|all| all.iter().any(|s| s["log"].as_str().is_some_and(|l| Path::new(log).file_name().is_some_and(|n| n == l))));
+    notes.into_iter().rev().find_map(|(start, note)| {
+        let log = note.to_string_lossy().trim_end_matches(".launch.json").to_string();
+        let exit = json(Path::new(&format!("{log}.exit.json")));
+        if exit["ExitCode"] == 0 && !played(&log) {
+            return None;
+        }
+        // Without the second note the launcher was closed first: the game ran at least until its last line.
+        let end = exit["Ended"].as_u64().or_else(|| secs(Path::new(&log)))?;
+        let tag = json(&note)["Version"].as_str().unwrap_or_default().to_owned();
+        let engine = Some(home.join("versions").join(&tag).join("victory-suspect.exe")).filter(|p| !tag.is_empty() && p.is_file()).unwrap_or_else(|| exe.into());
+        (end >= start).then(|| Session { name: name(&engine), exe: engine, start, end, live: false, whole: exit["Ended"].is_u64() })
+    })
 }
 
 /// The last session in Vodka's launcher log, which holds the output of everything it started.
@@ -151,6 +185,52 @@ mod tests {
         let new = session(2_000, 2_600, false, true);
         assert_eq!(later(Some(new.clone()), vec![session(100, 900, false, true)]), Some(new));
         assert_eq!(later(None, vec![session(900, 100, false, true)]), None);
+    }
+
+    #[test]
+    fn reads_when_suspect_was_last_played() {
+        let (_t, exe, _) = runner::tests::suspect_fixture();
+        assert_eq!(suspect(&exe), None, "never started");
+        let logs = runner::suspect_home(exe.parent().unwrap()).join("logs");
+        fs::create_dir_all(&logs).unwrap();
+        let log = logs.join("20261225-120000-runtime.log");
+        fs::write(&log, "x").unwrap();
+        fs::write(format!("{}.launch.json", log.display()), r#"{"Engine":"suspect","Version":"v2.2.1"}"#).unwrap();
+        fs::write(logs.join("20261225-130000-prepare.log"), "x").unwrap();
+        let s = suspect(&exe).unwrap();
+        assert_eq!((s.name.as_str(), s.whole), ("Suspect 2.2.1", false), "the launcher was closed before the game");
+        fs::write(format!("{}.exit.json", log.display()), format!(r#"{{"ExitCode":0,"Ended":{}}}"#, s.start + 600)).unwrap();
+        let history = runner::suspect_home(exe.parent().unwrap()).join("launcher/sessions.json");
+        fs::create_dir_all(history.parent().unwrap()).unwrap();
+        fs::write(&history, r#"[{"log":"20261225-120000-runtime.log","outcome":"clean"}]"#).unwrap();
+        let played = suspect(&exe).unwrap();
+        assert_eq!((played.end - played.start, played.whole, &played.exe), (600, true, &exe));
+        // A later start the user cancelled: both notes are there, but the launcher's history leaves it out.
+        let later = logs.join("20261225-140000-runtime.log");
+        let note = |code: i32| {
+            fs::write(format!("{}.launch.json", later.display()), r#"{"Version":"v2.2.1"}"#).unwrap();
+            fs::File::options().write(true).open(format!("{}.launch.json", later.display())).unwrap().set_modified(UNIX_EPOCH + Duration::from_secs(played.start + 1000)).unwrap();
+            fs::write(format!("{}.exit.json", later.display()), format!(r#"{{"ExitCode":{code},"Ended":{}}}"#, played.start + 1003)).unwrap();
+        };
+        note(0);
+        assert_eq!(suspect(&exe).unwrap(), played);
+        note(-1073741819);
+        assert_eq!(suspect(&exe).unwrap().start, played.start + 1000, "a crash right after the start was a real start");
+    }
+
+    #[test]
+    fn a_message_box_is_not_the_game() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow};
+        for (class, is) in [("#32770", true), ("STATIC", false)] {
+            let wide: Vec<u16> = class.encode_utf16().chain([0]).collect();
+            // SAFETY: a window of a class Windows brings, never shown and destroyed on the same thread.
+            unsafe {
+                let w = CreateWindowExW(0, wide.as_ptr(), std::ptr::null(), 0, 0, 0, 9, 9, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null());
+                assert!(!w.is_null());
+                assert_eq!(is_box(w), is, "{class}");
+                DestroyWindow(w);
+            }
+        }
     }
 
     #[test]

@@ -24,7 +24,7 @@ export function Menus({ f }: { f: Foundation }) {
             <b>{t(m.name)}</b> {m.file ? (m.enabled ? t("opens with") : t("is off; would open with")) : m.enabled ? t("is on") : t("is off; would be on")} <kbd>{keyLabel(m.key)}</kbd>
             {!m.chosen && <small> {t("(default)")}</small>}
           </span>
-          {(m.file || f.id === "vicehook") && (
+          {!f.fixed && (m.file || f.id === "vicehook") && (
             <Switch
               on={m.enabled}
               disabled={busy || running || !f.enabled}
@@ -57,6 +57,10 @@ export function KeyClash({ list }: { list: Foundation[] }) {
 
 const WHAT = { vise: en("loads plugins and scripts"), vicehook: en("loads .asi files in mods") };
 
+/** VISE in Suspect, whose launcher installs, updates and switches it. */
+export const BROUGHT = en("comes with Suspect, switched on its launcher's Mods page");
+export const COMES = en("Suspect's launcher adds it when the game starts for the first time");
+
 /** VISE and ViceHook in the current runner: what is there, and one click to install, update, manage or remove each.
  * Shown while setting Palm up and in Settings. A copy that is already there is never replaced without a click. */
 export function Loaders() {
@@ -81,14 +85,14 @@ export function Loaders() {
           const update = mod ? s.updates?.updates[mod.record.id] ?? s.updates?.kept?.[mod.record.id] : s.updates?.updates[`foundation:${f.id}`];
           const bridge = f.id === "vicehook" && f.viaVise;
           // VISE is there, but the file the runner loads it through is gone: it cannot be switched on.
-          const broken = f.id === "vise" && f.present && !f.files.some((p) => /xinput1_4\.dll/i.test(p));
+          const broken = !f.fixed && f.id === "vise" && f.present && !f.files.some((p) => /xinput1_4\.dll/i.test(p));
           const state = !f.present
             ? bridge
               ? t("Not installed by itself. VISE brings a ViceHook bridge, so mods that need ViceHook still load.")
               : t("Not installed")
             : [
-                f.version ?? t("version unknown"),
-                mod ? (mod.record.adopted ? t("managed by Palm") : t("installed by Palm")) : t("installed by hand"),
+                f.version ?? (f.fixed ? "" : t("version unknown")),
+                f.fixed ? t(f.files.length ? BROUGHT : COMES) : mod ? (mod.record.adopted ? t("managed by Palm") : t("installed by Palm")) : t("installed by hand"),
                 broken ? t("Its loader file xinput1_4.dll is missing, so it cannot load") : !f.enabled && t("Turned off"),
                 update && t("{version} available", { version: update.tag }),
               ]
@@ -105,7 +109,7 @@ export function Loaders() {
                 </b>
                 <small>{state}</small>
               </div>
-              {s.jobs[f.uid] || !f.present ? (
+              {f.fixed ? null : s.jobs[f.uid] || !f.present ? (
                 <Get mod={{ uid: f.uid, name: f.name }} />
               ) : (
                 <>

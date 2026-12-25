@@ -5,6 +5,7 @@ import { Button, useStore } from "../ui";
 import logo from "../logo.svg";
 import { t } from "../i18n";
 import { Loaders } from "./Loaders";
+import { isVodka } from "./Vodka";
 
 function Pick({ title, text, value, found, searched, onPick, onBrowse }: {
   title: string;
@@ -25,6 +26,7 @@ function Pick({ title, text, value, found, searched, onPick, onBrowse }: {
           <span>
             <b className="path">{c.path}</b>
             <small>
+              {isVodka(c.path) && `${t("Discontinued, used as a custom runner")} · `}
               {c.version ? t("Found through {how}, version {version}", { how: t(c.foundBy), version: c.version }) : t("Found through {how}", { how: t(c.foundBy) })}
             </small>
           </span>
@@ -51,9 +53,11 @@ export function Setup() {
     setBusy(true);
     await s.attempt(async () => {
       const f = await api.findFolders();
-      setFound(f);
+      // Vodka is discontinued: still there to choose, after the others and never chosen by itself.
+      const ours = f.runners.filter((r) => !isVodka(r.path));
+      setFound({ ...f, runners: [...ours, ...f.runners.filter((r) => isVodka(r.path))] });
       // Several installs can exist, so only a single match is chosen for the user.
-      if (!runner && f.runners.length === 1) setRunner(f.runners[0].path);
+      if (!runner && ours.length === 1) setRunner(ours[0].path);
       if (!game && f.games.length === 1) setGame(f.games[0].path);
     });
     setBusy(false);
@@ -105,7 +109,7 @@ export function Setup() {
       <div className="steps">
         <Pick
           title={t("Runner")}
-          text={t("Mods are installed here. Choose vodka.exe, Shadder's engine\\shadder-v11-engine.exe, or larp-launcher.exe of larp-more-better (LMB). You can add others later in Settings.")}
+          text={t("Mods are installed here. Choose Shadder's engine\\shadder-v11-engine.exe, larp-launcher.exe of larp-more-better (LMB), or Suspect's launcher. You can add others later under Runners.")}
           value={runner}
           searched={!!found}
           found={found?.runners ?? []}

@@ -26,6 +26,9 @@ const VODKA: [(&str, &str, bool); 7] = [
 /// What a larp build names in its README when Palm cannot read that file.
 const LARP: [(&str, &str); 3] = [("F7", "First-person view"), ("F9", "Performance overlay"), ("F10", "Settings menu")];
 
+/// Suspect's own keys, each with its line under `[suspect]` in `suspect.toml`.
+const SUSPECT: [(&str, &str, &str); 3] = [("menu_key", "F10", "Settings menu"), ("monitor_key", "F9", "Performance overlay"), ("compare_key", "F3", "Compare settings")];
+
 /// "F9  performance panel,  F10  settings menu": a key, two or more spaces, what it does.
 static README_KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(F\d{1,2})\s{2,}([^,\n]+)").unwrap());
 
@@ -59,14 +62,18 @@ pub struct Found {
     pub locked: bool,
 }
 
-/// LMB from 0.7 on keeps its controls in `lmb.toml`, and then reads no other controls file.
+/// LMB from 0.7 on keeps its controls in `lmb.toml`, and then reads no other controls file. Suspect
+/// has the same sections in `suspect.toml`.
 fn lmb_toml(r: &Runner) -> Option<PathBuf> {
+    if r.name == runner::SUSPECT {
+        return r.data_dir.as_ref().map(|d| d.join("suspect.toml")).filter(|p| p.is_file());
+    }
     r.dir.parent().filter(|_| r.name == runner::LMB).map(|h| h.join("lmb.toml")).filter(|p| p.is_file())
 }
 
 /// The file a runner keeps its keyboard and mouse controls in, if it has one Palm may change.
 pub fn controls_file(r: &Runner) -> Option<PathBuf> {
-    if lmb_toml(r).is_some() {
+    if r.name == runner::SUSPECT || lmb_toml(r).is_some() {
         return None;
     }
     let up = r.dir.parent().map(Path::to_path_buf);
@@ -168,6 +175,14 @@ pub fn list(r: &Runner) -> Found {
     let mut keys = vec![];
     if r.is_vodka {
         keys.extend(VODKA.iter().map(|(key, action, needs)| RunnerKey { key: (*key).into(), action: (*action).into(), built_in: true, off: *needs && !on }));
+    } else if r.name == runner::SUSPECT {
+        let text = file.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+        let set = runner::toml_section(&text, "suspect");
+        keys.extend(SUSPECT.iter().map(|(line, usual, action)| {
+            let now = set.iter().find(|(k, v)| k == line && !v.is_empty()).map(|(_, v)| v.as_str());
+            let off = now == Some("off");
+            RunnerKey { key: now.filter(|_| !off).and_then(keys::known).unwrap_or_else(|| (*usual).into()), action: (*action).into(), built_in: true, off }
+        }));
     } else if r.exe.file_stem().is_some_and(|n| n.to_string_lossy().to_ascii_lowercase().starts_with("larp")) {
         // Its README sits beside it, or one folder up when the exe lies in bin.
         let readme = [Some(r.dir.clone()), r.dir.parent().map(Path::to_path_buf)].into_iter().flatten().find_map(|d| std::fs::read_to_string(d.join("README.txt")).ok());
@@ -223,6 +238,17 @@ mod tests {
         assert_eq!(controls_file(&look()), None, "Palm never writes lmb.toml");
         std::fs::write(home.join("lmb.toml"), "[controls]\nkbm_enabled = false\n[controls.bindings]\njump = \"Space\"\n").unwrap();
         assert!(list(&look()).idle);
+    }
+
+    #[test]
+    fn suspects_own_keys_are_known_and_follow_its_settings() {
+        let (_t, exe, _) = runner::tests::suspect_fixture();
+        let keys = || list(&runner::inspect(&exe, None, None).unwrap()).keys.into_iter().filter(|k| k.built_in).map(|k| format!("{} {} {}", k.key, k.action, k.off)).collect::<Vec<_>>();
+        assert_eq!(keys(), ["F10 Settings menu false", "F9 Performance overlay false", "F3 Compare settings false"]);
+        let toml = runner::suspect_home(exe.parent().unwrap()).join("data/suspect.toml");
+        std::fs::create_dir_all(toml.parent().unwrap()).unwrap();
+        std::fs::write(&toml, "[suspect]\nmenu_key = \"Insert\"\ncompare_key = \"off\"\n").unwrap();
+        assert_eq!(keys(), ["Insert Settings menu false", "F9 Performance overlay false", "F3 Compare settings true"]);
     }
 
     #[test]

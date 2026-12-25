@@ -4,6 +4,7 @@ import { ago, api, CATEGORIES, day, SOURCES, thumb, VICEHOOK, VISE, type Boot, t
 import type { Job, Target } from "./install";
 import type { AiCase } from "./pages/AskAi";
 import { en, locale, t, tn, tr } from "./i18n";
+import { said } from "./modtext";
 import { play } from "./sound";
 
 export type Page = "home" | "discover" | "installed" | "downloads" | "runners" | "keys" | "help" | "settings";
@@ -175,7 +176,7 @@ export function Get({ mod, big }: { mod: Pick<ModInfo, "uid" | "name"> & Partial
       aria-label={update ? t("Update {name}", { name: mod.name }) : t(save ? "Download {name}" : "Install {name}", { name: mod.name })}
       onClick={() => {
         if (s.boot.runner) return s.install({ key: mod.uid, name: mod.name });
-        s.toast(t("Set your Vodka folder first, so Palm knows where to install mods."), true);
+        s.toast(t("Set up a runner first, so Palm knows where to install mods."), true);
         s.go("settings", "folders");
       }}
     >
@@ -248,9 +249,14 @@ const WORD_LABEL: Record<Word["status"], string> = {
 const WORD_ICON: Record<Word["status"], LucideIcon> = { yes: Check, no: X, unknown: CircleHelp };
 
 /** The runner in use, for lists that are sorted and filtered outside a component. Set by the app. */
-export const inUse = { runner: "" };
-/** What is known about a mod on the runner in use. Vodka's while no known runner is. */
-export const wordNow = (m: { runners: Word[] }) => m.runners.find((w) => w.runner === inUse.runner) ?? m.runners[0];
+export const inUse = { runner: "", vodka: false };
+/** Vodka is discontinued: only who still has it set up sees its marks. */
+const current = (words: Word[]) => words.filter((w) => w.runner !== "Vodka" || inUse.vodka);
+/** What is known about a mod on the runner in use. While no known runner is, the best word of any. */
+export const wordNow = (m: { runners: Word[] }) => {
+  const words = current(m.runners);
+  return words.find((w) => w.runner === inUse.runner) ?? words.find((w) => w.status === "yes") ?? words[0];
+};
 
 /** Does it work on this runner. The mark is never a colour alone, and the title says how Palm knows. */
 export function Run({ word, short }: { word: Word; short?: boolean }) {
@@ -267,7 +273,7 @@ export function Run({ word, short }: { word: Word; short?: boolean }) {
 /** Every runner Palm knows, each with its own mark. */
 export const Runs = ({ words, short }: { words: Word[]; short?: boolean }) => (
   <span className="runs">
-    {words.map((w) => (
+    {current(words).map((w) => (
       <Run key={w.runner} word={w} short={short} />
     ))}
   </span>
@@ -277,7 +283,7 @@ export const Runs = ({ words, short }: { words: Word[]; short?: boolean }) => (
 export function RunList({ words }: { words: Word[] }) {
   return (
     <ul className="run-list">
-      {words.map((w) => (
+      {current(words).map((w) => (
         <li key={w.runner}>
           <Run word={w} />
           <div>
@@ -608,7 +614,7 @@ export function ModCard({ mod, full }: { mod: Listed; full?: boolean }) {
         </div>
         <h3>
           <button type="button" title={mod.name} onClick={() => s.openMod(mod.uid)}>
-            {mod.name}
+            {said(mod).name}
           </button>
         </h3>
         <small className="dates">
@@ -620,7 +626,7 @@ export function ModCard({ mod, full }: { mod: Listed; full?: boolean }) {
             .filter(Boolean)
             .join(" · ") || " "}
         </small>
-        {full && <p className="sum">{mod.summary}</p>}
+        {full && <p className="sum">{said(mod).summary}</p>}
         <Runs words={mod.runners} />
         <div className="by">
           <small>{mod.author}</small>
@@ -637,7 +643,7 @@ export function RunnerPick() {
   const { runner, targets, settings } = s.boot;
   // The list's name, so a test build reads "Vodka test".
   const own = targets.find((x) => x.current)?.name ?? runner?.name ?? "";
-  const name = runner ? (runner.running ? t("{name} is running", { name: tr(own) }) : `${tr(own)} ${runner.version ?? ""}`.trim()) : t("Vodka not set up");
+  const name = runner ? (runner.running ? t("{name} is running", { name: tr(own) }) : `${tr(own)} ${runner.version ?? ""}`.trim()) : t("No runner set up");
   return (
     <div className="runner-pick" title={t("Palm shows and installs mods for this runner")}>
       <span className={`dot ${runner ? (runner.running ? "warn" : "ok") : "bad"}`} />
@@ -711,7 +717,7 @@ export function ModWide({ mod }: { mod: Listed }) {
         <div className="head">
           <h3>
             <button type="button" title={mod.name} onClick={() => s.openMod(mod.uid)}>
-              {mod.name}
+              {said(mod).name}
             </button>
             {mod.author && <small>{t("by {author}", { author: mod.author })}</small>}
           </h3>
@@ -720,7 +726,7 @@ export function ModWide({ mod }: { mod: Listed }) {
             <Fav mod={mod} />
           </span>
         </div>
-        {mod.summary && <p className="sum">{mod.summary}</p>}
+        {mod.summary && <p className="sum">{said(mod).summary}</p>}
         <div className="tags">
           <Category id={mod.category} />
           <Runs words={mod.runners} />
@@ -744,13 +750,13 @@ export function ModRow({ mod }: { mod: Listed }) {
       <div className="who">
         <h3>
           <button type="button" title={mod.name} onClick={() => s.openMod(mod.uid)}>
-            {mod.name}
+            {said(mod).name}
           </button>
           {isNew(mod) && <span className="new">{t("New")}</span>}
         </h3>
         <small>
           {t("by {author}", { author: mod.author || t("unknown") })}
-          {mod.summary && <span> · {mod.summary}</span>}
+          {mod.summary && <span> · {said(mod).summary}</span>}
         </small>
       </div>
       <Category id={mod.category} />

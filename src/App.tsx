@@ -5,6 +5,7 @@ import { ArrowUpCircle, Check, CircleHelp, Compass, Cpu, Download, House, Inbox 
 import { api, MOD_FILES, pickLauncher, unread, versionText, type Boot, type Catalogue, type Chat, type Draft, type Installed, type Item, type Mail, type Updates, type Word, VICEHOOK, VISE } from "./api";
 import { PROGRAM, again, useInstaller, type Failed } from "./install";
 import { en, resolve, setLang, t, tn, tr } from "./i18n";
+import { loadModTexts } from "./modtext";
 import { play, press, setSounds } from "./sound";
 import { Splash, type Stage } from "./Splash";
 import { Button, Ctx, inUse, playLabel, shownList, type Page, type Store } from "./ui";
@@ -22,6 +23,7 @@ import { KeysPage } from "./pages/Keys";
 import { DeckKeeper } from "./pages/StreamDeck";
 import { Finder } from "./pages/Finder";
 import { Notes } from "./pages/Notes";
+import { VodkaWarning } from "./pages/Vodka";
 import { Legal } from "./pages/Legal";
 import { Runners } from "./pages/Runners";
 import { AskAi, type AiCase } from "./pages/AskAi";
@@ -122,6 +124,7 @@ export function App() {
   const [palmUpdate, setPalmUpdate] = useState<string | null>(null);
   const [notes, setNotes] = useState<"update" | "asked" | null>(null);
   const [legal, setLegal] = useState(false);
+  const [vodka, setVodka] = useState(false);
   const [updating, setUpdating] = useState(false);
   const main = useRef<HTMLElement>(null);
   // How far each screen was scrolled when a mod was opened from it, so Back lands on the same spot.
@@ -227,6 +230,7 @@ export function App() {
   const { jobs, ask, install, onDownloads } = useInstaller(installedNow, fail, useCallback(() => wantLoaders.current, []), useCallback((uid: string) => doubted.current(uid), []), useCallback((name: string) => toast(t("{name} is in your download folder. It is a program: Palm never starts it, and it can harm your PC.", { name }), true), [toast]));
   const doubted = useRef<(uid: string) => Word | null>(() => null);
   inUse.runner = boot?.runner?.name ?? "";
+  inUse.vodka = !!boot?.targets.some((x) => x.name.startsWith("Vodka"));
   // Asked before an install. Loaders are left out: Palm checks itself whether they fit the runner. So is a mod that is
   // there already, and a folder of the user's own, which is no runner anyone could report on.
   doubted.current = (uid) => {
@@ -311,6 +315,7 @@ export function App() {
         }, () => {});
         if (b.settings.startupNotice) setLegal(true);
         if (b.showNotes) setNotes("update");
+        setVodka(b.showVodka);
         if (b.settings.startPage === "installed" || NAV.some(([id]) => id === b.settings.startPage)) setPage(b.settings.startPage as Page);
         void refreshCatalogue(false).then(() => {
           if (b.settings.refreshOnStart && b.settings.onboarded) void api.checkUpdates(false).then(setUpdates, () => {});
@@ -528,7 +533,7 @@ export function App() {
       const good = p.paths.filter((f) => MOD_FILES.includes(f.split(".").at(-1)!.toLowerCase()));
       if (!good.length) return s.toast(t("Drop a mod file: {types}", { types: MOD_FILES.join(", ") }), true);
       if (!s.boot.runner) {
-        s.toast(t("Set your Vodka folder first, so Palm knows where to install mods."), true);
+        s.toast(t("Set up a runner first, so Palm knows where to install mods."), true);
         return s.go("settings", "folders");
       }
       s.go("installed", "all");
@@ -541,7 +546,12 @@ export function App() {
     };
   }, []);
 
-  setLang(resolve(boot?.settings.language));
+  const spoken = resolve(boot?.settings.language);
+  setLang(spoken);
+  const [, textsCame] = useState(false);
+  useEffect(() => {
+    if (spoken === "zh") void loadModTexts().then(() => textsCame(true), () => {});
+  }, [spoken]);
   if (fatal)
     return (
       <>
@@ -576,7 +586,7 @@ export function App() {
 
   // The runner Palm manages, and the way to another one.
   const status = (
-    <div className="status" title={boot.runner ? `${tr(boot.runner.name)} ${boot.runner.version ?? ""}` : t("Vodka not set up")}>
+    <div className="status" title={boot.runner ? `${tr(boot.runner.name)} ${boot.runner.version ?? ""}` : t("No runner set up")}>
       <span className={`dot ${boot.runner ? (boot.runner.running ? "warn" : "ok") : "bad"}`} />
       {boot.targets.length > 1 ? (
         <select
@@ -592,7 +602,7 @@ export function App() {
           ))}
         </select>
       ) : (
-        <span>{!boot.runner ? t("Vodka not set up") : boot.runner.running ? t("{name} is running", { name: tr(boot.runner.name) }) : `${tr(boot.runner.name)} ${boot.runner.version ?? t("ready")}`}</span>
+        <span>{!boot.runner ? t("No runner set up") : boot.runner.running ? t("{name} is running", { name: tr(boot.runner.name) }) : `${tr(boot.runner.name)} ${boot.runner.version ?? t("ready")}`}</span>
       )}
     </div>
   );
@@ -806,7 +816,7 @@ export function App() {
       )}
       {ask && <AskDialog key={ask.review?.token ?? ask.uid} ask={ask} />}
       {ai && <AskAi c={ai} onClose={() => setAi(null)} />}
-      {guide === "wanted" && anySent && boot.settings.onboarded && !(legal || notes || inbox || suggesting || reporting || finding || ask || ai || updating) && (
+      {guide === "wanted" && anySent && boot.settings.onboarded && !(vodka || legal || notes || inbox || suggesting || reporting || finding || ask || ai || updating) && (
         <InboxGuide
           onOpen={() => openInbox("opened")}
           onClose={() => {
@@ -819,7 +829,15 @@ export function App() {
       {suggesting && <Suggest onClose={() => setSuggesting(false)} />}
       {reporting && <Report start={reporting} repo={boot.repo} version={boot.version} onClose={() => setReporting(null)} />}
       {finding && <Finder onClose={() => setFinding(false)} />}
-      {legal && store && (
+      {vodka && store && (
+        <VodkaWarning
+          onClose={() => {
+            setVodka(false);
+            void store.attempt(() => api.vodkaSeen());
+          }}
+        />
+      )}
+      {legal && !vodka && store && (
         <Legal
           onClose={(hide) => {
             setLegal(false);
@@ -827,7 +845,7 @@ export function App() {
           }}
         />
       )}
-      {notes && !legal && store && (
+      {notes && !legal && !vodka && store && (
         <Notes
           onClose={() => {
             // Shown by itself after an update: closing it means it was read.

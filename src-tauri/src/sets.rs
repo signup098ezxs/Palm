@@ -31,6 +31,17 @@ pub struct Sets {
     pub before: Option<Set>,
 }
 
+impl Sets {
+    /// The runner's folder is another one now: the files in it are meant there.
+    pub fn rehome(&mut self, old: &Path, new: &Path) {
+        for f in self.sets.values_mut().chain(&mut self.before).flat_map(|s| &mut s.files) {
+            if let Some(to) = crate::relocate::shift(f, old, new) {
+                *f = to;
+            }
+        }
+    }
+}
+
 fn same(a: &Path, b: &Path) -> bool {
     a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy())
 }
@@ -62,7 +73,7 @@ pub fn now(r: &Runner, records: &[Record]) -> Result<Set> {
 
 /// Do the files that are on match this set? Files that are gone do not count.
 pub fn matches(r: &Runner, records: &[Record], want: &Set) -> Result<bool> {
-    let vise = r.vise.as_ref().is_none_or(|v| v.enabled == want.vise);
+    let vise = r.vise.as_ref().is_none_or(|v| v.own || v.enabled == want.vise);
     Ok(vise && all(r, records)?.iter().all(|(f, p)| f.enabled == want.files.iter().any(|w| same(w, p)) || (!f.enabled && p.exists())))
 }
 
@@ -79,7 +90,7 @@ pub fn apply(r: &Runner, records: &[Record], want: &Set) -> Result<()> {
             let to = runner::toggle(&f.path, f.slot, on)?;
             done.push((f.path, to));
         }
-        if r.vise.as_ref().is_some_and(|v| v.enabled != want.vise) {
+        if r.vise.as_ref().is_some_and(|v| !v.own && v.enabled != want.vise) {
             runner::toggle_vise(r, want.vise)?;
         }
         Ok(())
@@ -100,6 +111,15 @@ pub fn apply(r: &Runner, records: &[Record], want: &Set) -> Result<()> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn sets_go_along_when_suspect_gets_a_new_folder() {
+        let (old, new) = (Path::new(r"C:\S\versions\v2.2.1"), Path::new(r"C:\S\versions\v2.3.0"));
+        let set = |v: &str| Set { files: vec![format!(r"C:\S\versions\{v}\plugins\a.asi").into(), r"C:\S\mods\b.asi".into()], vise: true };
+        let mut all = Sets { sets: [("mine".to_string(), set("v2.2.1"))].into(), before: Some(set("v2.2.1")) };
+        all.rehome(old, new);
+        assert_eq!((&all.sets["mine"], all.before.as_ref()), (&set("v2.3.0"), Some(&set("v2.3.0"))), "the shared mods folder stays");
+    }
 
     #[test]
     fn everything_off_and_back_again() {

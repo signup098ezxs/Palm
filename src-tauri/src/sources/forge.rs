@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{ModInfo, github, gta6modsfr::keys, gtahub};
-use crate::{net::Net, runner::names_lmb};
+use crate::{net::Net, runner::names_own};
 
 #[derive(Debug, Default, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -197,10 +197,10 @@ fn read_release(r: &Value, gitlab: bool) -> Release {
     }
 }
 
-/// For LMB, a mod's own build for it (or for larp, which it is built on) comes before the one for Vodka.
-pub fn prefer_lmb(all: &mut [Release]) {
+/// A mod's own build for LMB (or for larp, which it is built on) or Suspect comes before the one for Vodka there.
+pub fn prefer(all: &mut [Release], runner: &str) {
     for r in all {
-        for a in r.assets.iter_mut().filter(|a| a.unusable.is_none() && names_lmb(&a.name)) {
+        for a in r.assets.iter_mut().filter(|a| a.unusable.is_none() && names_own(runner, &a.name)) {
             a.score += 30;
         }
         r.assets.sort_by_key(|a| -a.score);
@@ -304,7 +304,7 @@ mod tests {
         let asset = |n: &str| Asset { name: n.into(), url: "https://x".into(), size: 0, sha256: None, unusable: None, recommended: false, score: 0 };
         let top = |names: &[&str]| {
             let mut all = [Release { assets: finish(names.iter().map(|n| asset(n)).collect()), ..Default::default() }];
-            prefer_lmb(&mut all);
+            prefer(&mut all, crate::runner::LMB);
             super::best(&all).map(|(_, a)| a.name.clone())
         };
         assert_eq!(top(&["Mod-vodka.zip", "Mod-larp.zip"]).as_deref(), Some("Mod-larp.zip"));

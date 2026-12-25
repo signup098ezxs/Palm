@@ -47,7 +47,9 @@ pub fn detect(path: &Path) -> Result<Kind> {
             Ok(Kind::Loose)
         }
         "luau" | "lua" | "rpf" => Ok(Kind::Loose),
-        "exe" | "msi" | "cmd" | "bat" | "ps1" => bail!(
+        // Only gets here while the user allows programs.
+        _ if crate::policy::is_program(&format!("x.{ext}")) => Ok(Kind::Loose),
+        "cmd" | "bat" | "ps1" => bail!(
             "This is an installer program. Palm never runs files from a mod. Open the mod's page and follow its author's steps."
         ),
         _ => bail!("Unknown file type. Palm opens ZIP, 7Z and RAR archives, and single .asi, .dll, .luau or .rpf files."),
@@ -270,7 +272,7 @@ pub mod tests {
     #[test]
     fn installers_and_junk_are_refused() {
         let t = tempfile::tempdir().unwrap();
-        for (name, data) in [("setup.exe", &b"MZ"[..]), ("x.asi", b"nope"), ("x.html", b"<html>")] {
+        for (name, data) in [("setup.bat", &b"MZ"[..]), ("x.asi", b"nope"), ("x.html", b"<html>")] {
             let p = t.path().join(name);
             fs::write(&p, data).unwrap();
             assert!(detect(&p).is_err(), "{name}");

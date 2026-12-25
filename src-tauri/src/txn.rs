@@ -189,6 +189,7 @@ impl Store {
         }
         j.applying = true;
         fsx::write_json(&self.journal, j)?;
+        let open = |p: &Path| if crate::policy::is_program(&p.to_string_lossy()) { "Is this program still open?" } else { "Is the game or its launcher still open?" };
         for (i, s) in j.steps.iter().enumerate() {
             #[cfg(test)]
             if CRASH_AFTER.get() == Some(i) {
@@ -200,10 +201,10 @@ impl Store {
             }
             if s.put.is_some() {
                 swap(&temp_name(&s.target), &s.target)
-                    .with_context(|| format!("Replacing {}. Is the game or its launcher still open?", s.target.display()))?;
+                    .with_context(|| format!("Replacing {}. {}", s.target.display(), open(&s.target)))?;
             } else if s.target.exists() {
                 fs::remove_file(&s.target)
-                    .with_context(|| format!("Removing {}. Is the game or its launcher still open?", s.target.display()))?;
+                    .with_context(|| format!("Removing {}. {}", s.target.display(), open(&s.target)))?;
             }
         }
         Ok(())

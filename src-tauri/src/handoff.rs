@@ -62,7 +62,7 @@ pub fn open(app: &AppHandle, m: &ModInfo, dir: PathBuf) -> Result<()> {
     let main = app.get_webview_window("main").context("Palm's window is gone")?;
     // The file being saved. One at a time: a second press on Download must not start another.
     let saving: Arc<Mutex<Option<PathBuf>>> = Arc::default();
-    let (here, app2, label2, tell2) = (page.clone(), app.clone(), label.clone(), tell.clone());
+    let (here, app2, label2, tell2, uid) = (page.clone(), app.clone(), label.clone(), tell.clone(), m.uid.clone());
     let w = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(page.clone()))
         .title(format!("{} - {}", m.name, page.host_str().unwrap_or_default()))
         .inner_size(1040.0, 760.0)
@@ -92,9 +92,11 @@ pub fn open(app: &AppHandle, m: &ModInfo, dir: PathBuf) -> Result<()> {
                         return false;
                     }
                     let name = destination.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
-                    let safe = matches!(url.scheme(), "https" | "blob") && fsx::safe_name(&name) && (browser::is_mod_file(&name) || view.state::<App>().settings().allow_programs && crate::policy::is_program(&name));
-                    if !safe {
-                        tell2("refused", None);
+                    let safe = matches!(url.scheme(), "https" | "blob") && fsx::safe_name(&name) && (browser::is_mod_file(&name) || crate::policy::is_program(&name));
+                    // The user is asked about the program first.
+                    let ask = crate::policy::is_program(&name) && !view.state::<App>().allows(&uid);
+                    if !safe || ask {
+                        tell2(if safe { "program" } else { "refused" }, None);
                         return false;
                     }
                     let to = downloads::free_name(&dir, &name, &view.state::<App>().downloads.list());

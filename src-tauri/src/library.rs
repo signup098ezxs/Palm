@@ -179,6 +179,10 @@ impl Record {
             .map(|(at, _)| at)
             .collect()
     }
+    /// Whether any of its files is one a loader starts, as opposed to a program of its own.
+    pub fn in_game(&self) -> bool {
+        self.files.iter().any(|f| f.slot.is_some())
+    }
     /// A mod no source lists: put there by hand or installed from a file on this PC.
     pub fn is_own(&self) -> bool {
         self.info.source == "file"
@@ -931,7 +935,7 @@ mod tests {
                 fs::write(stage.join(f), b).unwrap();
             }
             let r = self.runner();
-            let mut plan = plan::build(&stage, &r, None, Place::Auto)?;
+            let mut plan = plan::build(&stage, &r, None, Place::Auto, None)?;
             let game = self.t.path().join("game");
             fs::create_dir_all(&game)?;
             plan::game_archives(&mut plan, &stage, Some(&game), None, Some(true))?;
@@ -1209,7 +1213,7 @@ mod tests {
         fs::create_dir_all(stage.join("mods")).unwrap();
         fs::write(stage.join("mods/a.asi"), "MZ").unwrap();
         fs::write(stage.join("mods/a.ini"), "theirs").unwrap();
-        let mut plan = plan::build(&stage, &r, None, Place::Auto).unwrap();
+        let mut plan = plan::build(&stage, &r, None, Place::Auto, None).unwrap();
         let to = targets(&r, &plan, None).unwrap();
         keep_own_settings(&mut plan, &to, &[]);
         let kept: Vec<_> = plan.files.iter().filter(|f| f.keep_existing).map(|f| f.rel.as_str()).collect();

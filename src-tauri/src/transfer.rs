@@ -234,7 +234,7 @@ mod tests {
             fs::create_dir_all(stage.join(f).parent().unwrap()).unwrap();
             fs::write(stage.join(f), body).unwrap();
         }
-        let plan = plan::build(&stage, &a, None, Place::Auto).unwrap();
+        let plan = plan::build(&stage, &a, None, Place::Auto, None).unwrap();
         let info = ModInfo { uid: "es".into(), name: "ES".into(), ..Default::default() };
         let job = |r, stage, plan| Install { runner: r, game: None, stage, plan, info: &info, version: Some("1.2".into()), asset: "es.zip".into(), report: Report::default(), game_build: None };
         let rec = lib.install(job(&a, &stage, &plan), &|_, _, _| {}).unwrap();

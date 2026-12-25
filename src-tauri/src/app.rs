@@ -2,7 +2,7 @@
 //! whether a file may be written is worked out here again, never taken from the interface.
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -37,6 +37,12 @@ use crate::{
 };
 
 use crate::foundation::{self, VISE};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Allowed {
+    uid: String,
+    name: String,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -107,6 +113,8 @@ pub struct Settings {
     pub keys_in_game_key: u32,
     /// Mods that come with a program may be downloaded. Off unless the user read the warning.
     pub allow_programs: bool,
+    /// Mods the user let through one by one while the others stay blocked.
+    pub allowed_programs: Vec<Allowed>,
 }
 
 impl Settings {
@@ -188,6 +196,7 @@ impl Default for Settings {
             keys_in_game: false,
             keys_in_game_key: crate::keylist::KEY,
             allow_programs: false,
+            allowed_programs: vec![],
         }
     }
 }
@@ -202,6 +211,8 @@ struct Staged {
     variant: Option<String>,
     replace_game: Option<bool>,
     download: Option<String>,
+    /// The user allows the mod's own programs.
+    programs: bool,
 }
 
 pub struct App {
@@ -216,6 +227,8 @@ pub struct App {
     staged: Mutex<HashMap<String, Staged>>,
     /// Downloads Windows Security blocked since Palm started, by mod.
     blocked: Mutex<HashMap<String, Blocked>>,
+    /// Checksums of files of the user's own that may hold a program, until Palm closes.
+    let_through: Mutex<HashSet<String>>,
     /// Held while files are being changed, so changes never overlap.
     busy: Mutex<()>,
     notice: Mutex<Option<String>>,
@@ -446,7 +459,29 @@ impl App {
         (f.files, f.bad) = (Some(false), version);
         fsx::write_json(&self.data.join("facts.json"), &*all)
     }
-    /// Remember that this release holds a program, so its button says so from now on.
+    /// May this mod bring a program?
+    pub(crate) fn allows(&self, uid: &str) -> bool {
+        let set = self.settings();
+        set.allow_programs || set.allowed_programs.iter().any(|a| a.uid == uid)
+    }
+    /// The user lets this one mod through. A file of their own is known by its contents only: any other
+    /// file may carry the same name.
+    fn let_through(&self, uid: &str, path: Option<&Path>) -> Result<()> {
+        if let Some(p) = path {
+            lock(&self.let_through).insert(fsx::sha256_file(p)?);
+            return Ok(());
+        }
+        let m = self.find(uid)?;
+        ensure!(!policy::unlisted(&m), "Palm does not support this mod.");
+        let mut set = self.settings();
+        if !set.allowed_programs.iter().any(|a| a.uid == uid) {
+            say(&self.data, &format!("The user allows the program in {uid}"));
+            set.allowed_programs.push(Allowed { uid: uid.into(), name: m.name });
+            self.save_settings(set)?;
+        }
+        Ok(())
+    }
+    /// Remember that this release holds a program, so its page says so from now on.
     fn note_program(&self, uid: &str, version: Option<&str>) {
         if let Some(m) = lock(&self.catalogue).iter_mut().find(|m| m.uid == uid) {
             m.program = true;
@@ -514,9 +549,16 @@ impl App {
     fn review(&self, token: &str) -> Result<(Review, Runner)> {
         let staged = lock(&self.staged);
         let s = staged.get(token).context("This review has expired. Open the mod again.")?;
+        // VISE's and ViceHook's tools are for mod makers and stay out.
+        let allow = s.programs && foundation::info(&s.info.uid).is_none();
         self.with_env(|env| {
             let r = env.runner.context("Set up a runner first")?.clone();
-            let mut plan = plan::build(&s.dir, &r, s.variant.as_deref(), s.place)?;
+            let in_game = env.records.iter().any(|x| x.info.uid == s.info.uid && runner::same_path(&x.runner_dir, &r.dir) && x.in_game());
+            let dir = plan::program_dir(&s.info.uid);
+            let own = allow.then_some(plan::Programs { dir: &dir, alone: s.info.beside && !in_game });
+            let mut plan = plan::build(&s.dir, &r, s.variant.as_deref(), s.place, own)?;
+            // The mod would be gone from the game until the user runs the program.
+            ensure!(!(plan.alone && in_game), ONLY_PROGRAM);
             let game = self.game_dir();
             plan::game_archives(&mut plan, &s.dir, game.as_deref(), s.variant.as_deref(), s.replace_game)?;
             library::share_hook(&mut plan, &s.dir, &r, env.records, &s.info.uid)?;
@@ -731,6 +773,11 @@ fn dismiss_notice(s: Tauri<App>) {
 }
 
 #[tauri::command(async)]
+fn allow_program(s: Tauri<App>, uid: String, path: Option<PathBuf>) -> Res<()> {
+    s.let_through(&uid, path.as_deref()).map_err(text)
+}
+
+#[tauri::command(async)]
 fn save_settings(s: Tauri<App>, settings: Settings) -> Res<Boot> {
     let mut new = settings;
     (|| -> Result<()> {
@@ -866,10 +913,11 @@ async fn catalogue(s: Tauri<'_, App>, fresh: bool) -> Res<Catalogue> {
 
 pub(crate) async fn catalogue_now(s: &App, fresh: bool) -> Catalogue {
     let (mut mods, mut states) = gather(s, fresh).await;
-    let allow = s.settings().allow_programs;
+    let set = s.settings();
+    let allow = |uid: &str| set.allow_programs || set.allowed_programs.iter().any(|a| a.uid == uid);
     {
         let facts = lock(&s.facts);
-        mods.retain(|m| facts::verified(m, facts.get(&m.uid)) || allow && facts::only_a_program(m, facts.get(&m.uid)));
+        mods.retain(|m| facts::verified(m, facts.get(&m.uid)) || allow(&m.uid) && facts::only_a_program(m, facts.get(&m.uid)));
         for m in &mut mods {
             let known = facts.get(&m.uid).and_then(|f| f.program.as_deref());
             // A newer release may come without it.
@@ -887,9 +935,9 @@ pub(crate) async fn catalogue_now(s: &App, fresh: bool) -> Catalogue {
         m.image = m.spare.take();
     }
     mods.iter_mut().for_each(sources::genre);
-    if allow {
+    {
         let facts = lock(&s.facts);
-        for m in mods.iter_mut().filter(|m| facts::only_a_program(m, facts.get(&m.uid))) {
+        for m in mods.iter_mut().filter(|m| allow(&m.uid) && facts::only_a_program(m, facts.get(&m.uid))) {
             m.beside = true;
         }
     }
@@ -953,7 +1001,7 @@ async fn verify_listings(s: Tauri<'_, App>) -> Res<bool> {
 #[tauri::command]
 async fn releases(s: Tauri<'_, App>, uid: String, fresh: bool) -> Res<Vec<forge::Release>> {
     let mut all = releases_now(&s, &uid, fresh).await.map_err(text)?;
-    if s.settings().allow_programs {
+    if s.allows(&uid) {
         forge::allow_programs(&mut all);
     }
     Ok(all)
@@ -1083,11 +1131,11 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
     if policy::unlisted(&m) {
         return Err(policy::refused(&m).unwrap_or("Palm does not support this mod.").into());
     }
-    let allow = s.settings().allow_programs;
+    let allow = s.allows(&uid);
     // VISE and ViceHook bring tools for mod makers. Most mods stand on them, and Palm knows both.
     let ours = foundation::info(&uid).is_some();
     if m.beside && !allow && !s.installed(&uid).map_err(text)? {
-        return Err("This is a program you run yourself, so Palm has nothing to install. Open its page and follow its author's steps.".into());
+        return Err(policy::PROGRAM.into());
     }
     if let Some(page) = sources::page(&s.net, &m, false).await {
         // The list may have neither the version nor the description; both are needed from here on.
@@ -1224,6 +1272,9 @@ struct Blocked {
     published: bool,
 }
 
+/// Said when a download would take a mod's files out of the game and leave only a program.
+const ONLY_PROGRAM: &str = "This download is only a program, and the version you have puts files into the game. Palm left your version as it is. Choose another file of this mod, or uninstall it first.";
+
 /// Said when a retry brings another file than the one the user looked into.
 const SWAPPED: &str = "This is not the file Windows Security blocked before: its content changed. Palm stopped. Install it again to have the new file checked.";
 
@@ -1321,7 +1372,7 @@ impl App {
             );
         }
         lock(&s.blocked).remove(&info.uid);
-        let allow = s.settings().allow_programs;
+        let allow = s.allows(&info.uid) || info.source == "file" && lock(&s.let_through).contains(&sha256);
         let refuse = |uid: &str, what: &str| {
             say(&s.data, &format!("{} blocked, it holds a program: {what}", info_name));
             if let Some(id) = &download {
@@ -1333,9 +1384,6 @@ impl App {
         };
         if policy::is_program(&file) && !allow {
             return Err(refuse(&info.uid, &file));
-        }
-        if allow && (policy::is_program(&file) || info.beside && !s.installed(&info.uid)?) {
-            bail!(policy::KEPT);
         }
         let token = format!("{}", chrono::Utc::now().timestamp_micros());
         let dir = s.data.join("staging").join(&token);
@@ -1350,9 +1398,13 @@ impl App {
             return Err(e);
         }
         let program = fsx::walk(&dir)?.into_iter().find(|f| policy::is_program(f));
+        if allow && info.beside && program.is_none() && !s.installed(&info.uid)? {
+            let _ = fs::remove_dir_all(&dir);
+            bail!(policy::KEPT);
+        }
         let asset = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let from_source = download.is_some(); // a file the user picked may be the wrong one
-        lock(&s.staged).insert(token.clone(), Staged { dir, info, version: version.clone(), asset, integrity, place: Place::Auto, variant: None, replace_game: None, download: download.clone() });
+        lock(&s.staged).insert(token.clone(), Staged { dir, info, version: version.clone(), asset, integrity, place: Place::Auto, variant: None, replace_game: None, download: download.clone(), programs: allow });
         let review = s.review(&token);
         if review.is_err() {
             s.drop_stage(&token);
@@ -3621,6 +3673,7 @@ impl App {
             learning: tokio::sync::Mutex::default(),
             staged: Mutex::default(),
             blocked: Mutex::default(),
+            let_through: Default::default(),
             busy: Mutex::default(),
             notice: Mutex::default(),
             device: Mutex::default(),
@@ -3807,7 +3860,7 @@ pub fn run() {
         })
         .setup(|app| Ok(setup(app.handle())?))
         .invoke_handler(tauri::generate_handler![
-            boot, dismiss_notice, save_settings, find_folders, catalogue, catalogue_kept, verify_listings, releases, readme, pictures, precheck, add_link, remove_link,
+            boot, dismiss_notice, save_settings, allow_program, find_folders, catalogue, catalogue_kept, verify_listings, releases, readme, pictures, precheck, add_link, remove_link,
             download, site_open, site_close, list_downloads, download_action, prepare, choose, discard, install, installed, still_works, uninstall_preview,
             uninstall, set_enabled, check_updates, set_keep, set_source, rename_mod, merge_mods, own_matches, link_mod, mod_files, foundations, place_check, move_file, toggle_file, toggle_vise, adopt, adopt_base, keybindings, keys_switch, keys_in_game, keyboard, vicehook_keys, stream_deck, stream_deck_save, stream_deck_install, stream_deck_link, stream_deck_export, program_icon, backups, restore_backup,
             purge_backups, log_tail, diagnostics, clear_cache, app_update, app_update_install, open_url, blocked, open_protection_history, restart_app, reveal,
@@ -3895,13 +3948,16 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let s = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
         assert!(!s.settings().allow_programs && !serde_json::from_str::<Settings>("{}").unwrap().allow_programs, "blocked by default");
+        let (_f, runner) = crate::runner::tests::fixture();
+        s.save_settings(Settings { runner_exe: Some(runner), ..s.settings() }).unwrap();
         let exe = t.path().join("Tool.exe");
         fs::write(&exe, "MZ").unwrap();
         let said = |s: &App, p: &Path| s.prepare_now(From::File(p.into())).err().map(|e| e.to_string());
         assert_eq!(said(&s, &exe).as_deref(), Some(policy::PROGRAM));
         assert!(exe.exists(), "a file of the user's own stays");
         s.save_settings(Settings { allow_programs: true, ..s.settings() }).unwrap();
-        assert_eq!(said(&s, &exe).as_deref(), Some(policy::KEPT));
+        let r = s.prepare_now(From::File(exe)).unwrap();
+        assert!(r.plan.alone && r.plan.files.len() == 1 && r.report.verdict == compat::Verdict::Green, "{:?}", r.plan);
         assert!(policy::is_program("a/B.EXE") && policy::is_program("x.exe. ") && !policy::is_program("exe") && !policy::is_program("a.exe.txt"));
         for words in [policy::PROGRAM, policy::KEPT] {
             for file in [include_str!("../../src/install.ts"), include_str!("../../src/de.ts"), include_str!("../../src/zh.ts")] {
@@ -3930,7 +3986,75 @@ mod tests {
         assert_eq!((look(&hook), look(&plain)), (Ok(2), Ok(1)));
         assert_eq!(lock(&s.staged).len(), 2, "nothing of a blocked mod is left behind");
         s.save_settings(Settings { allow_programs: true, ..s.settings() }).unwrap();
-        assert_eq!((look(&mixed), look(&only)), (Ok(1), Err(policy::KEPT.into())), "the mod's own files only, never the program");
+        assert_eq!((look(&mixed), look(&only), look(&hook), look(&plain)), (Ok(2), Ok(1), Ok(2), Ok(1)), "with its program");
+    }
+
+    #[test]
+    fn one_mod_can_be_let_through_while_the_others_stay_blocked() {
+        let t = tempfile::tempdir().unwrap();
+        let (_f, exe) = crate::runner::tests::fixture();
+        let s = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
+        s.save_settings(Settings { runner_exe: Some(exe), ..s.settings() }).unwrap();
+        lock(&s.catalogue).extend(["a", "b"].map(|n| ModInfo { uid: format!("github:x/{n}"), source: "github".into(), name: n.into(), repo: format!("x/{n}"), ..Default::default() }));
+        let zip = |name: &str, body: &[u8]| {
+            let p = t.path().join(name);
+            crate::archive::tests::make_zip(&p, &[("mods/M.asi", b"MZ"), ("mods/M/m.exe", body)]);
+            p
+        };
+        let p = zip("M.zip", b"MZ1");
+        let page = |n: &str| s.prepare_now(From::Page { uid: format!("github:x/{n}"), path: p.clone() }).map(|r| r.plan.files.len()).map_err(|e| e.to_string());
+        assert_eq!(page("a"), Err(policy::PROGRAM.into()));
+        s.let_through("github:x/a", None).unwrap();
+        s.let_through("github:x/a", None).unwrap();
+        assert_eq!((page("a"), page("b")), (Ok(2), Err(policy::PROGRAM.into())));
+        let set = s.settings();
+        assert!(!set.allow_programs && set.allowed_programs.len() == 1 && set.allowed_programs[0].name == "a");
+        s.save_settings(Settings { allowed_programs: vec![], ..set }).unwrap();
+        assert_eq!(page("a"), Err(policy::PROGRAM.into()), "taken back");
+        // A file from the PC: this one, not another with its name.
+        let file = |p: &Path| s.prepare_now(From::File(p.into())).map(|r| r.plan.files.len()).map_err(|e| e.to_string());
+        s.let_through("", Some(&p)).unwrap();
+        assert_eq!(file(&p), Ok(2));
+        assert_eq!(file(&zip("M.zip", b"MZ2")), Err(policy::PROGRAM.into()));
+        assert!(s.settings().allowed_programs.is_empty());
+    }
+
+    #[test]
+    fn an_update_brings_a_mods_programs_along_and_can_be_undone() {
+        let t = tempfile::tempdir().unwrap();
+        let (_f, exe) = crate::runner::tests::fixture();
+        let s = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
+        s.save_settings(Settings { runner_exe: Some(exe), ..s.settings() }).unwrap();
+        let get = |name: &str, files: &[(&str, &[u8])]| {
+            let p = t.path().join(name);
+            crate::archive::tests::make_zip(&p, files);
+            let r = s.prepare_now(From::File(p)).map_err(|e| e.to_string())?;
+            s.install_now(&r.token, true, &|_, _, _| {}).map_err(|e| format!("{e:#}"))
+        };
+        let old = get("ES-1.0.zip", &[("mods/ES.asi", b"MZ1"), ("mods/ES/a.png", b"1")]).unwrap();
+        let native = s.runner().unwrap().unwrap().native_dir;
+        let is = |f: &str| fs::read_to_string(native.join(f)).unwrap_or_default();
+        // Put there by hand, or by the mod's own setup.
+        fs::create_dir_all(native.join("ES/bin")).unwrap();
+        fs::write(native.join("ES/bin/convert.exe"), "MZ1").unwrap();
+        s.save_settings(Settings { allow_programs: true, ..s.settings() }).unwrap();
+        let v2: &[(&str, &[u8])] = &[("mods/ES.asi", b"MZ2"), ("mods/ES/a.png", b"2"), ("mods/ES/bin/convert.exe", b"MZ2"), ("ES-Setup.exe", b"MZ")];
+        let new = get("ES-2.0.zip", v2).unwrap();
+        assert_eq!((new.id.as_str(), is("ES.asi").as_str(), is("ES/bin/convert.exe").as_str(), new.files.len()), (old.id.as_str(), "MZ2", "MZ2", 3));
+        s.library.restore(&new.change, &|_, _, _| {}).unwrap();
+        assert_eq!((is("ES.asi"), is("ES/bin/convert.exe")), ("MZ1".into(), "MZ1".into()));
+        // A download that is only the setup program does not take the mod out of the game.
+        assert_eq!(get("ES-3.0.zip", &[("ES-Setup.exe", b"MZ")]).unwrap_err(), ONLY_PROGRAM);
+        assert_eq!(is("ES.asi"), "MZ1");
+
+        // A mod that is only a program: updated in its folder, with its settings, and removed whole.
+        let tool = get("Tool-1.0.zip", &[("Tool-1.0/Tool.exe", b"MZ1"), ("Tool-1.0/tool.ini", b"d")]).unwrap();
+        let dir = tool.files[0].path.parent().unwrap().to_owned();
+        fs::write(dir.join("tool.ini"), "mine").unwrap();
+        let two = get("Tool-2.0.zip", &[("Tool-2.0/Tool.exe", b"MZ2"), ("Tool-2.0/tool.ini", b"d2")]).unwrap();
+        assert_eq!((fs::read(dir.join("Tool.exe")).unwrap(), fs::read(dir.join("tool.ini")).unwrap()), (b"MZ2".to_vec(), b"mine".to_vec()));
+        s.library.uninstall(&two.id, true, &|_, _, _| {}).unwrap();
+        assert!(!dir.exists());
     }
 
     #[test]

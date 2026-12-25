@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ArrowUpCircle, Check, CircleHelp, Compass, Cpu, Download, House, Inbox as Tray, Keyboard, Lightbulb, ScrollText, Layers, Minus, Play, Search, Settings as Gear, Square, TriangleAlert, X } from "lucide-react";
 import { api, MOD_FILES, pickLauncher, unread, versionText, type Boot, type Catalogue, type Chat, type Draft, type Installed, type Item, type Mail, type Updates, type Word, VICEHOOK, VISE } from "./api";
-import { PROGRAM, again, useInstaller, type Failed } from "./install";
+import { again, useInstaller, type Failed } from "./install";
 import { en, resolve, setLang, t, tn, tr } from "./i18n";
 import { loadModTexts } from "./modtext";
 import { play, press, setSounds } from "./sound";
@@ -211,11 +211,6 @@ export function App() {
   const goTo = useRef<Store["go"]>(() => {});
   const fail = useCallback(
     (text: string, f: Failed) => {
-      if (f.error === PROGRAM) {
-        // Its button changes with the list.
-        void refreshCatalogue(false);
-        return toast(text, true, { label: t("Open settings"), run: () => goTo.current("settings", "behaviour") });
-      }
       toast(text, true, {
         label: t("Ask an AI"),
         run: () => {
@@ -227,7 +222,14 @@ export function App() {
     [toast, refreshCatalogue],
   );
   const wantLoaders = useRef(false);
-  const { jobs, ask, install, onDownloads } = useInstaller(installedNow, fail, useCallback(() => wantLoaders.current, []), useCallback((uid: string) => doubted.current(uid), []), useCallback((name: string) => toast(t("{name} is in your download folder. It is a program: Palm never starts it, and it can harm your PC.", { name }), true), [toast]));
+  const kept = useCallback(
+    (name: string, program?: string) =>
+      program
+        ? toast(t("{name} is a program, so it only works once you start it. Palm never does that. Start it only if you trust its author.", { name }), true, { label: t("Show program"), run: () => void attempt(() => api.reveal(program)) })
+        : toast(t("{name} is in your download folder. It is a program: Palm never starts it, and it can harm your PC.", { name }), true),
+    [attempt, toast],
+  );
+  const { jobs, ask, install, onDownloads } = useInstaller(installedNow, fail, useCallback(() => wantLoaders.current, []), useCallback((uid: string) => doubted.current(uid), []), kept, reload);
   const doubted = useRef<(uid: string) => Word | null>(() => null);
   inUse.runner = boot?.runner?.name ?? "";
   inUse.vodka = !!boot?.targets.some((x) => x.name.startsWith("Vodka"));

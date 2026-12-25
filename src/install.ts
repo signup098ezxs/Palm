@@ -11,9 +11,9 @@ export type Failed = { uid: string; name: string; tag?: string; error: string };
 
 export type Job = { phase: "start" | "download" | "verify" | "ask" | "install" | "done"; pct: number };
 export type Target = { key: string; name: string; tag?: string; asset?: string; from?: From };
-export type Ask = { name: string; review?: Review; manual?: string; site?: boolean; uid?: string; /** Nothing, or nothing good, is known about the runner in use. */ word?: Word; /** Windows Security blocked the download. */ blocked?: Blocked; answer: (a: Answer) => void };
-/** Go on with this review, get VISE or another mod it needs first, use a file the user downloaded, or stop. */
-export type Answer = { token: string } | { path: string } | { dep: string; name: string } | "vise" | "go" | null;
+export type Ask = { name: string; review?: Review; manual?: string; site?: boolean; uid?: string; /** Nothing, or nothing good, is known about the runner in use. */ word?: Word; /** Windows Security blocked the download. */ blocked?: Blocked; /** It holds a program and the user has not allowed that. The path: a file of their own. */ program?: { path?: string }; answer: (a: Answer) => void };
+/** Go on with this review, get VISE or another mod it needs first, use a file the user downloaded, say that the file is a program, or stop. */
+export type Answer = { token: string } | { path: string } | { dep: string; name: string } | "vise" | "go" | "program" | null;
 
 /** How to get the installed version of a mod once more: from Palm's own download, else from its source. Null: only the user can. */
 export function again({ record: r }: Installed, items: Item[]): Target | null {
@@ -32,12 +32,12 @@ class Cancelled extends Error {}
 const DOUBT = "The check found a possible problem. Read it and confirm before installing.";
 
 /** What the core says about a mod with a program in it, blocked or only saved. Word for word as in policy.rs. */
-export const PROGRAM = "This mod comes with a program (.exe), so Palm blocked it. Programs can harm your PC.";
+const PROGRAM = "This mod comes with a program (.exe), so Palm blocked it. Programs can harm your PC.";
 const KEPT = "Palm saved this program, but never starts it. Programs can harm your PC.";
 
 const alsoStopped = (why: string, names: string[]) => (names.length ? `${why.replace(/[.。]$/, "")}. ${t("Not installed because of this: {names}.", { names: names.join(", ") })}` : why);
 
-export function useInstaller(onInstalled: (name: string) => Promise<void>, fail: (text: string, failed: Failed) => void, fetchLoaders: () => boolean, doubt: (uid: string) => Word | null, kept: (name: string) => void) {
+export function useInstaller(onInstalled: (name: string) => Promise<void>, fail: (text: string, failed: Failed) => void, fetchLoaders: () => boolean, doubt: (uid: string) => Word | null, kept: (name: string, program?: string) => void, reload: () => Promise<void>) {
   const [jobs, setJobs] = useState<Record<string, Job>>({});
   const [asks, setAsks] = useState<Ask[]>([]);
   /** Each install under way, with how it ends. */
@@ -119,6 +119,7 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
             if (!d.id) {
               set(t.key, { phase: "ask", pct: 1 });
               const a = await ask({ name: t.name, manual: d.manual ?? "", site: d.site, uid: t.key });
+              if (a === "program") throw new Error(PROGRAM);
               if (!a || typeof a === "string" || !("path" in a)) return null;
               from = { page: { uid: t.key, path: a.path } };
             } else {
@@ -142,6 +143,17 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
             if (path) await api.reveal(path);
             return null;
           }
+          if (why === PROGRAM) {
+            const path = from && "file" in from ? from.file : undefined;
+            set(t.key, { phase: "ask", pct: 1 });
+            if ((await ask({ name: t.name, uid: t.key, program: { path } })) !== "go") return null;
+            await api.allowProgram(t.key, path);
+            await reload();
+            set(t.key, { phase: "start", pct: 0 });
+            // Palm removed its own download when it blocked the mod.
+            if (from && "download" in from) from = undefined;
+            continue;
+          }
           if (e instanceof Cancelled || !why.startsWith("Windows Security")) throw e;
           const blocked = (await api.blocked(t.key).catch(() => null)) ?? { file: t.name, inner: null, threat: null, version: null, from: "", sha256: null, published: false };
           set(t.key, { phase: "ask", pct: 1 });
@@ -152,7 +164,7 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
         }
       }
     },
-    [ask, kept, onDownloads, set],
+    [ask, kept, onDownloads, reload, set],
   );
 
   const install = useCallback(
@@ -187,7 +199,7 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
             if (auto) fetched.add(need);
             const a: Answer = auto ? (need === "vise" ? "vise" : { dep: VICEHOOK, name: "ViceHook" }) : await ask({ name: t.name, review });
             if (!a) return false;
-            if (a === "vise" || (a !== "go" && "dep" in a)) {
+            if (a === "vise" || (typeof a !== "string" && "dep" in a)) {
               const dep = a === "vise" ? { key: VISE, name: "VISE" } : { key: a.dep, name: a.name };
               // Two mods that need each other would wait forever, so the user is asked again.
               let last: string | undefined = dep.key;
@@ -216,6 +228,10 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
         token = "";
         play("done");
         set(t.key, { phase: "done", pct: 1 });
+        const { plan, targets, installed } = review;
+        // A setup program has to run again for each version. Other programs only need the word once.
+        const program = plan.alone ? targets.find((_, i) => /\.(exe|msi|msix|scr|com|pif)$/i.test(plan.files[i].rel)) : undefined;
+        if (program && (!installed || /setup|install/i.test(program.split(/[\\/]/).pop()!))) kept(t.name, program);
         await onInstalled(t.name);
         await new Promise((r) => setTimeout(r, 1600));
         ok = true;
@@ -238,7 +254,7 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
         end(ok);
       }
     },
-    [ask, doubt, fail, fetchAndCheck, fetchLoaders, onInstalled, set],
+    [ask, doubt, fail, fetchAndCheck, fetchLoaders, kept, onInstalled, set],
   );
 
   return { jobs, ask: asks[0] as Ask | undefined, install, onDownloads };

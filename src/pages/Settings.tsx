@@ -405,12 +405,18 @@ export function SettingsPage() {
               set.allowPrograms ? (
                 <b className="bad-text">{t("Blocking is off. This is not safe: a program from a mod can harm your PC. Turn it back on.")}</b>
               ) : (
-                t("Recommended. Some mods are only programs and will not install. VISE and ViceHook are not affected.")
+                t("Recommended. When a mod brings a program, Palm asks whether to allow just that mod. VISE and ViceHook are not affected.")
               )
             }
           >
             <Switch on={!set.allowPrograms} label={t("Block mods that come with a program (.exe)")} onChange={(v) => (v ? void programs(false) : setDanger(true))} />
           </Line>
+          {!set.allowPrograms &&
+            set.allowedPrograms.map((a) => (
+              <Line key={a.uid} name={a.name} text={t("You allowed the program in this mod.")}>
+                <Button onClick={() => void save({ allowedPrograms: set.allowedPrograms.filter((x) => x.uid !== a.uid) })}>{t("Block it again")}</Button>
+              </Line>
+            ))}
         </section>
       )}
 
@@ -587,7 +593,7 @@ export function SettingsPage() {
                 <span>{t("This exists for the few mods that are programs and really are safe.")}</span>
               </li>
             </ul>
-            <p>{t("Palm only downloads these mods. It never starts a program: if you do, it is at your own risk.")}</p>
+            <p>{t("Palm installs and updates these programs with their mods, but never starts one. You or the mod can, at your own risk.")}</p>
           </div>
         </Modal>
       )}

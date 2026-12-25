@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpCircle, Boxes, Check, ChevronDown, Copy, Download, ExternalLink, FolderOpen, FolderSearch, Gamepad2, Layers, LayoutGrid, List, Package, RefreshCw, Search, Share2, SlidersHorizontal, Trash2, TriangleAlert, Wrench, X } from "lucide-react";
-import { api, CATEGORIES, day, pickMod, SOURCES, VICEHOOK, VISE, type Foundation, type Installed, type Loose, type ModInfo, type Spot } from "../api";
+import { api, CATEGORIES, day, isProgram, pickMod, programs, SOURCES, VICEHOOK, VISE, type Foundation, type Installed, type Loose, type ModInfo, type Spot } from "../api";
 import { Art, Button, Category, Empty, Findings, gameMoved, Get, Head, Modal, Switch, Tabs, useStore, Run, RunList, verdictText, wordNow } from "../ui";
 import { GameMods } from "./GameMods";
 import { GoneNote } from "./Gone";
@@ -160,7 +160,7 @@ const about = ({ record: r }: Installed) =>
 
 /** Enabled only when the runner loads it. One that is switched on but not loaded says so. */
 function Status({ mod, on }: { mod: Installed; on: boolean }) {
-  const [look, word] = mod.active ? ["on", t("Enabled")] : on ? ["idle", t("Not loading")] : ["", t("Disabled")];
+  const [look, word] = isProgram(mod.record) ? ["", t("Program")] : mod.active ? ["on", t("Enabled")] : on ? ["idle", t("Not loading")] : ["", t("Disabled")];
   return (
     <span className={`mod-status ${look}`} title={on && mod.idle ? tr(mod.idle) : undefined}>
       {word}
@@ -282,11 +282,12 @@ function Inside({ mod, sw, row }: { mod: Installed; sw: ReturnType<typeof useSwi
     </Button>
   );
   const moved = problems.some((f) => f.fix === "seen");
+  const exes = programs(r);
   const folder = r.files[0]?.path.replace(/[\\/][^\\/]+$/, "");
   return (
     <>
       {/* A row has its switch in the line above and only says why it does not load. */}
-      {!(row && mod.active) && (
+      {!(row && mod.active) && !isProgram(r) && (
         <div className="state">
           <div>
             <Status mod={mod} on={sw.on} />
@@ -305,6 +306,20 @@ function Inside({ mod, sw, row }: { mod: Installed; sw: ReturnType<typeof useSwi
             </p>
           </div>
           {!row && sw.control}
+        </div>
+      )}
+      {exes.length > 0 && (
+        <div className="state">
+          <div>
+            <p className="soft">
+              {isProgram(r)
+                ? t("This mod is a program. It only works once you start it. Palm never does that.")
+                : t("This mod comes with its own program. Palm updates it with the mod, but never starts it.")}
+            </p>
+          </div>
+          <Button icon={<FolderOpen size={15} />} onClick={() => open(() => api.reveal(exes[0]))}>
+            {t("Show program")}
+          </Button>
         </div>
       )}
       {fresh && (

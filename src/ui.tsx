@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Ban, Car, Check, RotateCw, Save, CircleHelp, Download, ExternalLink, Gamepad2, Hammer, Heart, ListPlus, Loader2, type LucideIcon, Map as MapIcon, Palmtree, Plug, Radio, Shapes, Shirt, SlidersHorizontal, Sparkles, Star, ThumbsUp, Trash2, TriangleAlert, Users, Wrench, X } from "lucide-react";
+import { Ban, Car, Check, RotateCw, Save, CircleHelp, Download, Gamepad2, Hammer, Heart, ListPlus, Loader2, type LucideIcon, Map as MapIcon, Palmtree, Plug, Radio, Shapes, Shirt, SlidersHorizontal, Sparkles, Star, ThumbsUp, Trash2, TriangleAlert, Users, Wrench, X } from "lucide-react";
 import { ago, api, CATEGORIES, day, SOURCES, thumb, VICEHOOK, VISE, type Boot, type Catalogue, type Draft, type Finding, type Installed, type Item, type Listed, type ModInfo, type Report, type Updates, type Word } from "./api";
 import type { Job, Target } from "./install";
 import type { AiCase } from "./pages/AskAi";
@@ -158,22 +158,11 @@ export function Get({ mod, big }: { mod: Pick<ModInfo, "uid" | "name"> & Partial
         <Check size={15} /> {t("Installed")}
       </span>
     );
-  const allowed = s.boot.settings.allowPrograms;
-  const save = !!mod.beside && !update;
-  // A program is got from its page, unless the user allowed Palm to download programs.
-  const page = mod.repoUrl || mod.page;
-  if ((mod.beside || mod.program) && page && !update && !allowed)
-    return (
-      <button type="button" className={cls} aria-label={t("Open the page of {name}", { name: mod.name })} onClick={() => void s.attempt(() => api.openUrl(page))}>
-        <ExternalLink size={big ? 18 : 15} />
-        {t("Open page")}
-      </button>
-    );
   return (
     <button
       type="button"
       className={cls}
-      aria-label={update ? t("Update {name}", { name: mod.name }) : t(save ? "Download {name}" : "Install {name}", { name: mod.name })}
+      aria-label={update ? t("Update {name}", { name: mod.name }) : t("Install {name}", { name: mod.name })}
       onClick={() => {
         if (s.boot.runner) return s.install({ key: mod.uid, name: mod.name });
         s.toast(t("Set up a runner first, so Palm knows where to install mods."), true);
@@ -181,7 +170,7 @@ export function Get({ mod, big }: { mod: Pick<ModInfo, "uid" | "name"> & Partial
       }}
     >
       <Download size={big ? 18 : 15} />
-      {update ? t("Update") : save ? t("Download") : t("Install")}
+      {update ? t("Update") : t("Install")}
     </button>
   );
 }

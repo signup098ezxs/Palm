@@ -477,6 +477,16 @@ pub fn full(c: &Candidate, env: &Env) -> Report {
     for w in &r.warnings {
         out.add(Level::Unknown, Basis::Checked, "Runner setup needs a look", w.clone());
     }
+    let own: Vec<String> = plan.files.iter().filter(|f| crate::policy::is_program(&f.rel)).map(|f| f.rel.clone()).collect();
+    if !own.is_empty() {
+        let f = if plan.alone {
+            out.add(Level::Pass, Basis::Checked, "This mod is a program", "Palm keeps it in a folder of its own and updates it there, but never starts it. Start it yourself, only if you trust its author.")
+        } else {
+            out.add(Level::Pass, Basis::Checked, "Installs the mod's own programs", "You allow programs, so Palm installs and updates them with the mod. Palm never starts them, but the mod may.")
+        };
+        f.files = own;
+        f.security = true;
+    }
     let helpers = plan.programs.clone();
     // A loader's own release may pack tools for mod authors. The loader works without them.
     if !helpers.is_empty() && !plan.files.is_empty() && plan.framework.is_none() {
@@ -992,7 +1002,7 @@ mod tests {
             fs::write(stage.join(f), b).unwrap();
         }
         let r = runner::inspect(&exe, None, None).unwrap();
-        let plan = plan::build(&stage, &r, None, Place::Auto).unwrap();
+        let plan = plan::build(&stage, &r, None, Place::Auto, None).unwrap();
         let targets = library::targets(&r, &plan, None).unwrap();
         let found = runner::scan(&r);
         full(
@@ -1184,7 +1194,7 @@ mod tests {
         let stage = t.path().join("s");
         fs::create_dir_all(stage.join("mods")).unwrap();
         fs::write(stage.join("mods/one.asi"), "MZ new").unwrap();
-        let plan = plan::build(&stage, &r, None, Place::Auto).unwrap();
+        let plan = plan::build(&stage, &r, None, Place::Auto, None).unwrap();
         let targets = library::targets(&r, &plan, None).unwrap();
         let info = recs[0].info.clone();
         let run = |recs: &[Record]| {
@@ -1386,7 +1396,7 @@ mod tests {
                 let r = runner::inspect(Path::new(exe), None, None).unwrap();
                 // Both as the update of a known mod and as one Palm has no record of, put there by hand.
                 for (how, recs) in [("known", records.clone()), ("by hand", records.iter().filter(|o| o.info.uid != info.uid).cloned().collect::<Vec<_>>())] {
-                    let mut plan = plan::build(&stage, &r, None, Place::Auto).unwrap();
+                    let mut plan = plan::build(&stage, &r, None, Place::Auto, None).unwrap();
                     library::share_hook(&mut plan, &stage, &r, &recs, &info.uid).unwrap();
                     let targets = library::targets(&r, &plan, None).unwrap();
                     let found = runner::scan(&r);

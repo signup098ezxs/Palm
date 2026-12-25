@@ -72,7 +72,12 @@ pub fn check(c: &Candidate, r: &Runner, env: &Env, out: &mut Report) {
             .advice("Palm copies the originals first and puts them back when you uninstall the mod.");
     }
     if !plan.skipped.is_empty() && !plan.files.is_empty() {
-        let f = add(out, Level::Pass, Basis::Checked, "Some files are left out", "Palm does not install programs, scripts or stand-in system libraries that come with a mod.");
+        let why = if plan.files.iter().any(|f| policy::is_program(&f.rel)) {
+            "Palm does not install setup programs, scripts or stand-in system libraries that come with a mod."
+        } else {
+            "Palm does not install programs, scripts or stand-in system libraries that come with a mod."
+        };
+        let f = add(out, Level::Pass, Basis::Checked, "Some files are left out", why);
         f.files = plan.skipped.iter().map(|(p, _)| p.clone()).collect();
     }
 }
@@ -84,7 +89,7 @@ mod tests {
     use std::fs;
 
     fn run(r: &Runner, stage: &Path, info: &ModInfo) -> Report {
-        let plan = plan::build(stage, r, None, Place::Auto).unwrap();
+        let plan = plan::build(stage, r, None, Place::Auto, None).unwrap();
         let targets = library::targets(r, &plan, None).unwrap();
         compat::full(&Candidate { info, plan: &plan, stage, targets: &targets, integrity: Integrity::NoChecksum }, &Env::new(Some(r), None, &[], &[]))
     }

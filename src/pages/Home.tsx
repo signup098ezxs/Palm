@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ArrowRight, Compass, Clock, Download, ExternalLink, FolderOpen, Gamepad2, Hourglass, Layers, Play, RefreshCw } from "lucide-react";
-import { ago, api, lasted, VICEHOOK, VISE, type Crash, type Played, type Settings, type Spot } from "../api";
+import { ago, api, isProgram, lasted, VICEHOOK, VISE, type Crash, type Played, type Settings, type Spot } from "../api";
 import { Button, gameMoved, playLabel, Restart, SourceMark, Switch, useStore } from "../ui";
 import logo from "../logo.svg";
 import { byMod, Sets } from "./Installed";
@@ -165,7 +165,7 @@ export function Home() {
   const s = useStore();
   const { runner, notice, settings, targets } = s.boot;
   const [switching, setSwitching] = useState("");
-  const on = s.installed.filter((i) => i.state === "on" || i.state === "fixed").length;
+  const on = s.installed.filter((i) => (i.state === "on" || i.state === "fixed") && !isProgram(i.record)).length;
   // VISE or ViceHook put there by hand has no record, but its update counts all the same.
   const updates = [
     ...s.installed.filter((i) => s.updates?.updates[i.record.id]).map((i) => ({ key: i.record.info.uid, name: i.record.info.name })),

@@ -228,13 +228,8 @@ export function Details({ uid, near, onBack }: { uid: string; near: string[] | n
             <Fav mod={mod} />
             <Lists mod={mod} />
           </div>
-          {(mod.beside || mod.program) && !here && !set.allowPrograms && (
-            <p className="soft">
-              {t("This mod comes with a program (.exe). Palm blocks those, because a program can harm your PC. You can get it from its page, or turn the blocking off in the settings.")}{" "}
-              <button type="button" className="src-link" onClick={() => s.go("settings", "behaviour")}>
-                {t("Open settings")}
-              </button>
-            </p>
+          {(mod.beside || mod.program) && !here && !set.allowPrograms && !set.allowedPrograms.some((a) => a.uid === mod.uid) && (
+            <p className="soft">{t("This mod comes with a program (.exe). Palm blocks those, because a program can harm your PC. When you install it, Palm asks whether to allow just this mod.")}</p>
           )}
           {report && !mod.beside && (
             <p className={`health ${report.verdict} ${verdictLook(report)}`}>
@@ -295,12 +290,12 @@ export function Details({ uid, near, onBack }: { uid: string; near: string[] | n
                         <b className="path">{a.name}</b>
                         <small>{[a.size ? size(a.size) : "", tr(a.unusable)].filter(Boolean).join(". ")}</small>
                       </div>
-                      {!a.unusable && (set.allowPrograms || here || !(mod.beside || mod.program)) && (
+                      {!a.unusable && (
                         <Button
                           disabled={busy || !s.boot.runner}
                           onClick={() => s.install({ key: uid, name: mod.name, tag: rel.tag, asset: a.name })}
                         >
-                          {mod.beside || /\.(exe|msi|msix|scr|com|pif)$/i.test(a.name) ? t("Download") : t("Install")}
+                          {t("Install")}
                         </Button>
                       )}
                     </li>

@@ -20,7 +20,7 @@ const MANAGER: &str = "This is a mod manager or a launcher: a program of its own
 
 /// Said when a mod is blocked for the program in it. The interface knows it by its words.
 pub const PROGRAM: &str = "This mod comes with a program (.exe), so Palm blocked it. Programs can harm your PC.";
-/// Said when such a file was downloaded with the blocking off and holds nothing to install.
+/// Said when a tool the user runs by hand was downloaded with the blocking off and holds nothing to install.
 pub const KEPT: &str = "Palm saved this program, but never starts it. Programs can harm your PC.";
 
 /// A file Windows starts as a program.

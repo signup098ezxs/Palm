@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Ban, Download, ExternalLink, Loader2, TriangleAlert } from "lucide-react";
+import { Ban, Download, ExternalLink, Loader2, RefreshCw, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
 import { api, pickMod, size, VICEHOOK, type Blocked, type NewFile, type Place, type Review, type SiteNews, type Word } from "../api";
 import type { Ask } from "../install";
@@ -17,8 +17,59 @@ const onlyMenus = (r: Review) => {
 
 export function AskDialog({ ask }: { ask: Ask }) {
   if (ask.blocked) return <Stopped key={ask.uid} ask={ask} b={ask.blocked} />;
+  if (ask.program) return <Program key={ask.uid} ask={ask} file={!!ask.program.path} />;
   if (ask.word) return <Doubt ask={ask} word={ask.word} />;
   return ask.review ? <Problem ask={ask} first={ask.review} /> : <ByHand key={ask.uid} ask={ask} />;
+}
+
+/** The mod holds a program and programs are blocked. The user may let this one through. */
+function Program({ ask, file }: { ask: Ask; file: boolean }) {
+  const s = useStore();
+  const mod = s.catalogue?.mods.find((m) => m.uid === ask.uid);
+  const page = mod?.repoUrl || mod?.page;
+  return (
+    <Modal
+      wide
+      title={t("{name} comes with a program", { name: ask.name })}
+      onClose={() => ask.answer(null)}
+      foot={
+        <>
+          {page && (
+            <Button icon={<ExternalLink size={15} />} onClick={() => void s.attempt(() => api.openUrl(page))}>
+              {t("Open its page")}
+            </Button>
+          )}
+          <Button kind="danger" onClick={() => ask.answer("go")}>
+            {file ? t("Allow just this file") : t("Allow just this mod")}
+          </Button>
+          <Button kind="main" data-focus onClick={() => ask.answer(null)}>
+            {t("Keep it blocked")}
+          </Button>
+        </>
+      }
+    >
+      <div className="unsafe">
+        <p>{t("Palm blocks programs (.exe) in mods. You can make an exception here.")}</p>
+        <ul>
+          <li>
+            <ShieldCheck size={20} aria-hidden />
+            <b>{t("The block stays on")}</b>
+            <span>{file ? t("Only this one file gets through. Palm asks again for any other.") : t("Only this mod gets through. Every other mod with a program stays blocked.")}</span>
+          </li>
+          <li>
+            <RefreshCw size={20} aria-hidden />
+            <b>{t("Its program is installed too")}</b>
+            <span>{file ? t("Palm never starts it, but the mod may.") : t("Its later updates bring theirs without asking. Palm never starts one, but the mod may. You can take this back in Settings, Behaviour.")}</span>
+          </li>
+          <li>
+            <ShieldAlert size={20} aria-hidden />
+            <b>{t("Only if you trust the author")}</b>
+            <span>{t("A program can steal passwords, delete your files or install a virus. Palm cannot tell whether it is safe.")}</span>
+          </li>
+        </ul>
+      </div>
+    </Modal>
+  );
 }
 
 /** Nobody has confirmed the mod on the runner in use, or somebody confirmed that it fails there. */
@@ -176,6 +227,7 @@ function ByHand({ ask }: { ask: Ask }) {
     const off = listen<SiteNews>("site", ({ payload: n }) => {
       if (stop || n.uid !== ask.uid) return;
       if (n.state === "done" && n.path) answer.current({ path: n.path });
+      else if (n.state === "program") answer.current("program");
       else setPage((was) => (n.state === "closed" && was === "broken" ? was : n.state));
     });
     void off.then(() => !stop && api.siteOpen(ask.uid!).catch(() => !stop && setPage("broken")));
@@ -451,7 +503,7 @@ function Problem({ ask, first }: { ask: Ask; first: Review }) {
           {programs.length > 0 && (
             <>
               <h3>{t("Programs you install yourself")}</h3>
-              <p className="soft">{t("Palm never installs or runs programs from mods. Set these up by hand from the author's download, following their instructions, only if you trust it.")}</p>
+              <p className="soft">{t("Palm did not install these programs. Set them up by hand from the author's download, following their instructions, only if you trust it.")}</p>
               <ul>
                 {programs.map((p) => (
                   <li key={p}>

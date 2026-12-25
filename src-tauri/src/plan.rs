@@ -14,6 +14,7 @@ use serde_json::Value;
 
 use crate::{
     fsx, pe,
+    policy::is_program,
     runner::{self, Runner, Slot},
 };
 
@@ -76,8 +77,13 @@ pub struct Plan {
     pub variant: Option<String>,
     /// Left out, with the reason.
     pub skipped: Vec<(String, String)>,
-    /// Helper programs in the download that the mod runs beside the game. Never installed.
+    /// Helper programs in the download that the mod runs beside the game and Palm leaves out.
     pub programs: Vec<String>,
+    /// The user allows programs, so a mod's own are installed with it.
+    #[serde(skip)]
+    pub(crate) allowed: bool,
+    /// The download is a program as a whole. It has a folder of its own, and nothing of it goes into the game.
+    pub alone: bool,
     pub problems: Vec<String>,
     pub needs: Needs,
     /// `vise` or `vicehook` when the download is that framework itself.
@@ -153,16 +159,39 @@ fn loadable(p: &str) -> bool {
     matches!(ext(p).as_str(), "asi" | "dll" | "luau")
 }
 
-pub fn build(stage: &Path, r: &Runner, variant: Option<&str>, place: Place) -> Result<Plan> {
+/// How to install a mod's own programs. Given only while the user allows mods that bring some.
+#[derive(Clone, Copy)]
+pub struct Programs<'a> {
+    /// The mod's folder below `programs`, for what has no place among the game's mods.
+    pub dir: &'a str,
+    /// The mod is known to be a program as a whole, whatever else its download holds.
+    pub alone: bool,
+}
+
+/// The name of a mod's folder for programs: the same for every version of it.
+pub fn program_dir(uid: &str) -> String {
+    let id = uid.split_once(':').map_or(uid, |(_, id)| id);
+    let name: Vec<&str> = id.split(|c: char| !c.is_alphanumeric()).filter(|p| !p.is_empty()).collect();
+    format!("mod-{}", name.join("-").to_lowercase())
+}
+
+pub fn build(stage: &Path, r: &Runner, variant: Option<&str>, place: Place, own: Option<Programs>) -> Result<Plan> {
     let files = fsx::walk(stage)?;
     ensure!(!files.is_empty(), "The archive is empty");
-    let mut plan = Plan::default();
+    let mut plan = Plan { allowed: own.is_some(), ..Default::default() };
     read_manifest(stage, &files, &mut plan);
 
     if let Some(root) = files.iter().find(|f| base(f) == "vise-bundle.json").map(|f| parent(f).to_string())
         && is_vise_release(&files, &root)
     {
         vise_bundle(stage, &files, &root, r, &mut plan)?;
+        return Ok(plan);
+    }
+    if let Some(own) = own.filter(|o| place == Place::Auto && files.iter().any(|f| is_program(f)) && (o.alone || no_mod(stage, &files))) {
+        plan.alone = true;
+        for f in &files {
+            push(stage, &mut plan, f, Root::Runner, program_path(own.dir, &files, f), None);
+        }
         return Ok(plan);
     }
 
@@ -207,7 +236,12 @@ pub fn build(stage: &Path, r: &Runner, variant: Option<&str>, place: Place) -> R
     } else {
         loose(stage, &files, r, variant, place, &mut plan)?;
     }
+    if let Some(own) = own.filter(|_| plan.framework.is_none() && (plan.variants.is_empty() || plan.variant.is_some())) {
+        beside(stage, &files, own.dir, &mut plan);
+    }
     plan.programs = helper_programs(&files);
+    let Plan { files: placed, programs, .. } = &mut plan;
+    programs.retain(|p| !placed.iter().any(|f| f.src.rsplit('/').next() == Some(p.as_str())));
 
     if plan.files.is_empty() && plan.variants.is_empty() && plan.problems.is_empty() {
         plan.problems.push(if files.iter().any(|f| ext(f) == "rpf" && !in_side_dir(f)) {
@@ -226,7 +260,7 @@ pub fn build(stage: &Path, r: &Runner, variant: Option<&str>, place: Place) -> R
 /// Match .rpf files in the download to the game's own archives. They are placed only once
 /// the user has said yes (`replace`), because this changes the game itself.
 pub fn game_archives(plan: &mut Plan, stage: &Path, game: Option<&Path>, wanted: Option<&str>, replace: Option<bool>) -> Result<()> {
-    if plan.framework.is_some() || (!plan.variants.is_empty() && plan.variant.is_none()) {
+    if plan.framework.is_some() || plan.alone || (!plan.variants.is_empty() && plan.variant.is_none()) {
         return Ok(());
     }
     // Inside a `mods` folder a loader reads the archive itself, so the game stays as it is.
@@ -313,8 +347,71 @@ fn push(stage: &Path, plan: &mut Plan, src: &str, root: Root, rel: String, slot:
     plan.files.push(PlannedFile { src: src.into(), root, rel, size, slot, keep_existing: false });
 }
 
+const SETUP: &str = "A setup program. Palm puts the mod's files in place itself, so it is not needed.";
+
+/// Installers go by any name with one of these in it, such as ExtendedShops-Setup-1.2.1.exe.
+fn is_setup(f: &str) -> bool {
+    is_program(f) && ["setup", "install", "unins", "redist", "dotnet"].iter().any(|p| base(f).contains(p))
+}
+
+/// Nothing in here is for the game: the download is a program with what it needs.
+fn no_mod(stage: &Path, files: &[String]) -> bool {
+    !files.iter().filter(|f| !in_side_dir(f)).any(|f| match ext(f).as_str() {
+        "asi" | "luau" | "rpf" | "meta" => true,
+        // A program brings libraries too. One for the game lies in a loader's folder or names a loader.
+        "dll" => {
+            let dir = parent(f).rsplit('/').next().unwrap_or_default().to_ascii_lowercase();
+            let lib = pe::inspect(&stage.join(f)).unwrap_or_default();
+            ["mods", "plugins", "scripts"].contains(&dir.as_str())
+                || base(f) == "vicehook.dll"
+                || lib.exports("vise_plugin_init")
+                || lib.imports.iter().any(|i| i.eq_ignore_ascii_case("vicehook.dll") || i.to_ascii_lowercase().starts_with("scripthook"))
+        }
+        e => STREAM.contains(&e),
+    })
+}
+
+/// Where a file goes in the mod's own folder. A single top folder is left out: it often carries the
+/// version, and the program would lose its settings with every update.
+fn program_path(dir: &str, files: &[String], f: &str) -> String {
+    let top = f.split_once('/').map(|(t, _)| t).filter(|t| files.iter().all(|o| under(o, t).is_some()));
+    format!("programs/{dir}/{}", top.and_then(|t| under(f, t)).unwrap_or(f))
+}
+
+/// A mod's own programs that lie outside its folders for the game, each with the files around it.
+fn beside(stage: &Path, files: &[String], dir: &str, plan: &mut Plan) {
+    let free: Vec<&String> = files
+        .iter()
+        .filter(|f| !plan.files.iter().any(|p| p.src == **f))
+        .filter(|f| plan.variant.as_ref().is_none_or(|v| under(f, v).is_some() || !plan.variants.iter().any(|o| under(f, o).is_some())))
+        .collect();
+    let homes: BTreeSet<&str> = free.iter().filter(|f| is_program(f) && !is_setup(f)).map(|f| parent(f)).collect();
+    let for_game = |f: &str| {
+        parent(f).split('/').any(|d| ["mods", "plugins", "scripts"].contains(&d.to_ascii_lowercase().as_str()))
+            || ["asi", "luau", "rpf"].contains(&ext(f).as_str())
+            || is_vise_part(f)
+            || PROXIES.contains(&base(f).as_str())
+    };
+    for f in free {
+        if is_setup(f) {
+            plan.skipped.push((f.clone(), SETUP.into()));
+        } else if !for_game(f) && homes.iter().any(|h| under(f, h).is_some_and(|rel| !in_side_dir(rel))) {
+            push(stage, plan, f, Root::Runner, program_path(dir, files, f), None);
+        }
+    }
+    let Plan { files: placed, skipped, .. } = plan;
+    skipped.retain(|(s, _)| !placed.iter().any(|p| p.src == *s));
+    skipped.sort();
+    skipped.dedup_by(|a, b| a.0 == b.0);
+}
+
 fn refuse(f: &str, plan: &mut Plan) -> bool {
-    if PROGRAMS.contains(&ext(f).as_str()) {
+    let own = plan.allowed && plan.framework.is_none() && is_program(f);
+    if own && is_setup(f) {
+        plan.skipped.push((f.into(), SETUP.into()));
+        return true;
+    }
+    if !own && PROGRAMS.contains(&ext(f).as_str()) {
         plan.skipped.push((f.into(), "Program or script. Palm does not install or run these.".into()));
         return true;
     }
@@ -578,8 +675,7 @@ fn helper_programs(files: &[String]) -> Vec<String> {
         .filter(|f| !in_side_dir(f))
         .filter_map(|f| f.rsplit('/').next())
         .filter(|n| n.to_ascii_lowercase().ends_with(".exe"))
-        // Installers go by any name with one of these in it, such as ExtendedShops-Setup-1.2.1.exe.
-        .filter(|n| !["setup", "install", "unins", "redist", "dotnet"].iter().any(|p| n.to_ascii_lowercase().contains(p)))
+        .filter(|n| !is_setup(n))
         .map(str::to_owned)
         .collect();
     out.sort();
@@ -689,7 +785,18 @@ mod tests {
             fs::write(p, body).unwrap();
         }
         let r = runner::inspect(&exe, None, None).unwrap();
-        build(&stage, &r, variant, Place::Auto).unwrap()
+        build(&stage, &r, variant, Place::Auto, None).unwrap()
+    }
+    fn allowed(files: &[(&str, &str)], alone: bool) -> Plan {
+        let (t, exe) = fixture();
+        let stage = t.path().join("stage");
+        for (f, body) in files {
+            let p = stage.join(f);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, body).unwrap();
+        }
+        let r = runner::inspect(&exe, None, None).unwrap();
+        build(&stage, &r, None, Place::Auto, Some(Programs { dir: "mod-x", alone })).unwrap()
     }
     fn rels(p: &Plan) -> Vec<String> {
         p.files.iter().map(|f| format!("{:?}:{}", f.root, f.rel)).collect()
@@ -742,6 +849,42 @@ mod tests {
         assert_eq!(rels(&p), ["Native:Kerosene.asi"]);
         assert!(p.skipped.iter().any(|(f, _)| f.ends_with("xinput1_4.dll")));
         assert!(p.skipped.iter().any(|(f, _)| f.ends_with("update.bat")));
+    }
+
+    // ExtendedShops 1.3.2.
+    #[test]
+    fn a_mods_own_programs_are_placed_where_it_looks_for_them() {
+        let files = [
+            ("ES-1.3.2/ES-Setup-1.3.2.exe", "MZ"), ("ES-1.3.2/README.md", ""), ("ES-1.3.2/bin/plugins/ES.asi", "MZ"), ("ES-1.3.2/bin/plugins/ES/converter/esconvert.exe", "MZ"),
+            ("ES-1.3.2/bin/plugins/ES/converter/ES Converter.exe", "MZ"), ("ES-1.3.2/bin/plugins/ES/update.bat", ""), ("ES-1.3.2/bin/scripts/ES.luau", ""),
+        ];
+        let p = allowed(&files, false);
+        assert_eq!(rels(&p), ["Runner:plugins/ES.asi", "Runner:plugins/ES/converter/ES Converter.exe", "Runner:plugins/ES/converter/esconvert.exe", "Runner:scripts/ES.luau"]);
+        assert!(!p.alone && p.programs.is_empty(), "{:?}", p.programs);
+        assert_eq!(p.skipped.iter().map(|(f, _)| f.rsplit('/').next().unwrap()).collect::<Vec<_>>(), ["ES-Setup-1.3.2.exe", "update.bat"]);
+        assert_eq!(rels(&plan_for(&files, None)), ["Runner:plugins/ES.asi", "Runner:scripts/ES.luau"], "not unless the user allows it");
+    }
+
+    #[test]
+    fn a_program_outside_the_mods_folders_gets_its_own() {
+        let p = allowed(&[("Mod-2/plugins/Radio.asi", "MZ"), ("Mod-2/app/Radio.exe", "MZ"), ("Mod-2/app/data/list.db", ""), ("Mod-2/docs/a.png", ""), ("Mod-2/xinput1_4.dll", "MZ")], false);
+        assert_eq!(rels(&p), ["Runner:plugins/Radio.asi", "Runner:programs/mod-x/app/data/list.db", "Runner:programs/mod-x/app/Radio.exe"]);
+        let hook = allowed(&[("bin/ViceHook.dll", "MZ"), ("bin/ViceMenu.asi", "MZ"), ("vicerpf/vicerpf.exe", "MZ")], false);
+        assert_eq!(rels(&hook), ["Native:ViceHook.dll", "Native:ViceMenu.asi"], "a loader's tools stay out");
+    }
+
+    #[test]
+    fn a_mod_that_is_only_a_program_stays_out_of_the_game() {
+        // The top folder carries the version, so the program would lose its settings.
+        let p = allowed(&[("Tool-1.2/Tool.exe", "MZ"), ("Tool-1.2/helper.dll", "MZ"), ("Tool-1.2/plugins/platforms/qwindows.dll", "MZ"), ("Tool-1.2/tool.ini", "")], false);
+        assert_eq!(rels(&p), ["Runner:programs/mod-x/helper.dll", "Runner:programs/mod-x/plugins/platforms/qwindows.dll", "Runner:programs/mod-x/Tool.exe", "Runner:programs/mod-x/tool.ini"]);
+        assert!(p.alone && p.files.iter().all(|f| f.slot.is_none()));
+        assert_eq!(rels(&allowed(&[("Setup.exe", "MZ")], false)), ["Runner:programs/mod-x/Setup.exe"]);
+        // A mod for the game stays one, unless the user is known to run it by hand.
+        let kit = [("Kit.exe", "MZ"), ("sample/plugins/A.asi", "MZ")];
+        assert!(!allowed(&kit, false).alone && allowed(&kit, true).alone);
+        assert!(!allowed(&[("mods/Radio.dll", "MZ"), ("Radio.exe", "MZ")], false).alone);
+        assert_eq!((program_dir("github:A/B.c"), program_dir("file:con")), ("mod-a-b-c".into(), "mod-con".into()));
     }
 
     #[test]

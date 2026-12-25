@@ -122,6 +122,8 @@ export type Settings = {
   keysInGame: boolean;
   /** Mods that come with a program may be downloaded. */
   allowPrograms: boolean;
+  /** Mods let through one by one while the others stay blocked. */
+  allowedPrograms: { uid: string; name: string }[];
   /** The Windows key code that shows it, with its modifiers as in `keyCode`. */
   keysInGameKey: number;
 };
@@ -176,7 +178,7 @@ export type Played = {
   runner: string | null;
   save: { name: string; at: string | null; /** As the game's load menu shows it, before rounding. */ progress: number | null } | null;
 };
-export type SiteNews = { uid: string; state: "started" | "done" | "failed" | "refused" | "closed"; path: string | null };
+export type SiteNews = { uid: string; state: "started" | "done" | "failed" | "refused" | "program" | "closed"; path: string | null };
 export type NewFile = { path: string; name: string; size: number; sure: boolean };
 export type SourceInfo = { id: string; name: string; home: string; access: string; browsable: boolean; checked: string; optional: boolean };
 /** The runner is somewhere else now and its mods are still tracked in the old folder. `gone`: no runner is left there. */
@@ -251,6 +253,8 @@ export type Plan = {
   variant: string | null;
   skipped: [string, string][];
   framework: string | null;
+  /** The download is a program as a whole, kept in a folder of its own. */
+  alone: boolean;
 };
 export type Review = {
   token: string;
@@ -327,6 +331,10 @@ export type Spot = {
   fix: { action: "park"; path: string } | { action: "move"; path: string; to: string } | { action: "get"; uid: string; name: string };
 };
 export type Installed = { record: Rec; state: "on" | "off" | "partly" | "fixed" | "damaged"; /** The runner loads it now. */ active: boolean; /** Why one that is switched on is not loaded. */ idle: string | null; health: Report; runners: Word[]; options: string[] };
+/** A mod's own programs, which Palm installs but never starts. */
+export const programs = (r: Rec) => r.files.map((f) => f.path).filter((p) => /\.(exe|msi|msix|scr|com|pif)$/i.test(p));
+/** Is the mod a program with a folder of its own, and nothing in the game? */
+export const isProgram = (r: Rec) => programs(r).length > 0 && r.files.every((f) => /[\\/]programs[\\/]mod-/i.test(f.path));
 export type Preview = { remove: string[]; restore: string[]; changed: string[]; missing: string[]; kept: string[]; dependents: string[] };
 /** The mod a file nobody manages was recognised as. `exact`: its checksum matches a release. */
 export type Hit = { uid: string; name: string; version: string | null; exact: boolean };
@@ -346,6 +354,8 @@ export type GitHub = { login: string | null; device: boolean; dropped: boolean }
 export const api = {
   boot: () => invoke<Boot>("boot"),
   dismissNotice: () => invoke<void>("dismiss_notice"),
+  /** Let the program in this one mod through; with a path, only in that file of the user's own. */
+  allowProgram: (uid: string, path?: string) => invoke<void>("allow_program", { uid, path }),
   saveSettings: (settings: Settings) => invoke<Boot>("save_settings", { settings }),
   forgetTarget: (exe: string) => invoke<Boot>("forget_target", { exe }),
   /** `test` says which slot it was chosen for: the stable or the test build. */
@@ -491,7 +501,7 @@ export const pickRunner = async () => {
 };
 export const pickLauncher = () =>
   open({ title: t("Choose the launcher you start the game with"), filters: [{ name: t("Programs"), extensions: ["exe"] }] }) as Promise<string | null>;
-export const MOD_FILES = ["zip", "rar", "7z", "asi", "dll", "luau", "rpf"];
+export const MOD_FILES = ["zip", "rar", "7z", "asi", "dll", "luau", "rpf", "exe", "msi"];
 export const pickMod = () =>
   open({
     title: t("Choose a mod file"),

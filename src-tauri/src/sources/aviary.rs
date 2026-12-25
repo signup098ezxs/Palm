@@ -137,6 +137,12 @@ async fn entry(net: &Net, m: &ModInfo, fresh: bool) -> Result<Entry> {
     file.mods.into_iter().find(|e| e.id == id).context("aVIary no longer lists this mod.")
 }
 
+/// The pictures the registry has of a mod.
+pub async fn pictures(net: &Net, id: &str) -> Vec<String> {
+    let Ok((file, _)) = net.json::<File>(FILE, TTL, false).await else { return vec![] };
+    file.mods.into_iter().find(|e| e.id == id).map(|e| e.images).unwrap_or_default()
+}
+
 /// The files the registry itself names, for a mod without a repository of its own.
 pub async fn versions(net: &Net, m: &ModInfo, fresh: bool) -> Result<Vec<Release>> {
     let e = entry(net, m, fresh).await?;

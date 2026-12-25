@@ -17,8 +17,8 @@ use crate::net::{Net, unix};
 
 pub const LIBERTY: &str = "libertycity";
 pub const VICE: &str = "vicemods";
-const LIBERTY_LIST: &str = "https://libertycity.net/files/gta-6/";
-const VICE_LIST: &str = "https://vicemods.net/mods";
+pub(super) const LIBERTY_LIST: &str = "https://libertycity.net/files/gta-6/";
+pub(super) const VICE_LIST: &str = "https://vicemods.net/mods";
 
 /// How long the first pages count as current, and how long until everything is read again, which
 /// also drops what the site has removed.

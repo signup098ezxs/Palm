@@ -236,7 +236,7 @@ How the inbox works and how to set one up is in [reports/README.md](reports/READ
 - Mods that unlock GTA+ are refused.
 - A mod that replaces the game's own `.rpf` archives is installed only after you agree. Palm copies the originals first and puts them back on uninstall. It replaces only archives your game already has, and needs free space for the copies. If a game update changed an archive meanwhile, Palm leaves the newer file alone.
 - Many mods don't state a game or loader version. Palm says so instead of guessing.
-- Palm does not install programs (`.exe` files) that come with a mod. When an older copy of such a program from an earlier version is still in place, the install check says so, and you replace it yourself.
+- Mods that come with a program (`.exe` file) are blocked, unless you turn that off in Settings. Even then, Palm does not install or start the program. When an older copy of such a program from an earlier version is still in place, the install check says so, and you replace it yourself.
 - PortWatch has few test results for LMB and none for Shadder, so many mods show as unknown there. What authors write is read by simple rules: an unclear sentence counts as nothing said. Shadder's crash reports are not read yet.
 - Keys set in LMB's launcher are shown but can only be changed there.
 - Palm compares hotkeys only when mods name them in a settings file. Keys fixed inside a mod's code, and two mods changing the same thing while the game runs, cannot be seen beforehand.

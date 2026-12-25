@@ -37,6 +37,20 @@ pub struct Asset {
 static OTHER_GAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"gta[-_ ]?(?:v|5|iv|4)(?:[^a-z0-9]|$)|rdr2").unwrap());
 
 /// Judge a release file by name: can Palm open it, and is it meant for Vodka on Windows?
+const INSTALLER: &str = "Installer program. Palm never runs these.";
+
+/// With the blocking off, programs can be downloaded too. One is only the first choice when no release has a mod file.
+pub fn allow_programs(all: &mut [Release]) {
+    let none = best(all).is_none();
+    for r in all {
+        let mut first = none;
+        for a in r.assets.iter_mut().filter(|a| a.unusable.as_deref() == Some(INSTALLER) && crate::policy::is_program(&a.name)) {
+            (a.unusable, a.recommended) = (None, first);
+            first = false;
+        }
+    }
+}
+
 fn judge(name: &str) -> (Option<String>, i32) {
     let n = name.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| n.contains(w));
@@ -45,7 +59,7 @@ fn judge(name: &str) -> (Option<String>, i32) {
         return (Some("Not a mod file".into()), -100);
     }
     if matches!(ext, "exe" | "msi" | "cmd" | "bat" | "ps1") {
-        return (Some("Installer program. Palm never runs these.".into()), -50);
+        return (Some(INSTALLER.into()), -50);
     }
     if has(&["linux", "macos", "darwin", "android", "ps5", "steamdeck"]) || matches!(ext, "elf" | "so" | "pkg" | "dmg" | "deb" | "appimage" | "gz" | "xz" | "tar") {
         return (Some("Not for Windows".into()), -60);
@@ -69,6 +83,9 @@ fn judge(name: &str) -> (Option<String>, i32) {
     }
     if has(&["x64", "win64", "windows"]) {
         score += 3;
+    }
+    if has(&["importer"]) {
+        score -= 8; // a program for making content, beside the mod itself
     }
     if matches!(ext, "zip" | "7z" | "rar") {
         score += 2; // archives carry the files a bare library may need
@@ -293,6 +310,25 @@ mod tests {
         assert_eq!(top(&["Mod-vodka.zip", "Mod-larp.zip"]).as_deref(), Some("Mod-larp.zip"));
         assert_eq!(top(&["Mod-vodka.zip", "Mod-LarpCity.zip"]).as_deref(), Some("Mod-vodka.zip"));
         assert_eq!(top(&["larp-setup.exe"]), None);
+    }
+
+    #[test]
+    fn a_program_is_offered_only_with_the_blocking_off() {
+        let rel = |names: &[&str]| Release { assets: finish(names.iter().map(|n| Asset { name: (*n).into(), url: "https://x".into(), size: 0, sha256: None, unusable: None, recommended: false, score: 0 }).collect()), ..Default::default() };
+        let top = |all: &[Release]| super::best(all).map(|(_, a)| a.name.clone());
+        let mut only = [rel(&["Setup.exe", "install.bat", "notes.txt"])];
+        assert_eq!(top(&only), None);
+        allow_programs(&mut only);
+        assert_eq!(top(&only).as_deref(), Some("Setup.exe"));
+        assert!(only[0].assets.iter().all(|a| a.unusable.is_none() == (a.name == "Setup.exe")));
+        let mut both = [rel(&["Setup.exe"]), rel(&["Mod.zip", "Setup.exe"])];
+        allow_programs(&mut both);
+        assert_eq!(top(&both).as_deref(), Some("Mod.zip"));
+    }
+
+    #[test]
+    fn an_importer_comes_after_the_mod_itself() {
+        assert_eq!(best(&["VicePeds-Importer-1.0.6.zip", "VicePeds-1.0.6.zip"]).as_deref(), Some("VicePeds-1.0.6.zip"));
     }
 
     // Real release file lists.

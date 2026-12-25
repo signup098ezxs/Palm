@@ -111,6 +111,12 @@ pub fn is_runner_name(name: &str) -> bool {
         && !["launcher", "setup", "update", "install", "crash"].iter().any(|w| n.contains(w))
 }
 
+/// The version a runner's own folder names.
+pub fn version_of(exe: &Path) -> Option<String> {
+    let dir = exe.parent()?;
+    (kind(exe) == Some(LMB)).then(|| lmb_version(dir)).flatten().or_else(|| version(dir))
+}
+
 /// "Vodka", "Shadder" or "LMB" from the exe's own name and place, even when the file is gone.
 pub fn kind(exe: &Path) -> Option<&'static str> {
     let n = exe.file_name()?.to_str()?.to_ascii_lowercase();

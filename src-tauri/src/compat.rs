@@ -855,7 +855,25 @@ pub fn loader_off(rec: &Record, r: &Runner) -> bool {
     }
 }
 
+/// Why nothing of this kind loads now, because the loader it needs is off or missing.
+fn slot_off(slot: Slot, r: &Runner) -> Option<&'static str> {
+    let vise = r.vise.as_ref();
+    match slot {
+        Slot::Native => r.native_disabled.is_some().then_some("Native mods are switched off"),
+        Slot::Plugin | Slot::Script if vise.is_none() => Some("VISE is not installed"),
+        Slot::Plugin | Slot::Script if !vise.is_some_and(|v| v.enabled) => Some("VISE is switched off"),
+        Slot::Script if !vise.is_some_and(|v| v.has_luau) => Some("VISE's vise-luau.asi is missing or off"),
+        _ => None,
+    }
+}
+
+/// Whether the runner loads a file it finds in its folders, whoever put it there.
+pub fn loads(f: &FoundMod, r: &Runner) -> bool {
+    f.enabled && !f.shadowed && (r.custom || slot_off(f.slot, r).is_none())
+}
+
 /// Why the runner does not load a mod that is switched on, going by what the runner reads now. None: it does.
+
 pub fn not_loaded(rec: &Record, health: &Report, env: &Env) -> Option<String> {
     let Some(r) = env.runner else { return Some("No runner is set".into()) };
     if let Some(b) = health.findings.iter().find(|f| f.level == Level::Block) {
@@ -875,14 +893,11 @@ pub fn not_loaded(rec: &Record, health: &Report, env: &Env) -> Option<String> {
             continue; // Palm only copies into a custom folder: being there and on is all it can know
         }
         let seen = env.found.iter().find(|e| e.path.file_name().zip(at.file_name()).is_some_and(|(a, b)| a.eq_ignore_ascii_case(b)) && same_path(&e.path, &at));
-        let no = match slot {
-            Slot::Native if r.native_disabled.is_some() => "Native mods are switched off",
-            Slot::Plugin | Slot::Script if vise.is_none() => "VISE is not installed",
-            Slot::Plugin | Slot::Script if !vise.is_some_and(|v| v.enabled) => "VISE is switched off",
-            Slot::Script if !vise.is_some_and(|v| v.has_luau) => "VISE's vise-luau.asi is missing or off",
-            _ if seen.is_none() => "It is in a folder the runner does not read",
-            _ if seen.is_some_and(|e| e.shadowed) => "Another copy has the same name",
-            _ => continue,
+        let no = match slot_off(slot, r) {
+            Some(why) => why,
+            None if seen.is_none() => "It is in a folder the runner does not read",
+            None if seen.is_some_and(|e| e.shadowed) => "Another copy has the same name",
+            None => continue,
         };
         return Some(no.into());
     }
@@ -1221,6 +1236,23 @@ mod tests {
         assert_eq!(idle(&recs[1], &r).as_deref(), Some("VISE is switched off"));
         fs::remove_file(dir.join("mods/one.asi")).unwrap();
         assert_eq!(idle(&recs[0], &r).as_deref(), Some("Files are missing"));
+    }
+
+    #[test]
+    fn a_file_put_there_by_hand_loads_like_a_managed_one() {
+        let (_t, exe) = fixture();
+        let dir = exe.parent().unwrap();
+        let mut r = runner::inspect(&exe, None, None).unwrap();
+        let file = |slot, enabled, shadowed| FoundMod { name: "a".into(), path: dir.join("a"), slot, enabled, size: 1, shadowed };
+        assert!(loads(&file(Slot::Native, true, false), &r) && loads(&file(Slot::Script, true, false), &r));
+        assert!(!loads(&file(Slot::Native, false, false), &r) && !loads(&file(Slot::Native, true, true), &r));
+        r.vise.as_mut().unwrap().has_luau = false;
+        assert!(!loads(&file(Slot::Script, true, false), &r) && loads(&file(Slot::Plugin, true, false), &r));
+        r.vise.as_mut().unwrap().enabled = false;
+        r.native_disabled = Some("off".into());
+        assert!(!loads(&file(Slot::Plugin, true, false), &r) && !loads(&file(Slot::Native, true, false), &r));
+        r.custom = true;
+        assert!(loads(&file(Slot::Native, true, false), &r));
     }
 
     #[test]

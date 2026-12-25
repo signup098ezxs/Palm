@@ -92,7 +92,7 @@ pub fn open(app: &AppHandle, m: &ModInfo, dir: PathBuf) -> Result<()> {
                         return false;
                     }
                     let name = destination.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
-                    let safe = matches!(url.scheme(), "https" | "blob") && fsx::safe_name(&name) && browser::is_mod_file(&name);
+                    let safe = matches!(url.scheme(), "https" | "blob") && fsx::safe_name(&name) && (browser::is_mod_file(&name) || view.state::<App>().settings().allow_programs && crate::policy::is_program(&name));
                     if !safe {
                         tell2("refused", None);
                         return false;

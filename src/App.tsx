@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ArrowUpCircle, Check, CircleHelp, Compass, Cpu, Download, House, Inbox as Tray, Keyboard, Lightbulb, ScrollText, Layers, Minus, Play, Search, Settings as Gear, Square, TriangleAlert, X } from "lucide-react";
 import { api, MOD_FILES, pickLauncher, unread, versionText, type Boot, type Catalogue, type Chat, type Draft, type Installed, type Item, type Mail, type Updates, type Word, VICEHOOK, VISE } from "./api";
-import { again, useInstaller, type Failed } from "./install";
+import { PROGRAM, again, useInstaller, type Failed } from "./install";
 import { en, resolve, setLang, t, tn, tr } from "./i18n";
 import { play, press, setSounds } from "./sound";
 import { Splash, type Stage } from "./Splash";
@@ -205,19 +205,26 @@ export function App() {
   );
   const [ai, setAi] = useState<AiCase | null>(null);
   // A failed install offers a ready request for an AI assistant, so its toast stays until dismissed.
+  const goTo = useRef<Store["go"]>(() => {});
   const fail = useCallback(
-    (text: string, f: Failed) =>
+    (text: string, f: Failed) => {
+      if (f.error === PROGRAM) {
+        // Its button changes with the list.
+        void refreshCatalogue(false);
+        return toast(text, true, { label: t("Open settings"), run: () => goTo.current("settings", "behaviour") });
+      }
       toast(text, true, {
         label: t("Ask an AI"),
         run: () => {
           const m = catalogueRef.current?.mods.find((x) => x.uid === f.uid);
           setAi({ tried: t("I tried to install {name} with Palm.", { name: f.name }), mod: { name: f.name, version: f.tag ?? m?.version, source: m?.source, page: m?.page }, error: f.error });
         },
-      }, { category: "install", title: t("{name} could not be installed", { name: f.name }), error: f.error }),
-    [toast],
+      }, { category: "install", title: t("{name} could not be installed", { name: f.name }), error: f.error });
+    },
+    [toast, refreshCatalogue],
   );
   const wantLoaders = useRef(false);
-  const { jobs, ask, install, onDownloads } = useInstaller(installedNow, fail, useCallback(() => wantLoaders.current, []), useCallback((uid: string) => doubted.current(uid), []));
+  const { jobs, ask, install, onDownloads } = useInstaller(installedNow, fail, useCallback(() => wantLoaders.current, []), useCallback((uid: string) => doubted.current(uid), []), useCallback((name: string) => toast(t("{name} is in your download folder. It is a program: Palm never starts it, and it can harm your PC.", { name }), true), [toast]));
   const doubted = useRef<(uid: string) => Word | null>(() => null);
   inUse.runner = boot?.runner?.name ?? "";
   // Asked before an install. Loaders are left out: Palm checks itself whether they fit the runner. So is a mod that is
@@ -463,6 +470,7 @@ export function App() {
       },
     [views, playGame, starting, boot, catalogue, loading, refreshCatalogue, installed, live, reload, tick, items, page, mod, trail, jobs, install, toast, attempt],
   );
+  if (store) goTo.current = store.go;
 
   /** One step back: out of a dialog, out of a mod, or to the page before. */
   const back = useRef(() => {});

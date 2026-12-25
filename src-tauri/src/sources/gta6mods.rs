@@ -16,7 +16,7 @@ use crate::net::{Net, unix};
 
 pub const ID: &str = "gta6mods";
 const SITEMAP: &str = "https://gta6-mods.io/hub-sitemap.xml";
-const PAGES: &str = "https://gta6-mods.io/mods/";
+pub(super) const PAGES: &str = "https://gta6-mods.io/mods/";
 /// shortcut: only the first pages of the sitemap are read, raise it when the site outgrows this.
 const MOST: usize = 200;
 

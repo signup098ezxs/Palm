@@ -1,13 +1,115 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Compass, Download, ExternalLink, FolderOpen, Layers, Play, RefreshCw } from "lucide-react";
-import { ago, api, VICEHOOK, VISE, type Crash, type Settings, type Spot } from "../api";
+import { listen } from "@tauri-apps/api/event";
+import { ArrowRight, Compass, Clock, Download, ExternalLink, FolderOpen, Gamepad2, Hourglass, Layers, Play, RefreshCw } from "lucide-react";
+import { ago, api, lasted, VICEHOOK, VISE, type Crash, type Played, type Settings, type Spot } from "../api";
 import { Button, gameMoved, playLabel, Restart, SourceMark, Switch, useStore } from "../ui";
 import logo from "../logo.svg";
-import { Sets } from "./Installed";
+import { byMod, Sets } from "./Installed";
 import { GoneNote } from "./Gone";
 import { MoveNote } from "./Move";
 import { COLOURS } from "./Settings";
-import { t, tn, tr } from "../i18n";
+import { locale, t, tn, tr } from "../i18n";
+
+/** The last session and how far the latest save is. Only what is known; nothing is estimated. */
+function LastPlayed() {
+  const s = useStore();
+  const [p, setP] = useState<Played | null>(null);
+  useEffect(() => {
+    const read = () => void api.lastPlayed().then(setP, () => setP(null));
+    read();
+    const timer = setInterval(read, 60_000);
+    const off = listen("played", () => void s.reload().then(read));
+    return () => {
+      clearInterval(timer);
+      void off.then((f) => f());
+    };
+  }, [s.tick, s.reload]);
+  // Mods put there by hand load too, though Palm does not manage them: one entry each, true when it loads.
+  const [byHand, setByHand] = useState<boolean[] | null>(null);
+  useEffect(
+    () =>
+      void Promise.all([api.modFiles(), api.foundations()]).then(
+        ([files, bases]) =>
+          setByHand([
+            ...byMod(files.filter((f) => !f.owner)).map((g) => g.some((f) => f.enabled) && g.every((f) => f.active || !f.enabled)),
+            ...bases.filter((b) => b.present && !b.record && !b.viaVise).map((b) => b.enabled),
+          ]),
+        () => setByHand(null),
+      ),
+    [s.tick],
+  );
+  if (!p) return null;
+  const { save } = p;
+  const { runner } = s.boot;
+  const all = [...s.installed.map((i) => i.active), ...(byHand ?? [])];
+  // Loaded by the runner Palm manages, which leaves out a mod that is on but does not load.
+  const loaded = runner && (
+    <div>
+      <dt>
+        <Layers size={15} aria-hidden /> {t("Mods loaded")}
+      </dt>
+      <dd>
+        <button type="button" title={t("Your mods")} onClick={() => s.go("installed")}>
+          {byHand ? t("{on} of {all}", { on: all.filter(Boolean).length, all: all.length }) : t("Unknown")}
+        </button>
+      </dd>
+      <small>{t("in {name}", { name: tr(runner.name) })}</small>
+      {!!byHand?.length && <small>{t("{n} put there by hand", { n: byHand.length })}</small>}
+    </div>
+  );
+  if (!p.at && !save)
+    return (
+      <div className="last none">
+        <Gamepad2 size={22} aria-hidden />
+        <p>
+          <b>{t("Your last session will show here")}</b>
+          {t("Play GTA VI and save once. Palm then shows when you played, for how long and how far you are.")}
+        </p>
+        {loaded && <dl>{loaded}</dl>}
+      </div>
+    );
+  const time = (sec: number, o: Intl.DateTimeFormatOptions) => new Date(sec * 1000).toLocaleString(locale(), { hour: "numeric", minute: "2-digit", ...o });
+  const span = p.start && p.at ? lasted((p.running ? Date.now() / 1000 : (p.seen ?? p.at)) - p.start) : null;
+  const percent = save?.progress == null ? null : Math.floor(save.progress);
+  const unknown = <span className="soft">{t("Not recorded")}</span>;
+  return (
+    <div className="last" role="group" aria-label={t("Your last session")}>
+      <div className="last-progress">
+        <strong>{percent != null ? t("Your progress is {n}%", { n: percent }) : save ? t("Palm could not read your progress") : t("No save found yet")}</strong>
+        {percent != null && (
+          <div className="meter" aria-hidden>
+            <i style={{ width: `${percent}%` }} />
+          </div>
+        )}
+        {save && <small title={save.name}>{t("Latest save: {name}", { name: save.name })}</small>}
+      </div>
+      <dl>
+        <div>
+          <dt>
+            <Clock size={15} aria-hidden /> {t("Last played")}
+          </dt>
+          <dd>{p.running ? <span className="lit">{t("Playing now")}</span> : p.at ? ago(p.at) : unknown}</dd>
+          {p.running && p.start ? <small>{t("Since {time}", { time: time(p.start, {}) })}</small> : p.at && <small>{time(p.at, { day: "numeric", month: "short" })}</small>}
+        </div>
+        <div>
+          <dt>
+            <Gamepad2 size={15} aria-hidden /> {t("Launcher")}
+          </dt>
+          <dd>{p.runner ? tr(p.runner) : unknown}</dd>
+        </div>
+        <div>
+          <dt>
+            <Hourglass size={15} aria-hidden /> {t("Play time")}
+          </dt>
+          <dd>{span ?? unknown}</dd>
+          {span && (p.running ? <small>{t("so far")}</small> : p.seen ? <small>{t("seen by Palm until {time}", { time: time(p.seen, { day: "numeric", month: "short" }) })}</small> : p.atLeast && <small>{t("at least, Palm was closed at the end")}</small>)}
+        </div>
+        {loaded}
+      </dl>
+    </div>
+  );
+}
+
 /** Vodka's own crash report, read for names of mods. Being named is a hint, not proof. */
 function CrashNote() {
   const s = useStore();
@@ -124,7 +226,25 @@ export function Home() {
             </Button>
           </div>
         </div>
+        <LastPlayed />
       </section>
+
+      <div className="go" role="group" aria-label={t("Go to")}>
+        <button type="button" onClick={() => s.go("discover")}>
+          <Compass size={18} aria-hidden /> {t("Discover")}
+        </button>
+        <button type="button" onClick={() => s.go("installed")}>
+          <Layers size={18} aria-hidden /> {t("Your mods")}
+          {updates.length > 0 && <i aria-label={tn(updates.length, "1 update ready", "{n} updates ready")}>{updates.length}</i>}
+        </button>
+        <button type="button" onClick={() => s.go("downloads")}>
+          <Download size={18} aria-hidden /> {t("Downloads")}
+          {working > 0 && <i aria-label={t("{n} in progress", { n: working })}>{working}</i>}
+        </button>
+        <button type="button" disabled={!runner} onClick={() => runner && void s.attempt(() => api.reveal(runner.nativeDir))}>
+          <FolderOpen size={18} aria-hidden /> {t("Mods folder")}
+        </button>
+      </div>
 
       {notice && (
         <div className="note">
@@ -265,28 +385,6 @@ export function Home() {
                 ))}
               </div>
             </div>
-          </div>
-        </section>
-
-        <section className="panel ctl-go" aria-labelledby="ctl-go">
-          <div className="bar">
-            <h2 id="ctl-go">{t("Go to")}</h2>
-          </div>
-          <div className="go">
-            <button type="button" onClick={() => s.go("discover")}>
-              <Compass size={18} aria-hidden /> {t("Discover")}
-            </button>
-            <button type="button" onClick={() => s.go("installed")}>
-              <Layers size={18} aria-hidden /> {t("Your mods")}
-              {updates.length > 0 && <i aria-label={tn(updates.length, "1 update ready", "{n} updates ready")}>{updates.length}</i>}
-            </button>
-            <button type="button" onClick={() => s.go("downloads")}>
-              <Download size={18} aria-hidden /> {t("Downloads")}
-              {working > 0 && <i aria-label={t("{n} in progress", { n: working })}>{working}</i>}
-            </button>
-            <button type="button" disabled={!runner} onClick={() => runner && void s.attempt(() => api.reveal(runner.nativeDir))}>
-              <FolderOpen size={18} aria-hidden /> {t("Mods folder")}
-            </button>
           </div>
         </section>
 

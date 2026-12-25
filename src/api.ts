@@ -33,6 +33,8 @@ export type ModInfo = {
   archived: boolean;
   /** A program that runs beside the game: the user gets it from its page. */
   beside: boolean;
+  /** Its download holds a program, which Palm blocks unless the user allows it. */
+  program: boolean;
 };
 export type Listed = ModInfo & { runners: Word[] };
 
@@ -118,6 +120,8 @@ export type Settings = {
   pagesInBrowser: boolean;
   /** The list of keys shows in the game. */
   keysInGame: boolean;
+  /** Mods that come with a program may be downloaded. */
+  allowPrograms: boolean;
   /** The Windows key code that shows it, with its modifiers as in `keyCode`. */
   keysInGameKey: number;
 };
@@ -159,6 +163,19 @@ export type SaveCopy = { id: string; runner: string | null; at: string; why: str
 export type ModSets = { sets: { name: string; active: boolean }[]; paused: boolean };
 export type Suspect = { id: string | null; name: string; on: boolean };
 export type Crash = { at: number; named: Suspect[]; newest: Suspect | null; /** The game's own files are the likely cause. */ incomplete: boolean };
+/** The last session and the latest save. What is not known is null. Times are Unix seconds. */
+export type Played = {
+  running: boolean;
+  start: number | null;
+  /** The game was saved after Palm closed: what Palm saw of it ends here. */
+  seen: number | null;
+  /** When it ended, or was last seen. */
+  at: number | null;
+  /** The end was not seen, so it lasted at least this long. */
+  atLeast: boolean;
+  runner: string | null;
+  save: { name: string; at: string | null; /** As the game's load menu shows it, before rounding. */ progress: number | null } | null;
+};
 export type SiteNews = { uid: string; state: "started" | "done" | "failed" | "refused" | "closed"; path: string | null };
 export type NewFile = { path: string; name: string; size: number; sure: boolean };
 export type SourceInfo = { id: string; name: string; home: string; access: string; browsable: boolean; checked: string; optional: boolean };
@@ -309,7 +326,7 @@ export type Installed = { record: Rec; state: "on" | "off" | "partly" | "fixed" 
 export type Preview = { remove: string[]; restore: string[]; changed: string[]; missing: string[]; kept: string[]; dependents: string[] };
 /** The mod a file nobody manages was recognised as. `exact`: its checksum matches a release. */
 export type Hit = { uid: string; name: string; version: string | null; exact: boolean };
-export type Loose = { name: string; path: string; slot: Slot; enabled: boolean; size: number; shadowed: boolean; owner: string | null; known: Hit | null; /** The version the file itself states. */ stated: string | null };
+export type Loose = { name: string; path: string; slot: Slot; enabled: boolean; size: number; shadowed: boolean; /** The runner loads it now. */ active: boolean; owner: string | null; known: Hit | null; /** The version the file itself states. */ stated: string | null };
 export type Backup = { id: string; label: string; at: string; files: { target: string; copy: string }[]; record: unknown };
 export type Update = { tag: string; at: string | null; kept: boolean };
 /** `updates` waits for "Update all"; `kept` are hints for mods whose version the user keeps. */
@@ -350,6 +367,7 @@ export const api = {
   catalogue: (fresh: boolean) => invoke<Catalogue>("catalogue", { fresh }),
   releases: (uid: string, fresh = false) => invoke<Release[]>("releases", { uid, fresh }),
   readme: (uid: string) => invoke<string>("readme", { uid }),
+  pictures: (uid: string) => invoke<string[]>("pictures", { uid }),
   precheck: (uid: string) => invoke<Report>("precheck", { uid }),
   addLink: (link: string) => invoke<Listed>("add_link", { link }),
   removeLink: (uid: string) => invoke<void>("remove_link", { uid }),
@@ -433,6 +451,7 @@ export const api = {
   modSets: () => invoke<ModSets>("mod_sets"),
   setAction: (action: "save" | "use" | "delete" | "off" | "back", name = "") => invoke<void>("set_action", { action, name }),
   lastCrash: () => invoke<Crash | null>("last_crash"),
+  lastPlayed: () => invoke<Played>("last_played"),
   optionFiles: (id: string) => invoke<string[]>("options_list", { id }),
   readOptions: (id: string, path: string) => invoke<string>("options_read", { id, path }),
   writeOptions: (id: string, path: string, was: string, now: string) => invoke<void>("options_write", { id, path, was, now }),
@@ -490,6 +509,14 @@ export const ago = (s: string | number | null) => {
   for (const [unit, n] of [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60]] as const)
     if (sec >= n) return f.format(-Math.floor(sec / n), unit);
   return t("just now");
+};
+
+/** A length of time, such as "1 hr 5 min". */
+export const lasted = (sec: number) => {
+  const min = Math.floor(sec / 60);
+  if (min < 1) return t("Less than a minute");
+  const f = (n: number, unit: string) => new Intl.NumberFormat(locale(), { style: "unit", unit, unitDisplay: "short" }).format(n);
+  return [min >= 60 && f(Math.floor(min / 60), "hour"), min % 60 > 0 && f(min % 60, "minute")].filter(Boolean).join(" ");
 };
 
 export const CATEGORIES: Record<string, string> = {

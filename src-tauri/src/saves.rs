@@ -40,6 +40,8 @@ pub struct Copy {
 pub struct Slot {
     pub name: String,
     pub at: Option<String>,
+    /// The percentage the game's load menu shows for it, before rounding.
+    pub progress: Option<f32>,
 }
 
 /// A copy and the saved games in it.
@@ -57,24 +59,49 @@ pub fn listed(store: &Path) -> Vec<Listed> {
         .collect()
 }
 
-/// The saved games in a save folder, newest first. Blob `1` of a slot is its header: the time
-/// is at byte 16, the name at byte 36.
+/// The file that holds a blob of a save: its place in the manifest, which other blobs, such as those of
+/// VISE's scripts, can move. The manifest is the slot's name twice, then the blobs, each with its length first.
+fn blob(dir: &Path, name: &str, usual: &str) -> PathBuf {
+    let place = || {
+        let bytes = fs::read(dir.join("manifest")).ok()?;
+        let (mut rest, mut names) = (bytes.as_slice(), vec![]);
+        while let Some((n, tail)) = rest.split_first_chunk::<4>() {
+            let n = u32::from_le_bytes(*n) as usize;
+            names.push(tail.get(..n)?);
+            rest = &tail[n..];
+        }
+        names.iter().skip(2).position(|n| *n == name.as_bytes())
+    };
+    dir.join(place().map_or_else(|| usual.into(), |i| i.to_string()))
+}
+
+/// The percentage in the plain start of a save's data, which must carry the same time as its header.
+fn progress(data: &Path, time: &[u8]) -> Option<f32> {
+    use std::io::Read;
+    let mut b = [0; 0x15C];
+    fs::File::open(data).ok()?.read_exact(&mut b).ok()?;
+    let percent = f32::from_le_bytes(b[0x158..0x15C].try_into().ok()?);
+    (b.starts_with(b"ASAV") && &b[0x20..0x28] == time && (0.0..=100.0).contains(&percent)).then_some(percent)
+}
+
+/// The saved games in a save folder, newest first. In a slot's header the time is at byte 16 and
+/// the name at byte 36.
 pub fn slots(dir: &Path) -> Vec<Slot> {
-    let mut newest: std::collections::BTreeMap<String, (u64, String)> = Default::default();
+    let mut newest: std::collections::BTreeMap<String, (u64, PathBuf)> = Default::default();
     for f in fsx::walk(dir).unwrap_or_default() {
         let parts: Vec<&str> = f.split('/').collect();
-        let [.., slot, version, "1"] = parts[..] else { continue };
+        let [.., slot, version, _] = parts[..] else { continue };
         let Some(n) = version.strip_prefix('v').and_then(|v| v.parse().ok()).filter(|_| slot.starts_with("SARC")) else { continue };
         if newest.get(slot).is_none_or(|(old, _)| *old < n) {
-            newest.insert(slot.into(), (n, f.clone()));
+            newest.insert(slot.into(), (n, dir.join(&f).parent().unwrap_or(dir).to_path_buf()));
         }
     }
-    let read = |f: &str| -> Option<Slot> {
-        let b = fs::read(dir.join(f)).ok().filter(|b| b.len() > 36)?;
+    let read = |v: &Path| -> Option<Slot> {
+        let b = fs::read(blob(v, "Save Game Header", "1")).ok().filter(|b| b.len() > 36)?;
         let name: Vec<u16> = b[36..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0).collect();
         let time = u32::from_le_bytes([b[16], b[17], b[18], b[19]]);
         let at = chrono::DateTime::<chrono::Utc>::from_timestamp(time.into(), 0).filter(|_| time > 0);
-        Some(Slot { name: String::from_utf16_lossy(&name), at: at.map(|t| t.to_rfc3339()) })
+        Some(Slot { name: String::from_utf16_lossy(&name), at: at.map(|t| t.to_rfc3339()), progress: progress(&blob(v, "Save Game Data", "0"), &b[16..24]) })
     };
     let mut out: Vec<Slot> = newest.values().filter_map(|(_, f)| read(f)).collect();
     out.sort_by(|a, b| b.at.cmp(&a.at));
@@ -429,6 +456,36 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_progress_of_a_save_whose_blobs_a_script_moved() {
+        let t = tempfile::tempdir().unwrap();
+        let v = t.path().join("0009/user/SARC0015~b/v2");
+        fs::create_dir_all(&v).unwrap();
+        let time = 1_798_177_746u64.to_le_bytes();
+        let mut head = vec![0u8; 296];
+        head[16..24].copy_from_slice(&time);
+        head[36] = b'A';
+        let mut data = vec![0u8; 0x200];
+        data[..4].copy_from_slice(b"ASAV");
+        data[0x20..0x28].copy_from_slice(&time);
+        data[0x158..0x15C].copy_from_slice(&74.25f32.to_le_bytes());
+        for (f, b) in [("0", vec![1; 123]), ("1", vec![1; 106]), ("2", data.clone()), ("3", head)] {
+            fs::write(v.join(f), b).unwrap();
+        }
+        let names = ["SARC0015", "SARC0015", "ExtendedShops.outfits", "ExtendedShops.styles", "Save Game Data", "Save Game Header"];
+        fs::write(v.join("manifest"), names.iter().flat_map(|n| [&(n.len() as u32).to_le_bytes()[..], n.as_bytes()].concat()).collect::<Vec<u8>>()).unwrap();
+        let s = slots(t.path()).remove(0);
+        assert_eq!((s.name.as_str(), s.progress), ("A", Some(74.25)));
+        // Data of another save, or not a percentage: nothing rather than something wrong.
+        data[0x20] ^= 1;
+        fs::write(v.join("2"), &data).unwrap();
+        assert_eq!(slots(t.path())[0].progress, None);
+        data[0x20] ^= 1;
+        data[0x158..0x15C].copy_from_slice(&f32::NAN.to_le_bytes());
+        fs::write(v.join("2"), &data).unwrap();
+        assert_eq!(slots(t.path())[0].progress, None);
+    }
+
+    #[test]
     fn a_copy_shows_its_saved_games_and_gives_the_settings_back_alone() {
         let t = tempfile::tempdir().unwrap();
         let (d, store) = (title(t.path()), t.path().join("store"));
@@ -452,6 +509,7 @@ mod tests {
         let all = listed(&store);
         assert_eq!(all[0].slots.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["(Auto) Last", "Première"]);
         assert_eq!(all[0].slots[0].at.as_deref(), Some("2023-11-14T22:16:40+00:00"));
+        assert_eq!(all[0].slots[0].progress, None);
 
         std::thread::sleep(std::time::Duration::from_millis(3));
         fs::write(&ini, "a=2").unwrap();

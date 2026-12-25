@@ -16,8 +16,41 @@ static PAID_CONTENT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\bentitlement\b|\b(?:ued|vvc)\b|\b(?:ultimate|deluxe) edition\b|\bvice city pack\b").unwrap()
 });
 
+const MANAGER: &str = "This is a mod manager or a launcher: a program of its own, not a mod. Palm cannot install it.";
+
+/// Said when a mod is blocked for the program in it. The interface knows it by its words.
+pub const PROGRAM: &str = "This mod comes with a program (.exe), so Palm blocked it. Programs can harm your PC.";
+/// Said when such a file was downloaded with the blocking off and holds nothing to install.
+pub const KEPT: &str = "Palm saved this program, but never starts it. Programs can harm your PC.";
+
+/// A file Windows starts as a program.
+pub fn is_program(name: &str) -> bool {
+    name.trim_end_matches(['.', ' ']).rsplit_once('.').is_some_and(|(_, ext)| ["exe", "msi", "msix", "scr", "com", "pif"].iter().any(|x| ext.eq_ignore_ascii_case(x)))
+}
+
+static MANAGER_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?:mods?|\bvise|\bvicehook)[\s_-]*manager\b").unwrap());
+static MANAGER_ABOUT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^\W*(?:[^.!?\n]{0,60}?\bis )?an? [^.:!?\n]{0,70}?\b(?:mod manager|mod update checker|(?:windows|game|gta (?:vi|6)) launcher)\b").unwrap()
+});
+/// A name that ends in "launcher", with or without a version.
+static LAUNCHER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)launcher(?:[\s_-]*(?:v?\d[\w.-]*|\([^)]*\)|\[[^\]]*\]))*\s*$").unwrap());
+/// A weapon, or a mod made for a launcher.
+static OTHER_LAUNCHER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(?:rocket|grenade|missile|rpg|flare|fireworks?|harpoon|net|bomb|web|snowball)[\s_-]*launcher|\bfor\b.*launcher").unwrap());
+/// Launchers, servers and managers that do not say so in a way a rule could tell.
+const PROGRAMS: &[&str] = &["github:dazacode/keystone", "github:vi-mp/vi-mp", "github:jalquezar/scarlettserver", "github:fritix8477/leonida-dispatch"];
+
+/// Another mod manager or a launcher: a program for itself that does nothing among a runner's mods.
+fn manager(info: &ModInfo) -> bool {
+    let named = |n: &str| MANAGER_NAME.is_match(n) || LAUNCHER.is_match(n) && !OTHER_LAUNCHER.is_match(n);
+    PROGRAMS.contains(&info.uid.as_str()) || named(&info.name) || named(info.repo.rsplit('/').next().unwrap_or_default()) || MANAGER_ABOUT.is_match(&info.summary)
+}
+
 /// Why this mod cannot be installed, if so.
 pub fn refused(info: &ModInfo) -> Option<&'static str> {
+    if manager(info) {
+        return Some(MANAGER);
+    }
     (GTA_PLUS.is_match(&info.name) || UNLOCKS_IT.is_match(&info.summary)).then_some(PAID)
 }
 
@@ -28,7 +61,7 @@ pub fn refused_files<'a>(mut files: impl Iterator<Item = &'a str>) -> Option<&'s
         .then_some(PAID)
 }
 
-/// Left out of Discover: unlockers for paid content, and runners, which are not mods.
+/// Left out of Discover: unlockers for paid content, and runners, launchers and mod managers, which are not mods.
 pub fn unlisted(info: &ModInfo) -> bool {
     info.category == "launchers"
         || refused(info).is_some()
@@ -42,6 +75,48 @@ mod tests {
 
     fn m(name: &str, summary: &str) -> ModInfo {
         ModInfo { name: name.into(), summary: summary.into(), ..Default::default() }
+    }
+
+    // Real listings.
+    #[test]
+    fn other_managers_and_launchers_are_no_mods() {
+        for (n, s) in [
+            ("GTA 6 Mod Manager", ""),
+            ("Aviary Mod Manager", ""),
+            ("VIse Manager", ""),
+            ("viper mod manager", ""),
+            ("GTA6ModManager", ""),
+            ("Audacity 6 Launcher", ""),
+            ("Leonida Launcher v1.2 (beta)", ""),
+            ("ManGrove Release", "A small, good-looking mod manager for GTA VI story mode: about 1,000 mods from five sites"),
+            ("VItal by Proper", "A lightweight, standalone GTA VI mod update checker for Windows. Automatically discovers installed mods"),
+        ] {
+            assert_eq!(refused(&m(n, s)), Some(MANAGER), "{n}");
+        }
+        assert!(unlisted(&ModInfo { uid: "github:vi-mp/vi-mp".into(), name: "VI:MP".into(), ..Default::default() }));
+        for (n, s) in [
+            ("Outfit & Body Manager", "a community made outfit/body manager"),
+            ("Enhanced Save Manager & Silent Autosaver", ""),
+            ("GTA 6 Hotkey Manager v1.1", ""),
+            ("GTA6 Mods", "Open-source GTA VI Story Mode quality-of-life .asi plugins and cross-launcher NightShift Mod Manager for Vodka"),
+            ("Better Rocket Launcher", ""),
+            ("Radio fix for the Vodka launcher", ""),
+            ("s21's CarLoader", "Add-on car loader for the Vodka and LarpMoreBetter launchers"),
+            ("YT Playlist Radio - VODKA Edition", "VODKA Launcher (ViceHook) compatibility shim"),
+            ("Mods Folder Loader", ""),
+        ] {
+            assert!(!unlisted(&m(n, s)), "{n}");
+        }
+    }
+
+    #[test]
+    #[ignore = "reads a saved mod list: PALM_LIST=<file>"]
+    fn what_the_saved_list_loses() {
+        let all: Vec<ModInfo> = crate::fsx::read_json(std::path::Path::new(&std::env::var("PALM_LIST").unwrap())).unwrap();
+        for x in all.iter().filter(|x| unlisted(x)) {
+            println!("OUT {} <{}> {}", x.name, x.uid, x.summary);
+        }
+        println!("of {}", all.len());
     }
 
     #[test]

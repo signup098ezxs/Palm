@@ -682,6 +682,13 @@ export function Places({ list }: { list: Spot[] }) {
   );
 }
 
+/** Files recognised as the same mod count as one mod. */
+export function byMod(list: Loose[]): Loose[][] {
+  const by = new Map<string, Loose[]>();
+  for (const f of list) by.set(f.known?.uid ?? f.path, [...(by.get(f.known?.uid ?? f.path) ?? []), f]);
+  return [...by.values()];
+}
+
 /** Files in the runner's folders that Palm does not manage yet. Not a list of their own: each is a row in
  * Your mods with one click to resolve it. Files recognised as the same mod form one row. */
 export function Unmanaged({ list }: { list: Loose[] }) {
@@ -696,9 +703,7 @@ export function Unmanaged({ list }: { list: Loose[] }) {
   };
   if (!list.length) return null;
   const stop = busy || s.boot.runner?.running;
-  const by = new Map<string, Loose[]>();
-  for (const f of list) by.set(f.known?.uid ?? f.path, [...(by.get(f.known?.uid ?? f.path) ?? []), f]);
-  const groups = [...by.values()];
+  const groups = byMod(list);
   return (
     <ul className="mods" aria-label={t("Not managed yet")}>
         {groups.map((g) => {

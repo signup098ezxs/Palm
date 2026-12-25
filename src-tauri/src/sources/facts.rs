@@ -33,6 +33,10 @@ pub struct Fact {
     pub files: Option<bool>,
     /// A release that turned out, once opened, to hold nothing Palm can install.
     pub bad: Option<String>,
+    /// A release that turned out to hold a program.
+    pub program: Option<String>,
+    /// No file Palm can install, but a program. `None`: not looked up yet.
+    pub setup: Option<bool>,
     /// What the README and the file names say about each runner.
     pub said: Vec<Said>,
     /// The `LOOK` its page was read with.
@@ -42,6 +46,9 @@ pub struct Fact {
 impl Fact {
     fn usable(&self, all: &[forge::Release]) -> bool {
         forge::best(all).is_some_and(|(r, _)| self.bad.as_ref() != Some(&r.tag))
+    }
+    fn settled(&self) -> bool {
+        self.files == Some(true) || self.files.is_some() && self.setup.is_some()
     }
 }
 
@@ -109,8 +116,13 @@ pub fn verified(m: &ModInfo, f: Option<&Fact>) -> bool {
     vi && (files || super::tool(m).is_some())
 }
 
+/// Is it left out only because its author shares a program instead of a mod file?
+pub fn only_a_program(m: &ModInfo, f: Option<&Fact>) -> bool {
+    f.is_some_and(|f| f.setup == Some(true) && f.files == Some(false) && verified(m, Some(&Fact { files: Some(true), ..f.clone() })))
+}
+
 fn fresh(m: &ModInfo, f: Option<&Fact>) -> bool {
-    f.is_some_and(|f| f.look == LOOK && f.files.is_some() && f.version == m.version && unix().saturating_sub(f.at) < KEEP)
+    f.is_some_and(|f| f.look == LOOK && f.settled() && f.version == m.version && unix().saturating_sub(f.at) < KEEP)
 }
 
 /// Look up what is missing or out of date. Returns only what it learned.
@@ -125,7 +137,7 @@ pub async fn learn(net: &Net, mods: &[ModInfo], known: &Facts) -> Facts {
         let recent = same_release && unix().saturating_sub(old.at) < KEEP;
         let page_known = recent && old.look == LOOK;
         // Only the page is read again: the answer about files keeps its age.
-        let files_known = recent && old.files.is_some();
+        let files_known = recent && old.settled();
         let mut f = Fact { at: if files_known { old.at } else { unix() }, version: m.version.clone(), look: LOOK, ..old };
         if !page_known {
             let readme = forge::readme(net, m).await.ok()?;
@@ -135,7 +147,7 @@ pub async fn learn(net: &Net, mods: &[ModInfo], known: &Facts) -> Facts {
             f.said = said::read(&readme);
             if f.image.is_none() && m.forge == "github" {
                 match net.spare() {
-                    true => f.image = shelf(net, m).await,
+                    true => f.image = best(net, shelf(net, m).await).await,
                     // Asked for again next time. Until then the picture known so far stays.
                     false => (f.image, f.look) = (before, 0),
                 }
@@ -155,6 +167,7 @@ pub async fn learn(net: &Net, mods: &[ModInfo], known: &Facts) -> Facts {
                         f.image = best(net, pictures(&r.notes, m)).await;
                     }
                 }
+                f.setup = all.as_ref().map(|r| !f.usable(r) && r.iter().flat_map(|r| &r.assets).any(|a| crate::policy::is_program(&a.name)));
                 all.map(|r| f.usable(&r))
             }
             false => f.files.filter(|_| same_release),
@@ -189,9 +202,13 @@ fn social_of(html: &str) -> Option<String> {
     Some(OG.captures(html)?[1].replace("&amp;", "&"))
 }
 
-/// A cover the author keeps in the repository without showing it in the README. Mod sites ask
+/// Pictures the author keeps in the repository without showing them in the README. Mod sites ask
 /// authors for a banner and a gallery, and those pictures usually lie there.
-async fn shelf(net: &Net, m: &ModInfo) -> Option<String> {
+pub(super) async fn shelf(net: &Net, m: &ModInfo) -> Vec<String> {
+    shelved(net, m).await.unwrap_or_default()
+}
+
+async fn shelved(net: &Net, m: &ModInfo) -> Option<Vec<String>> {
     let url = format!("https://api.github.com/repos/{}/git/trees/HEAD?recursive=1", m.repo);
     let (tree, _) = net.json::<serde_json::Value>(&url, KEEP, false).await.ok()?;
     let files: Vec<(&str, u64)> = tree["tree"].as_array()?.iter().filter_map(|f| Some((f["path"].as_str()?, f["size"].as_u64()?))).collect();
@@ -204,7 +221,7 @@ async fn shelf(net: &Net, m: &ModInfo) -> Option<String> {
         }
         u.into()
     });
-    best(net, urls.collect::<Vec<String>>()).await
+    Some(urls.collect())
 }
 
 /// The files that look like a cover or a screenshot, by name and place, the likeliest first.
@@ -268,7 +285,7 @@ async fn best(net: &Net, urls: impl IntoIterator<Item = String>) -> Option<Strin
 }
 
 /// Pictures in a README, as full addresses. Leaves out badges.
-fn pictures(readme: &str, m: &ModInfo) -> Vec<String> {
+pub(super) fn pictures(readme: &str, m: &ModInfo) -> Vec<String> {
     let Some(base) = forge::raw_base(m).and_then(|b| reqwest::Url::parse(&format!("{b}/")).ok()) else { return vec![] };
     let mut out: Vec<String> = vec![];
     for c in IMAGE.captures_iter(readme) {
@@ -329,6 +346,15 @@ mod tests {
         assert!(verified(&tested, None));
         assert!(!verified(&ModInfo { version: None, ..tested }, None));
         assert!(verified(&ModInfo { source: "link".into(), ..Default::default() }, None));
+    }
+
+    #[test]
+    fn a_mod_that_is_only_a_program_is_told_apart() {
+        let m = ModInfo { source: "github".into(), name: "GTA VI Radio".into(), ..Default::default() };
+        let f = |files, setup| Fact { files: Some(files), setup, ..Default::default() };
+        assert!(only_a_program(&m, Some(&f(false, Some(true)))) && !verified(&m, Some(&f(false, Some(true)))));
+        assert!(!only_a_program(&m, Some(&f(false, Some(false)))) && !only_a_program(&m, Some(&f(true, Some(false)))));
+        assert!(!only_a_program(&ModInfo { name: "Radio".into(), ..m }, Some(&f(false, Some(true)))), "still needs proof of GTA VI");
     }
 
     #[test]

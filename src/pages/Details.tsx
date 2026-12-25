@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
-import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Languages } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Images, Languages } from "lucide-react";
 import { ago, api, day, size, SOURCES, thumb, type ModInfo, type Release, type Report } from "../api";
 import { byFeatured } from "./Discover";
 import { t, tr, translated } from "../i18n";
-import { Art, Button, Category, Empty, Fav, Findings, Get, Link, Lists, ModCard, Tabs, useStore, verdictLook, verdictText, RunList } from "../ui";
+import { Art, Button, Category, Empty, Fav, Findings, Get, Link, Lists, ModCard, Modal, Tabs, useStore, verdictLook, verdictText, RunList } from "../ui";
 
 const RAW: Record<string, (r: string) => string> = {
   github: (r) => `https://raw.githubusercontent.com/${r}/HEAD/`,
@@ -48,9 +48,83 @@ export function Text({ body, mod }: { body: string; mod: ModInfo }) {
   );
 }
 
+/** The mod's cover with the author's other pictures under it. Each opens large. */
+function Gallery({ mod }: { mod: ModInfo }) {
+  const [shots, setShots] = useState<string[]>([]);
+  const [at, setAt] = useState<number | null>(null);
+  useEffect(() => {
+    let here = true;
+    setShots([]);
+    setAt(null);
+    api.pictures(mod.uid).then((p) => here && setShots(p), () => {});
+    return () => void (here = false);
+  }, [mod.uid]);
+  const n = shots.length;
+  const label = (i: number) => t("Picture {n} of {total}", { n: i + 1, total: n });
+  return (
+    <div className="gallery">
+      <button type="button" className="shot-big" disabled={!n} aria-label={t("View pictures of {name}", { name: mod.name })} onClick={() => setAt(0)}>
+        <Art mod={mod} big />
+        {n > 1 && (
+          <span className="shot-count" aria-hidden>
+            <Images size={14} /> {n}
+          </span>
+        )}
+      </button>
+      {n > 1 && (
+        <div className="shots">
+          {shots.map((u, i) => (
+            <button key={u} type="button" aria-label={label(i)} title={label(i)} onClick={() => setAt(i)}>
+              <img src={thumb(u, 240)} alt="" loading="lazy" decoding="async" />
+            </button>
+          ))}
+        </div>
+      )}
+      {at !== null && n > 0 && (
+        <Modal title={mod.name} onClose={() => setAt(null)}>
+          <Viewer shots={shots} at={at} go={setAt} label={label(at)} />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function Viewer({ shots, at, go, label }: { shots: string[]; at: number; go: (i: number) => void; label: string }) {
+  const n = shots.length;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const step = e.key === "ArrowLeft" ? n - 1 : e.key === "ArrowRight" ? 1 : 0;
+      if (!step || n < 2 || e.altKey || e.ctrlKey || e.shiftKey || e.metaKey) return;
+      e.preventDefault();
+      go((at + step) % n);
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [at, n, go]);
+  return (
+    <div className="viewer">
+      <img key={shots[at]} src={thumb(shots[at])} alt={label} />
+      {n > 1 && (
+        <div className="row">
+          <button type="button" className="icon box" aria-label={t("Previous picture")} title={t("Previous picture")} onClick={() => go((at + n - 1) % n)}>
+            <ChevronLeft size={18} />
+          </button>
+          <small className="soft" aria-live="polite">
+            {t("{n} of {total}", { n: at + 1, total: n })}
+          </small>
+          <button type="button" className="icon box" aria-label={t("Next picture")} title={t("Next picture")} onClick={() => go((at + 1) % n)}>
+            <ChevronRight size={18} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** `near` is the list the mod was opened from, in its order, for the arrows to the previous and next mod. */
 export function Details({ uid, near, onBack }: { uid: string; near: string[] | null; onBack: () => void }) {
   const s = useStore();
+  const set = s.boot.settings;
   const here = s.installed.find((i) => i.record.info.uid === uid);
   const listed = s.catalogue?.mods.find((m) => m.uid === uid);
   const mod = listed ?? here?.record.info;
@@ -140,7 +214,7 @@ export function Details({ uid, near, onBack }: { uid: string; near: string[] | n
         )}
       </div>
       <div className="lead">
-        <Art mod={mod} big />
+        <Gallery mod={mod} />
         <div>
           <Category id={mod.category} />
           <h1>{mod.name}</h1>
@@ -205,12 +279,12 @@ export function Details({ uid, near, onBack }: { uid: string; near: string[] | n
                         <b className="path">{a.name}</b>
                         <small>{[a.size ? size(a.size) : "", tr(a.unusable)].filter(Boolean).join(". ")}</small>
                       </div>
-                      {!a.unusable && (
+                      {!a.unusable && (set.allowPrograms || here || !(mod.beside || mod.program)) && (
                         <Button
                           disabled={busy || !s.boot.runner}
                           onClick={() => s.install({ key: uid, name: mod.name, tag: rel.tag, asset: a.name })}
                         >
-                          {t("Install")}
+                          {mod.beside || /\.(exe|msi|msix|scr|com|pif)$/i.test(a.name) ? t("Download") : t("Install")}
                         </Button>
                       )}
                     </li>

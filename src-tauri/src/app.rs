@@ -28,7 +28,7 @@ use crate::{
     plan::{self, Place, Plan},
     pe, places, play, policy, relocate, report, runnerkeys,
     runner::{self, FoundMod, Runner},
-    saves,
+    saves, sessions,
     sets::{self, Sets},
     signin,
     transfer,
@@ -103,6 +103,8 @@ pub struct Settings {
     pub keys_in_game: bool,
     /// The Windows key code that shows and hides that list, with the modifiers of `keys::pressed`.
     pub keys_in_game_key: u32,
+    /// Mods that come with a program may be downloaded. Off unless the user read the warning.
+    pub allow_programs: bool,
 }
 
 impl Settings {
@@ -182,6 +184,7 @@ impl Default for Settings {
             pages_in_browser: false,
             keys_in_game: false,
             keys_in_game_key: crate::keylist::KEY,
+            allow_programs: false,
         }
     }
 }
@@ -307,6 +310,9 @@ impl App {
     pub(crate) fn settings(&self) -> Settings {
         lock(&self.settings).clone()
     }
+    fn installed(&self, uid: &str) -> Result<bool> {
+        Ok(self.library.load()?.iter().any(|r| r.info.uid == uid))
+    }
     fn save_settings(&self, s: Settings) -> Result<()> {
         fsx::write_json(&self.data.join("settings.json"), &s)?;
         *lock(&self.settings) = s;
@@ -407,6 +413,17 @@ impl App {
         let f = all.entry(uid.into()).or_default();
         (f.files, f.bad) = (Some(false), version);
         fsx::write_json(&self.data.join("facts.json"), &*all)
+    }
+    /// Remember that this release holds a program, so its button says so from now on.
+    fn note_program(&self, uid: &str, version: Option<&str>) {
+        if let Some(m) = lock(&self.catalogue).iter_mut().find(|m| m.uid == uid) {
+            m.program = true;
+        }
+        let mut all = lock(&self.facts);
+        all.entry(uid.into()).or_default().program = Some(version.unwrap_or_default().into());
+        if let Err(e) = fsx::write_json(&self.data.join("facts.json"), &*all) {
+            say(&self.data, &format!("Could not note the program in {uid}: {e:#}"));
+        }
     }
     fn launcher(&self, r: &Runner) -> Option<play::Launcher> {
         let s = self.settings();
@@ -767,7 +784,10 @@ async fn gather(s: &App, fresh: bool) -> (Vec<ModInfo>, Vec<SourceState>) {
                     match mods.iter_mut().find(|o| o.uid == m.uid || gta6mods::same(&m, o)) {
                         None => mods.push(m),
                         // Its page there may show the picture the repository lacks.
-                        Some(o) if o.source != m.source && !m.page.is_empty() && sources::is_mod_site(&m.source) => o.spare = o.spare.take().or(m.image),
+                        Some(o) if o.source != m.source && !m.page.is_empty() && sources::is_mod_site(&m.source) => {
+                            o.spare = o.spare.take().or(m.image);
+                            o.also.push(m.page);
+                        }
                         Some(_) => {}
                     }
                 }
@@ -790,10 +810,14 @@ async fn catalogue(s: Tauri<'_, App>, fresh: bool) -> Res<Catalogue> {
 
 pub(crate) async fn catalogue_now(s: &App, fresh: bool) -> Catalogue {
     let (mut mods, mut states) = gather(s, fresh).await;
+    let allow = s.settings().allow_programs;
     {
         let facts = lock(&s.facts);
-        mods.retain(|m| facts::verified(m, facts.get(&m.uid)));
+        mods.retain(|m| facts::verified(m, facts.get(&m.uid)) || allow && facts::only_a_program(m, facts.get(&m.uid)));
         for m in &mut mods {
+            let known = facts.get(&m.uid).and_then(|f| f.program.as_deref());
+            // A newer release may come without it.
+            m.program = known.is_some_and(|v| m.version.as_ref().is_none_or(|n| v.is_empty() || !is_newer(n, v)));
             if let Some(f) = facts.get(&m.uid).filter(|f| f.at > 1) {
                 m.image.clone_from(&f.image);
                 m.said.clone_from(&f.said);
@@ -807,6 +831,12 @@ pub(crate) async fn catalogue_now(s: &App, fresh: bool) -> Catalogue {
         m.image = m.spare.take();
     }
     mods.iter_mut().for_each(sources::genre);
+    if allow {
+        let facts = lock(&s.facts);
+        for m in mods.iter_mut().filter(|m| facts::only_a_program(m, facts.get(&m.uid))) {
+            m.beside = true;
+        }
+    }
     for st in &mut states {
         st.count = mods.iter().filter(|m| m.source == st.id).count();
     }
@@ -857,7 +887,7 @@ async fn verify_listings(s: Tauri<'_, App>) -> Res<bool> {
     if new.is_empty() {
         return Ok(false);
     }
-    let changed = new.iter().any(|(uid, f)| known.get(uid).is_none_or(|o| (o.vi, &o.image, o.files, &o.said) != (f.vi, &f.image, f.files, &f.said)));
+    let changed = new.iter().any(|(uid, f)| known.get(uid).is_none_or(|o| (o.vi, &o.image, o.files, o.setup, &o.said) != (f.vi, &f.image, f.files, f.setup, &f.said)));
     let mut all = lock(&s.facts);
     all.extend(new);
     fsx::write_json(&s.data.join("facts.json"), &*all).map_err(text)?;
@@ -866,7 +896,11 @@ async fn verify_listings(s: Tauri<'_, App>) -> Res<bool> {
 
 #[tauri::command]
 async fn releases(s: Tauri<'_, App>, uid: String, fresh: bool) -> Res<Vec<forge::Release>> {
-    releases_now(&s, &uid, fresh).await.map_err(text)
+    let mut all = releases_now(&s, &uid, fresh).await.map_err(text)?;
+    if s.settings().allow_programs {
+        forge::allow_programs(&mut all);
+    }
+    Ok(all)
 }
 
 pub(crate) async fn releases_now(s: &App, uid: &str, fresh: bool) -> Result<Vec<forge::Release>> {
@@ -915,6 +949,13 @@ async fn at_home(s: &App, m: &ModInfo) -> Result<(ModInfo, Vec<forge::Release>)>
 #[tauri::command]
 async fn readme(s: Tauri<'_, App>, uid: String) -> Res<String> {
     readme_now(&s, &uid).await.map_err(text)
+}
+
+/// Every picture of the mod, for its page.
+#[tauri::command]
+async fn pictures(s: Tauri<'_, App>, uid: String) -> Res<Vec<String>> {
+    let m = s.find(&uid).map_err(text)?;
+    Ok(sources::gallery::pictures(&s.net, &m).await)
 }
 
 pub(crate) async fn readme_now(s: &App, uid: &str) -> Result<String> {
@@ -986,6 +1027,12 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
     if policy::unlisted(&m) {
         return Err(policy::refused(&m).unwrap_or("Palm does not support this mod.").into());
     }
+    let allow = s.settings().allow_programs;
+    // VISE and ViceHook bring tools for mod makers. Most mods stand on them, and Palm knows both.
+    let ours = foundation::info(&uid).is_some();
+    if m.beside && !allow && !s.installed(&uid).map_err(text)? {
+        return Err("This is a program you run yourself, so Palm has nothing to install. Open its page and follow its author's steps.".into());
+    }
     if let Some(page) = sources::page(&s.net, &m, false).await {
         // The list may have neither the version nor the description; both are needed from here on.
         let page = page.map_err(text)?;
@@ -997,7 +1044,7 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
         }
         m.version = page.version;
     }
-    let all = if m.repo.is_empty() && m.source == aviary::ID {
+    let mut all = if m.repo.is_empty() && m.source == aviary::ID {
         aviary::versions(&s.net, &m, false).await.map_err(text)?
     } else if m.repo.is_empty() {
         match at_home(s, &m).await {
@@ -1019,6 +1066,9 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
     } else {
         builds(s, &m, false).await.map_err(text)?
     };
+    if allow {
+        forge::allow_programs(&mut all);
+    }
     if tag.is_none()
         && let Ok(Some(r)) = s.runner()
     {
@@ -1047,6 +1097,13 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
     }
     if policy::refused_files([a.name.as_str()].into_iter()).is_some() {
         return Err("Palm does not support this mod.".into());
+    }
+    if !allow && !ours && a.name.to_ascii_lowercase().ends_with(".zip")
+        && let Some(p) = crate::peek::program(&s.net, &a.url).await
+    {
+        s.say(&format!("{uid} {tag} blocked before the download: {p}"));
+        s.note_program(&uid, Some(&tag));
+        return Err(policy::PROGRAM.into());
     }
     let id = s.downloads.add(&s.settings().download_dir, m, Some(tag), a.name, a.url, a.size, a.sha256).map_err(text)?;
     Ok(Started { id: Some(id), manual: None, site: false })
@@ -1179,7 +1236,7 @@ impl App {
                 (path, info, version, Integrity::Local, None)
             }
         };
-        let (what, was) = (info.clone(), version.clone());
+        let (what, was, info_name) = (info.clone(), version.clone(), info.name.clone());
         let got = (|| {
         let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         // Read before the scan: afterwards the file may be gone.
@@ -1208,6 +1265,22 @@ impl App {
             );
         }
         lock(&s.blocked).remove(&info.uid);
+        let allow = s.settings().allow_programs;
+        let refuse = |uid: &str, what: &str| {
+            say(&s.data, &format!("{} blocked, it holds a program: {what}", info_name));
+            if let Some(id) = &download {
+                let _ = fs::remove_file(&path);
+                s.downloads.cancel(id);
+                s.note_program(uid, version.as_deref());
+            }
+            anyhow::anyhow!(policy::PROGRAM)
+        };
+        if policy::is_program(&file) && !allow {
+            return Err(refuse(&info.uid, &file));
+        }
+        if allow && (policy::is_program(&file) || info.beside && !s.installed(&info.uid)?) {
+            bail!(policy::KEPT);
+        }
         let token = format!("{}", chrono::Utc::now().timestamp_micros());
         let dir = s.data.join("staging").join(&token);
         let opened = archive::extract(&path, &dir).and_then(|_| {
@@ -1220,14 +1293,24 @@ impl App {
             let _ = fs::remove_dir_all(&dir);
             return Err(e);
         }
+        let program = fsx::walk(&dir)?.into_iter().find(|f| policy::is_program(f));
         let asset = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let from_source = download.is_some(); // a file the user picked may be the wrong one
-        lock(&s.staged).insert(token.clone(), Staged { dir, info, version, asset, integrity, place: Place::Auto, variant: None, replace_game: None, download });
+        lock(&s.staged).insert(token.clone(), Staged { dir, info, version: version.clone(), asset, integrity, place: Place::Auto, variant: None, replace_game: None, download: download.clone() });
         let review = s.review(&token);
         if review.is_err() {
             s.drop_stage(&token);
         }
         let (r, _) = review?;
+        if let Some(p) = &program {
+            // A loader picked from disk is known by its contents.
+            let ours = foundation::info(&r.info.uid).is_some() || r.info.source == "file" && r.plan.framework.is_some();
+            let nothing = r.plan.files.is_empty() && r.plan.variants.is_empty() && r.plan.game.is_empty() && r.plan.game_problem.is_none();
+            if !ours && (!allow || nothing) {
+                s.drop_stage(&token);
+                return Err(if allow { anyhow::anyhow!(policy::KEPT) } else { refuse(&r.info.uid, p) });
+            }
+        }
         if from_source && r.report.never_installable() {
             s.take_off_list(&r.info.uid, r.version.clone())?;
         }
@@ -1235,6 +1318,8 @@ impl App {
         })();
         match &got {
             Ok(r) if r.report.verdict != compat::Verdict::Green => s.note_problem(&r.info, r.version.clone(), None, &r.report),
+            // Palm did as it was told: no problem to look into.
+            Err(e) if [policy::PROGRAM, policy::KEPT].contains(&text_of(e).as_str()) => {}
             Err(e) => s.note_problem(&what, was, Some(text_of(e)), &Report::default()),
             Ok(_) => {}
         }
@@ -1638,6 +1723,8 @@ async fn set_source(app: AppHandle, id: String, link: Option<String>) -> Res<Rec
 pub struct Loose {
     #[serde(flatten)]
     found: FoundMod,
+    /// The runner loads it.
+    active: bool,
     /// The installed mod or the foundation (VISE, ViceHook) it belongs to, when Palm knows.
     pub(crate) owner: Option<String>,
     /// The mod a file nobody manages belongs to, recognised by its name and checksum.
@@ -1674,7 +1761,7 @@ pub(crate) fn mod_files_now(s: &App) -> Result<Vec<Loose>> {
                     .or_else(|| foundation::owner(&f.path, &base).map(|b| b.name.to_string()));
                 let known = if owner.is_none() { known::recognise(&f.path, &f.name, &table) } else { None };
                 let stated = if owner.is_none() && !known.as_ref().is_some_and(|k| k.exact) { stated(f, known.as_ref()) } else { None };
-                Loose { found: f.clone(), owner, known, stated }
+                Loose { found: f.clone(), active: env.runner.is_some_and(|r| compat::loads(f, r)), owner, known, stated }
             })
             .collect())
     })
@@ -2812,6 +2899,75 @@ pub struct CrashInfo {
     incomplete: bool,
 }
 
+/// The last session and the latest save. What is not known is left out. Times are Unix seconds.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Played {
+    running: bool,
+    /// When the session started, and when it ended or was last seen.
+    start: Option<u64>,
+    at: Option<u64>,
+    /// The end was not seen, so it lasted at least this long.
+    at_least: bool,
+    /// The game was saved after Palm closed, maybe in a later session: what Palm saw ends here.
+    seen: Option<u64>,
+    runner: Option<String>,
+    save: Option<saves::Slot>,
+}
+
+/// `save` comes with the runners that keep it. Two that share a folder do not tell which one was played.
+fn played(session: Option<sessions::Session>, save: Option<(String, saves::Slot)>) -> Played {
+    let saved = save.as_ref().and_then(|(_, s)| chrono::DateTime::parse_from_rfc3339(s.at.as_deref()?).ok()).map(|t| t.timestamp() as u64);
+    match session {
+        // The game saved well after that session ended, so it was played again without Palm or a log noticing.
+        Some(s) if s.live || saved.is_none_or(|t| t <= s.end + 60) => {
+            Played { running: s.live, start: Some(s.start), at: Some(s.end), at_least: !s.live && !s.whole, seen: None, runner: Some(s.name), save: save.map(|(_, s)| s) }
+        }
+        s => {
+            // Palm closed during that session. The save may belong to it or to a later one, so only what Palm saw is told.
+            let cut = s.filter(|s| !s.whole);
+            let (runner, save) = save.unzip();
+            Played { running: false, start: cut.as_ref().map(|s| s.start), at: saved, at_least: false, seen: cut.map(|s| s.end), runner: runner.filter(|r| saved.is_some() && !r.contains(" + ")), save }
+        }
+    }
+}
+
+#[tauri::command(async)]
+fn last_played(s: Tauri<App>) -> Played {
+    let newest = s.save_owners().into_iter().filter_map(|(_, name, home)| Some((name, saves::slots(&home.join("saves")).into_iter().next()?)));
+    played(sessions::load(&s.data), newest.max_by(|a, b| a.1.at.cmp(&b.1.at)))
+}
+
+/// Keep the record of the last session for as long as Palm is open.
+fn watch_sessions(app: &AppHandle) {
+    let s = app.state::<App>();
+    let mut last = sessions::load(&s.data);
+    let (mut watched, mut written) = (false, 0);
+    loop {
+        let (seen, now) = (sessions::running(), crate::net::unix());
+        let mut next = sessions::step(last.clone(), seen, now, watched);
+        // What was played while Palm was closed. A log is complete only once the game has ended.
+        if !watched && !next.as_ref().is_some_and(|n| n.live) {
+            let mut logs: Vec<_> = s.targets().iter().filter_map(|t| sessions::lmb(&t.exe)).collect();
+            logs.extend(launcher().and_then(|l| sessions::vodka(&l.path.parent()?.join("logs/launcher.log"))));
+            next = sessions::later(next, logs);
+        }
+        watched = true;
+        let turned = next.as_ref().map(|n| (n.start, n.live)) != last.as_ref().map(|l| (l.start, l.live)) || next.as_ref().is_some_and(|n| !n.live && last.as_ref() != Some(n));
+        if let Some(n) = next.as_ref().filter(|n| turned || (n.live && now >= written + 60)) {
+            if let Err(e) = sessions::store(&s.data, n) {
+                say(&s.data, &format!("Could not save the last session: {e:#}"));
+            }
+            written = now;
+        }
+        if turned {
+            let _ = app.emit("played", ());
+        }
+        last = next;
+        std::thread::sleep(sessions::EVERY);
+    }
+}
+
 /// The last game crash, from Vodka's own report, unless it was dismissed.
 #[tauri::command(async)]
 fn last_crash(s: Tauri<App>) -> Res<Option<CrashInfo>> {
@@ -3397,6 +3553,8 @@ fn setup(app: &AppHandle) -> Result<()> {
     });
     app.manage(state);
     let app = app.clone();
+    let watch = app.clone();
+    std::thread::spawn(move || watch_sessions(&watch));
     let later = app.clone();
     tauri::async_runtime::spawn(async move { report::send_waiting(&later.state::<App>()).await });
     std::thread::spawn(move || {
@@ -3505,11 +3663,11 @@ pub fn run() {
         })
         .setup(|app| Ok(setup(app.handle())?))
         .invoke_handler(tauri::generate_handler![
-            boot, dismiss_notice, save_settings, find_folders, catalogue, catalogue_kept, verify_listings, releases, readme, precheck, add_link, remove_link,
+            boot, dismiss_notice, save_settings, find_folders, catalogue, catalogue_kept, verify_listings, releases, readme, pictures, precheck, add_link, remove_link,
             download, site_open, site_close, list_downloads, download_action, prepare, choose, discard, install, installed, still_works, uninstall_preview,
             uninstall, set_enabled, check_updates, set_keep, set_source, rename_mod, merge_mods, own_matches, link_mod, mod_files, foundations, place_check, move_file, toggle_file, toggle_vise, adopt, adopt_base, keybindings, keys_switch, keys_in_game, keyboard, vicehook_keys, stream_deck, stream_deck_save, stream_deck_install, stream_deck_link, stream_deck_export, program_icon, backups, restore_backup,
             purge_backups, log_tail, diagnostics, clear_cache, app_update, app_update_install, open_url, blocked, open_protection_history, restart_app, reveal,
-            start_game, save_list, save_now, save_restore, save_forget, mod_sets, set_action, last_crash,
+            start_game, save_list, save_now, save_restore, save_forget, mod_sets, set_action, last_crash, last_played,
             options_list, options_read, options_write, browser_files, palm_notes, notes_seen, add_target, set_runner_test, forget_target, copy_preview, copy_mods, copy_undo, game_mods, move_preview, move_runner, move_undo, move_keep, share_saves, runner_saves, saves_missing_mods, import_saves,
             github_state, github_sign_in, github_sign_out, github_device_start, github_device_wait, github_device_cancel, ai_context,
             report::report_state, report::report_make, report::report_send, report::report_mail, report::report_answer, report::report_seen, report::report_retry, report::report_drop, report::report_save
@@ -3521,6 +3679,44 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_last_session_and_save_are_never_mixed_up() {
+        let session = |live, whole| sessions::Session { exe: "C:/a/vodka.exe".into(), name: "Vodka 0.9.0".into(), start: 1_000, end: 4_600, live, whole };
+        let save = |name: &str, at: i64| Some((name.to_string(), saves::Slot { name: "A".into(), at: chrono::DateTime::from_timestamp(at, 0).map(|t| t.to_rfc3339()), progress: Some(74.25) }));
+        let nothing = played(None, None);
+        assert_eq!((nothing.at, nothing.runner, nothing.save), (None, None, None));
+        let p = played(Some(session(false, true)), save("LMB", 4_000));
+        assert_eq!((p.start, p.at, p.at_least, p.runner.as_deref()), (Some(1_000), Some(4_600), false, Some("Vodka 0.9.0")));
+        assert!(played(Some(session(false, false)), None).at_least);
+        let live = played(Some(session(true, false)), save("LMB", 9_000));
+        assert_eq!((live.running, live.start, live.at_least), (true, Some(1_000), false));
+        // A save made long after the session: the game was played since, for an unknown time.
+        let since = played(Some(session(false, true)), save("LMB", 90_000));
+        assert_eq!((since.start, since.at, since.runner.as_deref()), (None, Some(90_000), Some("LMB")));
+        assert_eq!(since.seen, None);
+        assert_eq!(played(None, save("Vodka + Vodka test", 90_000)).runner, None);
+        // Palm was closed during the game, which saved later: the time Palm saw stays known, with its end.
+        let cut = played(Some(session(false, false)), save("LMB", 9_000));
+        assert_eq!((cut.start, cut.seen, cut.at, cut.at_least), (Some(1_000), Some(4_600), Some(9_000), false));
+    }
+
+    /// The real values of this PC, for a look by hand: cargo test real_last_session -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_last_session() {
+        let exe = PathBuf::from(std::env::var("PALM_RUNNER").unwrap());
+        println!("running {:?}", sessions::running());
+        println!("lmb {:?}", sessions::lmb(&exe));
+        println!("vodka {:?}", launcher().and_then(|l| sessions::vodka(&l.path.parent()?.join("logs/launcher.log"))));
+        let r = runner::inspect(&exe, None, None).unwrap();
+        for t in saves::folders(&r, None, &local()) {
+            println!("{} {:#?}", t.display(), saves::slots(&t.join("saves")));
+        }
+        let live = sessions::step(None, sessions::running(), crate::net::unix(), false);
+        let save = saves::folders(&r, None, &local()).first().and_then(|t| saves::slots(&t.join("saves")).into_iter().next());
+        println!("shown {}", serde_json::to_string(&played(live, save.map(|s| ("LMB".into(), s)))).unwrap());
+    }
 
     /// The interface knows this message by its words and asks the user instead of failing.
     #[test]
@@ -3539,6 +3735,49 @@ mod tests {
         let is = |l: &[(&str, bool)]| l.iter().map(|(a, e)| (a.to_string(), *e)).collect::<Vec<_>>();
         assert_eq!(got(false), is(&[("ViceMenu", true), ("Console", false), ("up", true), ("other", true)]));
         assert_eq!(got(true), is(&[("ViceMenu", true), ("Console", false), ("other", true)]));
+    }
+
+    #[test]
+    fn a_mod_with_a_program_is_blocked_until_the_user_allows_it() {
+        let t = tempfile::tempdir().unwrap();
+        let s = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
+        assert!(!s.settings().allow_programs && !serde_json::from_str::<Settings>("{}").unwrap().allow_programs, "blocked by default");
+        let exe = t.path().join("Tool.exe");
+        fs::write(&exe, "MZ").unwrap();
+        let said = |s: &App, p: &Path| s.prepare_now(From::File(p.into())).err().map(|e| e.to_string());
+        assert_eq!(said(&s, &exe).as_deref(), Some(policy::PROGRAM));
+        assert!(exe.exists(), "a file of the user's own stays");
+        s.save_settings(Settings { allow_programs: true, ..s.settings() }).unwrap();
+        assert_eq!(said(&s, &exe).as_deref(), Some(policy::KEPT));
+        assert!(policy::is_program("a/B.EXE") && policy::is_program("x.exe. ") && !policy::is_program("exe") && !policy::is_program("a.exe.txt"));
+        for words in [policy::PROGRAM, policy::KEPT] {
+            for file in [include_str!("../../src/install.ts"), include_str!("../../src/de.ts"), include_str!("../../src/zh.ts")] {
+                assert!(file.contains(words), "{words}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_zip_with_a_mod_and_a_program_is_blocked_but_a_loader_is_not() {
+        let t = tempfile::tempdir().unwrap();
+        let (_f, exe) = crate::runner::tests::fixture();
+        let s = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
+        s.save_settings(Settings { runner_exe: Some(exe), ..s.settings() }).unwrap();
+        let zip = |name: &str, files: &[(&str, &[u8])]| {
+            let p = t.path().join(name);
+            crate::archive::tests::make_zip(&p, files);
+            p
+        };
+        let mixed = zip("Radio.zip", &[("plugins/Radio.asi", b"MZ"), ("Radio.exe", b"MZ")]);
+        let only = zip("Tool.zip", &[("Tool/Tool.exe", b"MZ")]);
+        let hook = zip("Hook.zip", &[("bin/ViceHook.dll", b"MZ"), ("bin/ViceMenu.asi", b"MZ"), ("vicerpf/vicerpf.exe", b"MZ")]);
+        let plain = zip("Plain.zip", &[("plugins/Plain.asi", b"MZ")]);
+        let look = |p: &Path| s.prepare_now(From::File(p.into())).map(|r| r.plan.files.len()).map_err(|e| e.to_string());
+        assert_eq!((look(&mixed), look(&only)), (Err(policy::PROGRAM.into()), Err(policy::PROGRAM.into())));
+        assert_eq!((look(&hook), look(&plain)), (Ok(2), Ok(1)));
+        assert_eq!(lock(&s.staged).len(), 2, "nothing of a blocked mod is left behind");
+        s.save_settings(Settings { allow_programs: true, ..s.settings() }).unwrap();
+        assert_eq!((look(&mixed), look(&only)), (Ok(1), Err(policy::KEPT.into())), "the mod's own files only, never the program");
     }
 
     #[test]

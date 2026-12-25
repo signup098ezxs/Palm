@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Bug, Copy, ExternalLink, FolderOpen } from "lucide-react";
+import { Bug, Copy, ExternalLink, EyeOff, FolderOpen, ShieldAlert, Skull, UserCheck } from "lucide-react";
 import { ago, api, day, versionText, pickFolder, pickLauncher, pickRunner, type Backup, type GitHub, type Settings } from "../api";
 import { Button, Head, Link, Modal, Restart, Switch, Tabs, useStore } from "../ui";
 import { MyReports } from "./Report";
@@ -191,6 +191,7 @@ export function SettingsPage() {
   const [backups, setBackups] = useState<Backup[]>([]);
   const [log, setLog] = useState<string | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
+  const [danger, setDanger] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     void api.backups().then(setBackups);
@@ -200,6 +201,10 @@ export function SettingsPage() {
     const ok = await s.attempt(async () => s.setBoot(await api.saveSettings({ ...set, ...p })));
     if (ok) await s.reload();
     return ok;
+  };
+  /** Discover lists mods that are only a program while they are allowed. */
+  const programs = async (allowPrograms: boolean) => {
+    if (await save({ allowPrograms })) void s.refreshCatalogue(false);
   };
   const folder = async (title: string, k: "modsDir" | "gameDir" | "downloadDir") => {
     const p = await pickFolder(title);
@@ -394,6 +399,18 @@ export function SettingsPage() {
           {toggle("refreshOnStart", t("Check installed mods for updates at start"))}
           {toggle("startupNotice", t("Show the game files notice at start"), t("Palm does not include GTA VI. You supply your own game files."))}
           {toggle("deleteAfterInstall", t("Delete the download after installing"))}
+          <Line
+            name={t("Block mods that come with a program (.exe)")}
+            text={
+              set.allowPrograms ? (
+                <b className="bad-text">{t("Blocking is off. This is not safe: a program from a mod can harm your PC. Turn it back on.")}</b>
+              ) : (
+                t("Recommended. Some mods are only programs and will not install. VISE and ViceHook are not affected.")
+              )
+            }
+          >
+            <Switch on={!set.allowPrograms} label={t("Block mods that come with a program (.exe)")} onChange={(v) => (v ? void programs(false) : setDanger(true))} />
+          </Line>
         </section>
       )}
 
@@ -522,6 +539,56 @@ export function SettingsPage() {
       {log !== null && (
         <Modal wide title={t("Log")} onClose={() => setLog(null)}>
           <pre className="log">{log || t("Empty")}</pre>
+        </Modal>
+      )}
+      {danger && (
+        <Modal
+          wide
+          title={t("Turn off program blocking?")}
+          onClose={() => setDanger(false)}
+          foot={
+            <>
+              <Button
+                kind="danger"
+                onClick={() => {
+                  setDanger(false);
+                  void programs(true);
+                }}
+              >
+                {t("Turn it off anyway")}
+              </Button>
+              <Button kind="main" data-focus onClick={() => setDanger(false)}>
+                {t("Keep blocking on")}
+              </Button>
+            </>
+          }
+        >
+          <div className="unsafe">
+            <div className="unsafe-top">
+              <i aria-hidden />
+              <ShieldAlert size={54} strokeWidth={1.6} aria-hidden />
+              <strong>{t("This is not safe")}</strong>
+              <p>{t("You should not do this. It is strongly not recommended.")}</p>
+            </div>
+            <ul>
+              <li>
+                <Skull size={20} aria-hidden />
+                <b>{t("It can do anything")}</b>
+                <span>{t("A program (.exe) can steal passwords, delete your files or install a virus.")}</span>
+              </li>
+              <li>
+                <EyeOff size={20} aria-hidden />
+                <b>{t("Palm cannot check it")}</b>
+                <span>{t("Nobody can promise it is safe. Good reviews and many downloads prove nothing.")}</span>
+              </li>
+              <li>
+                <UserCheck size={20} aria-hidden />
+                <b>{t("Only for authors you trust")}</b>
+                <span>{t("This exists for the few mods that are programs and really are safe.")}</span>
+              </li>
+            </ul>
+            <p>{t("Palm only downloads these mods. It never starts a program: if you do, it is at your own risk.")}</p>
+          </div>
         </Modal>
       )}
       {ask && (

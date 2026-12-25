@@ -5,6 +5,7 @@ pub mod aviary;
 pub mod boards;
 pub mod facts;
 pub mod forge;
+pub mod gallery;
 mod github;
 pub mod gta6mods;
 pub mod gta6modsfr;
@@ -52,9 +53,19 @@ pub struct ModInfo {
     pub said: Vec<said::Said>,
     /// The picture of the same mod on another site, for one whose own page shows none.
     pub spare: Option<String>,
+    /// Its pages on other sites, which may show more pictures.
+    pub also: Vec<String>,
     pub archived: bool,
     /// A program that runs beside the game: the user gets it from its page.
     pub beside: bool,
+    /// Its download holds a program, as Palm found out.
+    pub program: bool,
+}
+
+impl ModInfo {
+    fn pages(&self) -> Vec<String> {
+        std::iter::once(&self.page).chain(&self.also).cloned().collect()
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -163,9 +174,25 @@ pub async fn page(net: &Net, m: &ModInfo, fresh: bool) -> Option<Result<gta6mods
     }
 }
 
+/// Mods that come as a program the user runs: their downloads hold nothing for Palm to install, or only
+/// parts of that program. Checked by their release files and the author's steps on 2026-12-25.
+const RUN_BY_HAND: &[&str] = &[
+    "github:slopcitymods/radioimportervi",
+    "github:thiagotodeschini/radio-swap-vi",
+    "github:thyaguster/gta-vi-controller-icons-mod",
+    "github:robin00795/gta6-real-car-logos",
+    "github:franforloic93-code/vodka-rdna-xefg-x4x6",
+    "github:fafladino2745/sporting-cp-26-27-jerseys-gtavi",
+    "github:bwcon/vice-real-phone",
+    "github:jimokulou2-ops/gamesub-overlay",
+    "github:matotoru/lootgoblintracker",
+    "codeberg:schnitzel/schnitzel-garage",
+];
+
 /// Sorts mods the sites only call "scripts" or "other" by what they change, from their own
 /// words. Trainers, loaders, fixes and multiplayer keep their kind: compat and policy use it.
 pub fn genre(m: &mut ModInfo) {
+    m.beside = RUN_BY_HAND.contains(&m.uid.as_str());
     if let Some(kind) = tool(m) {
         m.category = kind.into();
         // Hot reload is a plugin for mod makers and goes into the game like any mod.
@@ -212,6 +239,31 @@ mod tests {
         let mut m = ModInfo { category: category.into(), name: name.into(), ..Default::default() };
         genre(&mut m);
         m.category
+    }
+
+    #[test]
+    fn programs_the_user_runs_are_not_installed() {
+        for (uid, yes) in [("github:slopcitymods/radioimportervi", true), ("codeberg:schnitzel/schnitzel-garage", true), ("github:a/radio", false)] {
+            let mut m = ModInfo { uid: uid.into(), category: "fun".into(), name: "Radio".into(), ..Default::default() };
+            genre(&mut m);
+            assert_eq!(m.beside, yes, "{uid}");
+        }
+    }
+
+    #[test]
+    #[ignore = "reads a saved list: PALM_LIST=<file>"]
+    fn which_of_the_saved_list_are_programs() {
+        let all: Vec<ModInfo> = crate::fsx::read_json(std::path::Path::new(&std::env::var("PALM_LIST").unwrap())).unwrap();
+        for id in RUN_BY_HAND {
+            assert!(all.iter().any(|m| m.uid == *id), "{id} is not listed");
+        }
+        for mut m in all {
+            let before = m.beside;
+            genre(&mut m);
+            if m.beside != before {
+                println!("@@ {} {before} -> {}", m.uid, m.beside);
+            }
+        }
     }
 
     #[test]

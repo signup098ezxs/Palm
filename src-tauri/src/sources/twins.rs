@@ -119,9 +119,10 @@ pub fn drop(mods: &mut Vec<ModInfo>, mine: &HashSet<String>) {
     }
     for i in 0..mods.len() {
         if let Some(keep) = gone[i] {
-            let image = mods[i].image.clone();
+            let (image, pages) = (mods[i].image.clone(), mods[i].pages());
             let m = &mut mods[keep];
             m.spare = m.spare.take().or(image);
+            m.also.extend(pages);
         }
     }
     let mut out = gone.iter();

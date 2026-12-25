@@ -31,9 +31,13 @@ class Cancelled extends Error {}
 /** What the core says when its last look, right before the install, finds something to decide. Word for word as in app.rs. */
 const DOUBT = "The check found a possible problem. Read it and confirm before installing.";
 
+/** What the core says about a mod with a program in it, blocked or only saved. Word for word as in policy.rs. */
+export const PROGRAM = "This mod comes with a program (.exe), so Palm blocked it. Programs can harm your PC.";
+const KEPT = "Palm saved this program, but never starts it. Programs can harm your PC.";
+
 const alsoStopped = (why: string, names: string[]) => (names.length ? `${why.replace(/[.。]$/, "")}. ${t("Not installed because of this: {names}.", { names: names.join(", ") })}` : why);
 
-export function useInstaller(onInstalled: (name: string) => Promise<void>, fail: (text: string, failed: Failed) => void, fetchLoaders: () => boolean, doubt: (uid: string) => Word | null) {
+export function useInstaller(onInstalled: (name: string) => Promise<void>, fail: (text: string, failed: Failed) => void, fetchLoaders: () => boolean, doubt: (uid: string) => Word | null, kept: (name: string) => void) {
   const [jobs, setJobs] = useState<Record<string, Job>>({});
   const [asks, setAsks] = useState<Ask[]>([]);
   /** Each install under way, with how it ends. */
@@ -131,6 +135,13 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
           return await api.prepare(from);
         } catch (e) {
           const why = e instanceof Error ? e.message : String(e);
+          if (why === KEPT && from) {
+            const id = "download" in from ? from.download : "";
+            const path = "page" in from ? from.page.path : (await api.downloads()).find((i) => i.id === id)?.path;
+            kept(t.name);
+            if (path) await api.reveal(path);
+            return null;
+          }
           if (e instanceof Cancelled || !why.startsWith("Windows Security")) throw e;
           const blocked = (await api.blocked(t.key).catch(() => null)) ?? { file: t.name, inner: null, threat: null, version: null, from: "", sha256: null, published: false };
           set(t.key, { phase: "ask", pct: 1 });
@@ -141,7 +152,7 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
         }
       }
     },
-    [ask, onDownloads, set],
+    [ask, kept, onDownloads, set],
   );
 
   const install = useCallback(

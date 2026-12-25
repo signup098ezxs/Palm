@@ -132,7 +132,7 @@ const PHASE: Record<Job["phase"], string> = {
 };
 
 /** Install, then its own progress bar, then a tick. */
-export function Get({ mod, big }: { mod: Pick<ModInfo, "uid" | "name"> & Partial<Pick<ModInfo, "beside" | "page">>; big?: boolean }) {
+export function Get({ mod, big }: { mod: Pick<ModInfo, "uid" | "name"> & Partial<Pick<ModInfo, "beside" | "program" | "page" | "repoUrl">>; big?: boolean }) {
   const s = useStore();
   const job = s.jobs[mod.uid];
   const here = s.installed.find((i) => i.record.info.uid === mod.uid);
@@ -157,10 +157,13 @@ export function Get({ mod, big }: { mod: Pick<ModInfo, "uid" | "name"> & Partial
         <Check size={15} /> {t("Installed")}
       </span>
     );
-  // A program beside the game is got from its page.
-  if (mod.beside && mod.page && !update)
+  const allowed = s.boot.settings.allowPrograms;
+  const save = !!mod.beside && !update;
+  // A program is got from its page, unless the user allowed Palm to download programs.
+  const page = mod.repoUrl || mod.page;
+  if ((mod.beside || mod.program) && page && !update && !allowed)
     return (
-      <button type="button" className={cls} aria-label={t("Open the page of {name}", { name: mod.name })} onClick={() => void s.attempt(() => api.openUrl(mod.page!))}>
+      <button type="button" className={cls} aria-label={t("Open the page of {name}", { name: mod.name })} onClick={() => void s.attempt(() => api.openUrl(page))}>
         <ExternalLink size={big ? 18 : 15} />
         {t("Open page")}
       </button>
@@ -169,7 +172,7 @@ export function Get({ mod, big }: { mod: Pick<ModInfo, "uid" | "name"> & Partial
     <button
       type="button"
       className={cls}
-      aria-label={update ? t("Update {name}", { name: mod.name }) : t("Install {name}", { name: mod.name })}
+      aria-label={update ? t("Update {name}", { name: mod.name }) : t(save ? "Download {name}" : "Install {name}", { name: mod.name })}
       onClick={() => {
         if (s.boot.runner) return s.install({ key: mod.uid, name: mod.name });
         s.toast(t("Set your Vodka folder first, so Palm knows where to install mods."), true);
@@ -177,7 +180,7 @@ export function Get({ mod, big }: { mod: Pick<ModInfo, "uid" | "name"> & Partial
       }}
     >
       <Download size={big ? 18 : 15} />
-      {update ? t("Update") : t("Install")}
+      {update ? t("Update") : save ? t("Download") : t("Install")}
     </button>
   );
 }

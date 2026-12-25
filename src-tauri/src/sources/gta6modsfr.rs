@@ -18,7 +18,7 @@ use crate::net::Net;
 pub const ID: &str = "gta6modsfr";
 const LIST: &str = "https://gta6-mods.fr/wp-json/wp/v2/mods?per_page=100&_embed=author,wp:featuredmedia&_fields=slug,date_gmt,modified_gmt,title,class_list,_links,_embedded&page=";
 /// The English pages. The site itself is French and translates them.
-const PAGES: &str = "https://gta6-mods.fr/en/";
+pub(super) const PAGES: &str = "https://gta6-mods.fr/en/";
 const EACH: usize = 100;
 /// shortcut: 1000 mods, raise it when the site outgrows this.
 const MOST_PAGES: usize = 10;
@@ -205,7 +205,7 @@ fn drop_from(mods: &mut Vec<ModInfo>, id: &str, mine: &HashSet<String>) {
         .flat_map(|m| [keys(&m.name), keys(m.repo.rsplit('/').next().unwrap_or_default())].map(|k| (m.uid.clone(), k, twins::owner(m))))
         .filter(|(_, (whole, _), _)| !whole.is_empty())
         .collect();
-    let mut spares: Vec<(String, String)> = vec![];
+    let mut spares: Vec<(String, Option<String>, Vec<String>)> = vec![];
     mods.retain(|m| {
         let (a, head) = if m.source == id && !mine.contains(&m.uid) { keys(&m.name) } else { return true };
         let owner = twins::owner(m);
@@ -223,14 +223,15 @@ fn drop_from(mods: &mut Vec<ModInfo>, id: &str, mine: &HashSet<String>) {
             a == *b || continues || head.len() >= 4 && head == *b_head
         });
         let twin = twin.map(|(uid, ..)| (uid, ())).or(same_repo);
-        if let (Some((uid, ())), Some(image)) = (twin, &m.image) {
-            spares.push((uid.clone(), image.clone()));
+        if let Some((uid, ())) = twin {
+            spares.push((uid.clone(), m.image.clone(), m.pages()));
         }
         twin.is_none()
     });
-    for (uid, image) in spares {
+    for (uid, image, pages) in spares {
         if let Some(m) = mods.iter_mut().find(|m| m.uid == uid) {
-            m.spare.get_or_insert(image);
+            m.spare = m.spare.take().or(image);
+            m.also.extend(pages);
         }
     }
 }

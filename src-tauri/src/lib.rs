@@ -34,5 +34,6 @@ pub mod signin;
 pub mod small;
 pub mod sources;
 pub mod streamdeck;
+pub mod suspect;
 pub mod transfer;
 pub mod txn;

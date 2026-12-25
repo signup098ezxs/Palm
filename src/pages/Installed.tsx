@@ -4,7 +4,7 @@ import { api, day, size, SOURCES, type ModInfo, type Foundation, type Installed,
 import { Button, Get, Modal, Switch, useStore } from "../ui";
 import { Text } from "./Details";
 import { fields, IniForm } from "./IniForm";
-import { BROUGHT, COMES, Menus } from "./Loaders";
+import { Checks, TakeOver, BROUGHT, COMES, Menus } from "./Loaders";
 import { t, tn, tr } from "../i18n";
 
 const base = (p: string) => p.replace(/^.*[\\/]/, "");
@@ -566,6 +566,7 @@ export function Base({ f, flag }: { f: Foundation; flag?: ReactNode }) {
             {t("Repair")}
           </Button>
         )}
+        {f.fixed && <TakeOver f={f} />}
         {f.present && !f.fixed && !rec && f.enabled && (
           <Button kind="fix" icon={<Wrench size={15} />} disabled={busy || running} title={t("Palm then manages {name} like a mod it installed: with uninstall, backups and undo. No file is changed.", { name: f.name })} onClick={() => void adopt()}>
             {t("Let Palm manage it")}
@@ -585,6 +586,7 @@ export function Base({ f, flag }: { f: Foundation; flag?: ReactNode }) {
           </button>
         )}
       </div>
+      <Checks f={f} />
       <Menus f={f} />
       {open && (
         <div className="more">

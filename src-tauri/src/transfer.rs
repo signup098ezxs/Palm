@@ -152,7 +152,7 @@ pub fn newer_there(rec: &Record, all: &[Record], to: &Runner) -> Option<String> 
 /// Why `to` must not get this mod at all.
 pub fn refused(rec: &Record, to: &Runner) -> Option<String> {
     let own = rec.framework.as_deref() == Some("vise") && to.vise.as_ref().is_some_and(|v| v.own);
-    own.then(|| "Suspect brings its own VISE, so this one is not copied.".into())
+    own.then(|| "Suspect brings its own VISE, so this one is not copied. To use yours there, switch to Suspect and let Palm manage VISE.".into())
 }
 
 /// What copying each of `records` from `from` to `to` would change, without changing anything.

@@ -293,8 +293,21 @@ impl App {
     pub(crate) fn change<T>(&self, what: &str, f: impl FnOnce(&App) -> Result<T>) -> Result<T> {
         let _held = self.claim(true)?;
         let got = f(self).inspect_err(|e| say(&self.data, &format!("{what} failed: {e:#}")));
+        self.settle_suspect();
         self.refresh_keys_in_game(None);
         got
+    }
+
+    /// Suspect's launcher leaves VISE alone in every engine where Palm looks after it, and only there.
+    fn settle_suspect(&self) {
+        let done = (|| -> Result<()> {
+            let Some(r) = self.runner()?.filter(|r| r.name == runner::SUSPECT) else { return Ok(()) };
+            let all = self.library.load()?;
+            crate::suspect::settle(&runner::suspect_home(&r.dir), &|d| all.iter().any(|x| x.framework.as_deref() == Some("vise") && runner::same_path(&x.runner_dir, d)))
+        })();
+        if let Err(e) = done {
+            say(&self.data, &format!("Suspect's launcher could not be told about VISE: {e:#}"));
+        }
     }
 
     /// Keep the list of keys the game shows up to date, when it is switched on. `all`: when already read.
@@ -347,7 +360,7 @@ impl App {
             if relocate::left_behind(exe, &new, &records) > 0 {
                 continue;
             }
-            let mine: Vec<Record> = records.iter().filter(|r| runner::same_path(&r.runner_dir, &old)).map(|r| relocate::rehomed(r, &old, &new)).collect();
+            let mine: Vec<Record> = records.iter().filter(|r| runner::same_path(&r.runner_dir, &old) && !relocate::vise_stays(r, &new)).map(|r| relocate::rehomed(r, &old, &new)).collect();
             self.library.put(&mine)?;
             self.rehome_sets(&old, &new);
             self.say(&format!("Suspect now starts {}, so Palm follows it", now.display()));
@@ -1188,7 +1201,8 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
             Some((r, a)) => (r.tag.clone(), a.clone()),
             None if tag.is_some() && !all.iter().any(|r| Some(&r.tag) == tag.as_ref()) => return Err("That release is gone. Refresh and try again.".into()),
             None => {
-                let why = match all.iter().flat_map(|r| &r.assets).next() {
+                let why = match all.iter().filter(|r| tag.as_ref().is_none_or(|t| &r.tag == t)).flat_map(|r| &r.assets).next() {
+                    Some(a) if a.unusable.as_deref() == Some(forge::UPDATE_ONLY) => "This version is only an update for an older one, not the whole mod. Its page says how to add it.",
                     Some(_) => "Its author only shares it in a form Palm cannot install by itself, such as a setup program.",
                     None => "Its author has not attached a file to download.",
                 };
@@ -1275,6 +1289,9 @@ struct Blocked {
 /// Said when a download would take a mod's files out of the game and leave only a program.
 const ONLY_PROGRAM: &str = "This download is only a program, and the version you have puts files into the game. Palm left your version as it is. Choose another file of this mod, or uninstall it first.";
 
+/// Said when a file belongs over an older version of the mod.
+const ONLY_UPDATE: &str = "This file is only an update for an older version, not the whole mod. Palm left your mods as they are. The mod's page says how to add it.";
+
 /// Said when a retry brings another file than the one the user looked into.
 const SWAPPED: &str = "This is not the file Windows Security blocked before: its content changed. Palm stopped. Install it again to have the new file checked.";
 
@@ -1346,6 +1363,18 @@ impl App {
         let (what, was, info_name) = (info.clone(), version.clone(), info.name.clone());
         let got = (|| {
         let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        if !path.exists() {
+            if let Some(id) = &download {
+                s.downloads.cancel(id); // nothing is left of it to install
+            }
+            if let Some((threat, inner)) = defender::logged(&path) {
+                lock(&s.blocked).insert(info.uid.clone(), Blocked { file, inner, threat: Some(threat), version: version.clone(), from: origin(&info), sha256: None, published: false });
+                bail!(fsx::REMOVED);
+            }
+            bail!("{file} is no longer in its folder. It was moved or deleted, or Windows Security removed it: Protection history in Windows Security shows that. Download it again, or choose the file again.");
+        }
+        // The rest of the mod would be removed. A file of no listed mod only adds its own.
+        ensure!(info.source == "file" || !forge::update_only(&file), ONLY_UPDATE);
         // Read before the scan: afterwards the file may be gone.
         let sha256 = fsx::sha256_file(&path)?;
         let before = lock(&s.blocked).get(&info.uid).cloned();
@@ -1943,6 +1972,17 @@ async fn toggle_file(app: AppHandle, path: PathBuf, on: bool) -> Res<()> {
     work(app, "Switching the file", move |s| {
         let f = scanned(&s.idle_runner()?, &path)?;
         runner::toggle(&f.path, f.slot, on).map(|_| ())
+    })
+    .await
+}
+
+/// Keep Suspect's launcher away from the VISE Palm looks after, when its menu switch was turned on again.
+#[tauri::command]
+async fn suspect_keep_off(app: AppHandle) -> Res<()> {
+    work(app, "Turning Suspect's menu switch off", |s| {
+        let r = s.idle_runner()?;
+        ensure!(crate::suspect::ours(&r.dir), "Suspect's launcher manages its own VISE");
+        crate::suspect::keep_off(&r.dir)
     })
     .await
 }
@@ -2564,7 +2604,8 @@ fn move_preview(s: Tauri<App>, from: PathBuf, to: PathBuf) -> Res<relocate::Prev
         let (old_dir, old, new, records) = s.moving(&from, &to)?;
         let controls = old.as_ref().and_then(runnerkeys::controls_file);
         let (items, missing) = relocate::plan(&old_dir, &new.dir, old.as_ref(), &records, controls.as_deref());
-        Ok(relocate::preview(&items, missing, &records, &old_dir))
+        let going: Vec<Record> = records.into_iter().filter(|r| !relocate::vise_stays(r, &new.dir)).collect();
+        Ok(relocate::preview(&items, missing, &going, &old_dir))
     })()
     .map_err(text)
 }
@@ -2582,6 +2623,7 @@ async fn move_runner(app: AppHandle, from: PathBuf, to: PathBuf, parts: Vec<relo
         s.keep_saves(&new, "Before moving the mods");
         let controls = old.as_ref().and_then(runnerkeys::controls_file);
         let (items, _) = relocate::plan(&old_dir, &new.dir, old.as_ref(), &records, controls.as_deref());
+        let records: Vec<Record> = records.into_iter().filter(|r| !relocate::vise_stays(r, &new.dir)).collect();
         let created = relocate::copy(&items, &parts, &new.dir, &tell)?;
         // A mod whose files were left behind stays tracked where they are.
         let part = |r: &Record| if relocate::is_loader(r) { relocate::Part::Loaders } else { relocate::Part::Mods };
@@ -3862,7 +3904,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             boot, dismiss_notice, save_settings, allow_program, find_folders, catalogue, catalogue_kept, verify_listings, releases, readme, pictures, precheck, add_link, remove_link,
             download, site_open, site_close, list_downloads, download_action, prepare, choose, discard, install, installed, still_works, uninstall_preview,
-            uninstall, set_enabled, check_updates, set_keep, set_source, rename_mod, merge_mods, own_matches, link_mod, mod_files, foundations, place_check, move_file, toggle_file, toggle_vise, adopt, adopt_base, keybindings, keys_switch, keys_in_game, keyboard, vicehook_keys, stream_deck, stream_deck_save, stream_deck_install, stream_deck_link, stream_deck_export, program_icon, backups, restore_backup,
+            uninstall, set_enabled, check_updates, set_keep, set_source, rename_mod, merge_mods, own_matches, link_mod, mod_files, foundations, place_check, move_file, toggle_file, toggle_vise, suspect_keep_off, adopt, adopt_base, keybindings, keys_switch, keys_in_game, keyboard, vicehook_keys, stream_deck, stream_deck_save, stream_deck_install, stream_deck_link, stream_deck_export, program_icon, backups, restore_backup,
             purge_backups, log_tail, diagnostics, clear_cache, app_update, app_update_install, open_url, blocked, open_protection_history, restart_app, reveal,
             start_game, save_list, save_now, save_restore, save_forget, mod_sets, set_action, last_crash, last_played,
             options_list, options_read, options_write, browser_files, palm_notes, notes_seen, vodka_seen, add_target, set_runner_test, forget_target, copy_preview, copy_mods, copy_undo, game_mods, move_preview, move_runner, move_undo, move_keep, share_saves, runner_saves, saves_missing_mods, import_saves,
@@ -4055,6 +4097,17 @@ mod tests {
         assert_eq!((fs::read(dir.join("Tool.exe")).unwrap(), fs::read(dir.join("tool.ini")).unwrap()), (b"MZ2".to_vec(), b"mine".to_vec()));
         s.library.uninstall(&two.id, true, &|_, _, _| {}).unwrap();
         assert!(!dir.exists());
+    }
+
+    #[test]
+    fn a_file_that_is_gone_or_only_an_update_is_explained() {
+        let t = tempfile::tempdir().unwrap();
+        let s = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
+        lock(&s.catalogue).push(ModInfo { uid: "github:x/m".into(), source: "github".into(), name: "M".into(), ..Default::default() });
+        let page = |n: &str| s.prepare_now(From::Page { uid: "github:x/m".into(), path: t.path().join(n) }).err().unwrap().to_string();
+        assert!(page("M-1.0.zip").starts_with("M-1.0.zip is no longer in its folder."));
+        crate::archive::tests::make_zip(&t.path().join("M-1.1-update-part1.zip"), &[("mods/M.asi", b"MZ")]);
+        assert_eq!(page("M-1.1-update-part1.zip"), ONLY_UPDATE);
     }
 
     #[test]

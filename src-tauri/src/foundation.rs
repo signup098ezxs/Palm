@@ -33,6 +33,8 @@ pub struct Foundation {
     pub via_vise: bool,
     /// The runner's launcher brings and switches it: Palm only shows it.
     pub fixed: bool,
+    /// VISE in Suspect only: what is wrong with it. Empty: Palm looked and found nothing.
+    pub checks: Option<Vec<crate::suspect::Check>>,
     /// The in-game menus and keys this loader brings.
     pub menus: Vec<Menu>,
 }
@@ -298,6 +300,7 @@ pub fn list(r: &Runner, records: &[Record]) -> Vec<Foundation> {
         needed_by: needing("vise"),
         via_vise: false,
         fixed: r.vise.as_ref().is_some_and(|v| v.own),
+        checks: (r.name == runner::SUSPECT).then(|| crate::suspect::check(r, &here)),
         menus: vise_menus(r),
     };
 
@@ -316,6 +319,7 @@ pub fn list(r: &Runner, records: &[Record]) -> Vec<Foundation> {
         needed_by: needing("vicehook"),
         via_vise: r.vise.as_ref().is_some_and(|v| v.has_vicehook),
         fixed: false,
+        checks: None,
         menus: vicehook_menus(r, hook_rec.and_then(|x| x.version.as_deref())),
     };
     vec![vise, hook]

@@ -608,6 +608,13 @@ fn files_overlap(c: &Candidate, r: &Runner, env: &Env, out: &mut Report) {
 /// An update never replaces the user's own version unasked: changed files, or "Keep this version".
 fn kept(c: &Candidate, r: &Runner, env: &Env, out: &mut Report) {
     let Some(mine) = env.records.iter().find(|o| o.info.uid == c.info.uid && same_path(&o.runner_dir, &r.dir)) else { return };
+    let (had, gets) = (mine.files.len(), c.plan.files.len());
+    // A hotfix or an update "to copy over the old files" is far smaller than the mod.
+    if had >= 8 && gets * 4 < had && mine.framework.is_none() && c.plan.variant.is_none() && c.plan.variants.is_empty() {
+        out.add(Level::Warn, Basis::Checked, "Holds far fewer files than the mod you have", format!("The mod you have has {had} files, this download {gets}. It may be only an update to copy over the old files, not the whole mod."))
+            .risk("Palm removes the files the new version does not hold, so the mod may stop working.")
+            .advice("Look on the mod's page whether this is the whole mod. If you are not sure, cancel and keep the version you have.");
+    }
     let changed = mine.changed();
     if !changed.is_empty() {
         let f = out.add(Level::Warn, Basis::Checked, "Replaces your changed files", "These files differ from the version Palm installed, for example a translation or your own build.");
@@ -637,9 +644,8 @@ fn frameworks(c: &Candidate, r: &Runner, out: &mut Report) {
     let n = &c.plan.needs;
     let own = c.plan.framework.as_deref();
     if own == Some("vise") {
-        if !own_vise(r, out) {
-            vise_itself(r, out);
-        }
+        own_vise(r, out);
+        vise_itself(r, out);
     }
     if n.vise && own != Some("vise") {
         match &r.vise {
@@ -655,11 +661,6 @@ fn frameworks(c: &Candidate, r: &Runner, out: &mut Report) {
                         .advice("Turn it on on the launcher's Mods page.");
                 }
                 match (&n.vise_min, v.version.as_deref()) {
-                    (Some((min, from)), Some(h)) if cmp_version(h, min).is_lt() => {
-                        out.add(if n.vise_min_firm { Level::Block } else { Level::Unknown }, Basis::Author, format!("Needs VISE {min}"), format!("You have {h}. The requirement comes from {from}."))
-                            .risk("The mod may not load, or may crash.")
-                            .advice("Suspect brings its own VISE, so wait for a Suspect update with a newer one.");
-                    }
                     (_, None) => {
                         out.add(Level::Pass, Basis::Checked, "Suspect brings VISE", "Its launcher puts VISE in place when the game starts for the first time.");
                     }
@@ -751,15 +752,13 @@ fn vise_version(min: Option<&(String, String)>, firm: bool, have: Option<&str>, 
     }
 }
 
-/// Suspect's launcher checks its VISE file by file and starts without it when one was replaced.
-fn own_vise(r: &Runner, out: &mut Report) -> bool {
-    let own = r.vise.as_ref().is_some_and(|v| v.own);
-    if own {
-        out.add(Level::Block, Basis::Checked, "Suspect brings its own VISE", "Its launcher installs VISE and keeps it up to date with Suspect. Mods that need VISE work with it.")
-            .risk("With other files in its place, the launcher no longer recognises its VISE.")
-            .advice("There is nothing to install. The launcher's Mods page turns it on and off.");
+/// Suspect comes with a VISE. Palm puts the author's in its place and keeps the launcher away from it: see `suspect`.
+fn own_vise(r: &Runner, out: &mut Report) {
+    if r.vise.as_ref().is_some_and(|v| v.own) {
+        out.add(Level::Warn, Basis::Checked, "Replaces the VISE that comes with Suspect", "Palm then looks after VISE here, with updates, a switch and undo. It turns off the menu switch in Suspect's launcher, so the launcher leaves this VISE alone.")
+            .risk("Nobody has confirmed this VISE with Suspect yet. The menu loses Suspect's look, and the launcher can no longer turn on its Kerosene.")
+            .advice("To go back, uninstall VISE in Palm: Suspect's own VISE and the switch return. Your mods stay.");
     }
-    own
 }
 
 /// Follows VISE's launcher integration guide, sections 2 to 4.
@@ -779,7 +778,7 @@ fn vise_itself(r: &Runner, out: &mut Report) {
         let f = out.add(Level::Block, Basis::Checked, "VISE is managed by its own tool", "This VISE was installed with vise-manage, which checks file hashes.");
         f.files = vec![(*m).into()];
         f.risk("Your runner would stop recognising VISE if Palm replaced its files.").advice("Update VISE with the tool that installed it.");
-    } else if r.vise.is_some() {
+    } else if r.vise.as_ref().is_some_and(|v| !v.own) {
         out.add(Level::Pass, Basis::Checked, "Updates your existing VISE", "Your vise.ini, plugin settings, scripts and other mods stay as they are.");
     }
 }
@@ -1206,6 +1205,13 @@ mod tests {
         assert!(!has(&same, Level::Warn, "Replaces your changed") && !has(&same, Level::Warn, "You keep this version"));
         recs[0].keep = true;
         assert!(has(&run(&recs), Level::Warn, "You keep this version"));
+        // An update that would leave one file of many
+        let few = "Holds far fewer files";
+        let one = recs[0].files[0].clone();
+        recs[0].files = vec![one.clone(); 4];
+        assert!(!has(&run(&recs), Level::Warn, few));
+        recs[0].files = vec![one; 40];
+        assert!(has(&run(&recs), Level::Warn, few));
     }
 
     #[test]

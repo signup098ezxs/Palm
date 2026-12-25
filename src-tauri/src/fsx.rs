@@ -11,15 +11,17 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::{Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 
+/// Said when an antivirus took a file away.
+pub const REMOVED: &str = "Windows Security found a threat in this file and removed it, so Palm stopped. Palm will not install it or get around Windows Security. \
+    Open Protection history to see what it found. Only if you trust the mod's author, choose Actions, Allow on device there, then Retry. \
+    Allowed files run inside your game with full access to your PC.";
+
 /// An error as the user should read it. Windows' own words for an antivirus block
 /// ("os error 225") do not say what happened or what to do.
 pub fn explain(e: &anyhow::Error) -> String {
     let blocked = e.chain().any(|c| c.downcast_ref::<io::Error>().is_some_and(|io| io.raw_os_error() == Some(225)));
     if blocked {
-        return "Windows Security found a threat in this file and removed it, so Palm stopped. Palm will not install it or get around Windows Security. \
-                Open Protection history to see what it found. Only if you trust the mod's author, choose Actions, Allow on device there, then Retry. \
-                Allowed files run inside your game with full access to your PC."
-            .into();
+        return REMOVED.into();
     }
     format!("{e:#}")
 }

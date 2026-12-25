@@ -157,7 +157,7 @@ Palm updates itself when it starts. Every update is checked against Palm's signi
 <summary><b>Loaders, folders and runners</b></summary>
 <br>
 
-**Loaders:** VISE and ViceHook are the loaders other mods run on. They stand at the top of Your mods with their version, updates and the mods that need them, whether Palm installed them or you did. Turning one off first names the mods that stop working, and installing a mod that needs one offers to bring it along.
+**Loaders:** VISE and ViceHook are the loaders other mods run on. They stand at the top of Your mods with their version, updates and the mods that need them, whether Palm installed them or you did. Turning one off first names the mods that stop working, and installing a mod that needs one offers to bring it along. Suspect comes with its own VISE. "Let Palm manage it" puts the author's VISE in its place, and Palm then updates, switches and undoes it as with the other runners. It turns off the menu switch in Suspect's launcher so that the two do not get in each other's way, and uninstalling VISE brings Suspect's own back. Palm also checks this setup and names what is wrong.
 
 **One place per file:** which loader picks up a file depends on its folder. `mods\*.dll` is loaded by the runner, `mods\*.asi` by ViceHook when it sits there and otherwise by the runner, `plugins\*.asi` and `scripts\*.luau` by VISE. Palm checks these folders all the time and names two problems, each with one button: a file that loads twice because it is in mods and in plugins (turn one copy off), and a file that lies where nothing loads it (move it, or get VISE). VISE and ViceHook run side by side: VISE leaves its own ViceHook bridge out when ViceHook is there.
 

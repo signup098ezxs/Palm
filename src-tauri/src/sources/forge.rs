@@ -36,6 +36,17 @@ pub struct Asset {
 
 static OTHER_GAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"gta[-_ ]?(?:v|5|iv|4)(?:[^a-z0-9]|$)|rdr2").unwrap());
 
+/// Said about a file that belongs over an older version. In place of that version it would remove the rest of the mod.
+pub const UPDATE_ONLY: &str = "Only an update for an older version, not the whole mod";
+
+pub fn update_only(name: &str) -> bool {
+    static ONLY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?:^|[-_. ])(?:(?:update|upgrade|patch|hotfix)[-_. ]*(?:only|(?:part|pt)[-_. ]*\d)|only[-_. ]*(?:update|upgrade|patch|hotfix))(?:[^a-z]|$)").unwrap());
+    ONLY.is_match(name)
+}
+
+/// `Mod-1.2-hotfix.zip` may be the whole mod or a few files of it, so the plain file goes first when there is one.
+static PARTIAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[-_. ](?:update|upgrade|patch|hotfix)\d*(?:[-_. ]|$)").unwrap());
+
 /// Judge a release file by name: can Palm open it, and is it meant for Vodka on Windows?
 const INSTALLER: &str = "Installer program. Palm never runs these.";
 
@@ -73,7 +84,13 @@ fn judge(name: &str) -> (Option<String>, i32) {
     if !matches!(ext, "zip" | "7z" | "rar" | "asi" | "dll" | "luau" | "rpf") {
         return (Some("File type Palm cannot open".into()), -80);
     }
+    if update_only(&n) {
+        return (Some(UPDATE_ONLY.into()), -65);
+    }
     let mut score = 10;
+    if PARTIAL.is_match(&n) {
+        score -= 40;
+    }
     if has(&["vodka"]) {
         score += 20;
     } else if has(&["larp"]) {
@@ -324,6 +341,18 @@ mod tests {
         let mut both = [rel(&["Setup.exe"]), rel(&["Mod.zip", "Setup.exe"])];
         allow_programs(&mut both);
         assert_eq!(top(&both).as_deref(), Some("Mod.zip"));
+    }
+
+    #[test]
+    fn an_update_for_an_older_version_is_never_taken_for_the_mod() {
+        assert_eq!(best(&["Redline-1.0.3-update-part1.zip", "Redline-1.0.3-update-part2.zip"]), None);
+        assert_eq!(best(&["Redline-1.0.2-update-only.zip"]), None);
+        assert_eq!(best(&["VI-Emotes-v2.0.1-hotfix.zip", "VI-Emotes-v2.0.1.zip"]).as_deref(), Some("VI-Emotes-v2.0.1.zip"));
+        assert_eq!(best(&["VI-Emotes-v1.2-update.zip", "VI-Emotes-v1.2.zip"]).as_deref(), Some("VI-Emotes-v1.2.zip"));
+        // Alone it may well be the whole mod, and these are only names.
+        for n in ["Villain-Wear-v0.2.3-hotfix.zip", "v0.3.5-hotfix3.zip", "VicePatch.zip", "Patchbay-0.69.1.zip", "Update-Partner.zip"] {
+            assert_eq!(best(&[n]).as_deref(), Some(n));
+        }
     }
 
     #[test]

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Check, CircleDashed, Download, Keyboard, RefreshCw, ShieldCheck, Trash2, Wrench } from "lucide-react";
-import { api, type Foundation, type Installed } from "../api";
+import { Check, CircleDashed, Download, Keyboard, RefreshCw, ShieldCheck, Trash2, TriangleAlert, Wrench } from "lucide-react";
+import { api, type Foundation, type Installed, type SuspectCheck } from "../api";
 import { Button, Get, Switch, useStore } from "../ui";
 import { Remove } from "./Installed";
 import { en, locale, t } from "../i18n";
@@ -61,6 +61,68 @@ const WHAT = { vise: en("loads plugins and scripts"), vicehook: en("loads .asi f
 export const BROUGHT = en("comes with Suspect, switched on its launcher's Mods page");
 export const COMES = en("Suspect's launcher adds it when the game starts for the first time");
 
+const CHECKS: Record<SuspectCheck["id"], string> = {
+  other: en("{name} in Suspect's folder belongs to another mod loader, so VISE may not load. Remove that loader first."),
+  gone: en("{name} is missing, so VISE loads no mods. An antivirus may have taken it. Install VISE again."),
+  switch: en("The menu switch in Suspect's launcher is on again. Your VISE still works, but the launcher reports a VISE conflict at every start."),
+  mixed: en("This is VISE {have}, not the one Suspect brings. The launcher reports a conflict and no longer looks after it. Let Palm manage it to settle that."),
+  taken: en("Something, usually an antivirus, took {name} away at the last start, so the VISE menu is missing. The launcher's Mods page can put it back."),
+  part: en("{name} is gone, so part of VISE does not load. An antivirus probably took it: Protection history in Windows Security shows that. Suspect's launcher puts it back at the next start, unless it is taken again."),
+  conflict: en("Suspect's launcher does not recognise {name}, so it no longer looks after its VISE. Let Palm manage it to settle that."),
+  off: en("VISE is off in Suspect's launcher, but these mods need it: {name}. Turn it on on the launcher's Mods page, or let Palm manage it."),
+  old: en("{name} needs VISE {need} or newer. This is {have}. Get a newer VISE here."),
+};
+
+/** What Palm found when it looked at VISE in Suspect. */
+export function Checks({ f }: { f: Foundation }) {
+  const s = useStore();
+  const [busy, setBusy] = useState(false);
+  if (!f.checks) return null;
+  if (!f.checks.length)
+    return (
+      <p className="soft safe checks">
+        <ShieldCheck size={16} aria-hidden /> {t("Checked with Suspect: no problem found.")}
+      </p>
+    );
+  const off = async () => {
+    setBusy(true);
+    await s.attempt(() => api.suspectKeepOff(), t("The launcher leaves your VISE alone again"));
+    await s.reload();
+    setBusy(false);
+  };
+  return (
+    <ul className="problems checks">
+      {f.checks.map((c) => (
+        <li key={c.id + c.name}>
+          <TriangleAlert size={15} aria-hidden />
+          <span>{t(CHECKS[c.id], { name: c.name, have: c.have, need: c.need })}</span>
+          {c.id === "switch" && (
+            <Button kind="fix" icon={<Wrench size={15} />} disabled={busy || s.boot.runner?.running} onClick={() => void off()}>
+              {t("Turn it off")}
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** VISE comes with Suspect: put the author's own in its place, which Palm then manages. */
+export function TakeOver({ f }: { f: Foundation }) {
+  const s = useStore();
+  return (
+    <Button
+      kind="fix"
+      icon={<Wrench size={15} />}
+      disabled={s.boot.runner?.running || !!s.jobs[f.uid]}
+      title={t("Palm installs VISE from its author in place of the one Suspect brings, and then updates and switches it. You can go back at any time.")}
+      onClick={() => s.install({ key: f.uid, name: f.name })}
+    >
+      {t("Let Palm manage it")}
+    </Button>
+  );
+}
+
 /** VISE and ViceHook in the current runner: what is there, and one click to install, update, manage or remove each.
  * Shown while setting Palm up and in Settings. A copy that is already there is never replaced without a click. */
 export function Loaders() {
@@ -109,7 +171,9 @@ export function Loaders() {
                 </b>
                 <small>{state}</small>
               </div>
-              {f.fixed ? null : s.jobs[f.uid] || !f.present ? (
+              {f.fixed && !s.jobs[f.uid] ? (
+                <TakeOver f={f} />
+              ) : s.jobs[f.uid] || !f.present ? (
                 <Get mod={{ uid: f.uid, name: f.name }} />
               ) : (
                 <>
@@ -141,6 +205,7 @@ export function Loaders() {
                 </>
               )}
               </div>
+              <Checks f={f} />
               <Menus f={f} />
             </li>
           );

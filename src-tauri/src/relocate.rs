@@ -201,6 +201,12 @@ pub fn stays(r: &Record) -> bool {
     r.files.iter().all(|f| under(&f.path, &r.runner_dir).is_none())
 }
 
+/// A VISE of the user's own stays with its engine when Suspect's launcher has put its VISE into the new one:
+/// files of both in one folder would be neither. Palm offers to manage it there again.
+pub fn vise_stays(r: &Record, new_dir: &Path) -> bool {
+    r.framework.as_deref() == Some("vise") && runner::is_suspect_dir(new_dir) && new_dir.join("vise_core.dll").is_file() && !crate::suspect::ours(new_dir)
+}
+
 /// What Suspect's launcher puts into an engine's folder by itself. An older version's copy in a
 /// newer engine would keep the launcher from installing its own.
 fn suspect_brings(rel: &Path) -> bool {
@@ -277,9 +283,10 @@ pub fn plan(old_dir: &Path, new_dir: &Path, old: Option<&Runner>, records: &[Rec
     let mut files: BTreeMap<String, (PathBuf, Part)> = BTreeMap::new();
     let key = |p: &Path| p.to_string_lossy().replace('/', "\\").to_lowercase();
     let mut missing = 0;
+    let staying: std::collections::HashSet<String> = mine.iter().filter(|r| vise_stays(r, new_dir)).flat_map(|r| &r.files).filter_map(|f| f.locate()).map(|(at, _)| key(&at)).collect();
     let suspect = new_dir.join("victory-suspect.exe").is_file();
     // What the tracked mods own, wherever it is parked.
-    for r in &mine {
+    for r in mine.iter().filter(|r| !vise_stays(r, new_dir)) {
         let part = if is_loader(r) { Part::Loaders } else { Part::Mods };
         for f in r.files.iter().filter(|f| !f.game && shift(&f.path, old_dir, new_dir).is_some()) {
             match f.locate() {
@@ -315,7 +322,9 @@ pub fn plan(old_dir: &Path, new_dir: &Path, old: Option<&Runner>, records: &[Rec
     // Beside the exe: what VISE and ViceHook need to load, and the runner's key bindings.
     for e in fs::read_dir(old_dir).into_iter().flatten().flatten() {
         let (p, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
-        if !suspect && p.is_file() && loader_file(&name) && !leftover(&name) {
+        // Of a VISE of the user's own in Suspect the record names every file but its settings.
+        let mine = !suspect || (name.eq_ignore_ascii_case("vise.ini") && crate::suspect::ours(old_dir));
+        if mine && p.is_file() && loader_file(&name) && !leftover(&name) {
             let part = if library::is_settings(&p) { Part::Settings } else { Part::Loaders };
             files.entry(key(&p)).or_insert((p, part));
         }
@@ -324,8 +333,9 @@ pub fn plan(old_dir: &Path, new_dir: &Path, old: Option<&Runner>, records: &[Rec
         files.entry(key(c)).or_insert((c.to_path_buf(), Part::Settings));
     }
     let items = files
-        .into_values()
-        .filter_map(|(from, part)| {
+        .into_iter()
+        .filter(|(k, _)| !staying.contains(k))
+        .filter_map(|(_, (from, part))| {
             let to = shift(&from, old_dir, new_dir)?;
             let size = fs::metadata(&from).map_or(0, |m| m.len());
             let same = to.is_file() && fs::metadata(&to).is_ok_and(|m| m.len() == size) && fsx::sha256_file(&from).ok() == fsx::sha256_file(&to).ok();
@@ -404,6 +414,10 @@ pub fn rehomed(rec: &Record, old_dir: &Path, new_dir: &Path) -> Record {
     r.runner_dir = new_dir.to_path_buf();
     r.files.iter_mut().for_each(|f| f.path = to(&f.path));
     r.dirs.iter_mut().for_each(|d| *d = to(d));
+    // What it replaced in Suspect was the VISE of that engine. Each engine gets its own from the launcher.
+    if r.framework.as_deref() == Some("vise") && runner::is_suspect_dir(new_dir) {
+        r.files.iter_mut().for_each(|f| f.backup = None);
+    }
     r
 }
 
@@ -466,6 +480,32 @@ mod tests {
         let moved = rehomed(&recs[1], old, new);
         assert_eq!((moved.runner_dir.as_path(), &moved.files[0].path), (new, &recs[1].files[0].path), "a mod for every version stays where it is");
         assert_eq!(left_behind(&exe, new, &recs), 0);
+    }
+
+    #[test]
+    fn a_vise_of_the_users_own_goes_along_to_suspects_new_engine() {
+        let (_t, exe, _) = runner::tests::suspect_fixture();
+        let old = exe.parent().unwrap();
+        let home = runner::suspect_home(old);
+        let mut vise = rec("vise", foundation::VISE, old, &["vise_core.dll", "xinput1_4.dll", "plugins/vise-menu.asi", "scripts/lib/ui_kit.luau", "profiles/1.0.2.1.json"]);
+        vise.framework = Some("vise".into());
+        vise.files[0].backup = Some("old".into());
+        fs::write(old.join("vise.ini"), "[vise]").unwrap();
+        crate::suspect::settle(&home, &|d| d == old).unwrap_err();
+        let new = runner::tests::suspect_install(&home, "v2.3.0", "suspect.toml", 200).parent().unwrap().to_path_buf();
+        let recs = [vise];
+        assert_eq!(left_behind(&exe, &new, &recs), 1);
+        let (items, missing) = plan(old, &new, None, &recs, None);
+        copy(&items, &[Part::Loaders, Part::Settings], &new, &|_, _, _| {}).unwrap();
+        assert!(missing == 0 && recs[0].files.iter().all(|f| shift(&f.path, old, &new).unwrap().is_file()) && new.join("vise.ini").is_file());
+        assert!(rehomed(&recs[0], old, &new).files.iter().all(|f| f.backup.is_none()), "the new engine has another VISE to go back to");
+
+        // The launcher was quicker: its VISE is in the newer engine already, and nothing of the other joins it.
+        let newer = runner::tests::suspect_install(&home, "v2.4.0", "suspect.toml", 300).parent().unwrap().to_path_buf();
+        fs::write(newer.join("vise_core.dll"), "MZ theirs").unwrap();
+        fs::remove_file(old.join("vise.ini")).unwrap();
+        assert!(plan(old, &newer, None, &recs, None).0.is_empty() && vise_stays(&recs[0], &newer) && !vise_stays(&recs[0], &new.join("none")));
+        assert_eq!(left_behind(&exe, &newer, &recs), 0);
     }
     use crate::library::RecFile;
     use crate::runner::Slot;

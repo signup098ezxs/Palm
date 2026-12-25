@@ -163,13 +163,13 @@ pub fn suspect_home(dir: &Path) -> PathBuf {
     versions.and_then(Path::parent).map_or_else(|| suspect_root(&env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default()), Path::to_path_buf)
 }
 
-/// What Palm reads from the launcher's `config.json`. Palm never writes this file.
+/// What Palm reads from the launcher's `config.json`. Only `suspect` writes to it: the menu switch.
 #[derive(Debug)]
 pub struct SuspectConfig {
     pub game: Option<PathBuf>,
     selected: String,
     /// VISE, which the launcher calls the menu in the game: every start puts it there, or parks it.
-    menu: bool,
+    pub menu: bool,
 }
 
 pub fn suspect_config(home: &Path) -> SuspectConfig {
@@ -470,9 +470,9 @@ fn suspect_vise(dir: &Path, home: &Path, warnings: &mut Vec<String>) -> Vise {
         }
         !failed
     } else {
-        // Switched off, the launcher parks VISE, except while one of these needs it.
+        // Switched off, the launcher parks its VISE, except while one of these needs it.
         let cars = ["vehicles", "rvr_generated"].iter().any(|d| fs::read_dir(dir.join("mods/stream").join(d)).is_ok_and(|mut e| e.next().is_some()));
-        there && (cars || ["plugins/Kerosene.asi", "plugins/SpotifyRadioVise.asi", "plugins/vi-emotes-pose.asi", "scripts/vi_emotes.luau"].iter().any(|f| dir.join(f).is_file()))
+        there && (cars || crate::suspect::foreign(dir).is_some() || ["plugins/Kerosene.asi", "plugins/SpotifyRadioVise.asi", "plugins/vi-emotes-pose.asi", "scripts/vi_emotes.luau"].iter().any(|f| dir.join(f).is_file()))
     };
     match vise(dir, warnings) {
         // A part that is missing or switched off is put back by the next start.
@@ -624,8 +624,8 @@ pub fn inspect(exe: &Path, extra: Option<&Path>, launcher: Option<&LauncherConfi
     };
     let name = exe.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
     let vise = match &suspect {
-        Some(h) => Some(suspect_vise(&dir, h, &mut warnings)),
-        None => vise(&dir, &mut warnings),
+        Some(h) if !crate::suspect::ours(&dir) => Some(suspect_vise(&dir, h, &mut warnings)),
+        _ => vise(&dir, &mut warnings),
     };
     let shadder = is_shadder(&name);
     let version = version_of(exe);

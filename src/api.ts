@@ -304,9 +304,12 @@ export type Foundation = {
   viaVise: boolean;
   /** Suspect's launcher brings and switches this VISE: Palm only shows it. */
   fixed: boolean;
+  /** VISE in Suspect only: what is wrong with it. Empty: Palm looked and found nothing. */
+  checks: SuspectCheck[] | null;
   /** The in-game menus and keys this loader brings. */
   menus: LoaderMenu[];
 };
+export type SuspectCheck = { id: "other" | "gone" | "switch" | "mixed" | "taken" | "part" | "conflict" | "off" | "old"; name: string; have: string; need: string };
 /** A menu or key a loader brings. `file` is null for a key without a file, such as plugin reload. `chosen`: read from its settings, not the default. */
 export type LoaderMenu = { name: string; file: string | null; enabled: boolean; key: string; chosen: boolean };
 /** One key a mod uses. `origin`: read from its settings, a loader's menu, or named in its description. */
@@ -422,6 +425,8 @@ export const api = {
   moveFile: (path: string) => invoke<void>("move_file", { path }),
   toggleFile: (path: string, on: boolean) => invoke<void>("toggle_file", { path, on }),
   toggleVise: (on: boolean) => invoke<void>("toggle_vise", { on }),
+  /** Turn the menu switch of Suspect's launcher off, so it leaves the VISE Palm looks after alone. */
+  suspectKeepOff: () => invoke<void>("suspect_keep_off"),
   /** Manage files put there by hand, as one mod. */
   adopt: (paths: string[]) => invoke<Rec>("adopt", { paths }),
   adoptBase: (id: string) => invoke<Rec>("adopt_base", { id }),

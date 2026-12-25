@@ -3383,6 +3383,16 @@ button.pill:not(:disabled):hover {
   padding: 0 14px 12px;
   list-style: none;
 }
+.checks {
+  margin: 0 14px 12px;
+}
+.loaders .checks {
+  margin: 10px 0 0;
+}
+.checks button svg {
+  margin: 0;
+  color: inherit;
+}
 .loaders .menus {
   padding: 10px 0 0 32px;
 }

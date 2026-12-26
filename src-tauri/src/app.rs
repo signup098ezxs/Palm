@@ -213,6 +213,9 @@ struct Staged {
     download: Option<String>,
     /// The user allows the mod's own programs.
     programs: bool,
+    /// The file it came from: where a file of the user's own is, and its checksum.
+    own: Option<PathBuf>,
+    sha256: String,
 }
 
 pub struct App {
@@ -1275,8 +1278,8 @@ pub(crate) enum From {
 #[serde(rename_all = "camelCase")]
 struct Blocked {
     file: String,
-    /// The file inside the download that was flagged.
-    inner: Option<String>,
+    /// The files inside the download that were flagged.
+    inner: Vec<String>,
     threat: Option<String>,
     version: Option<String>,
     from: String,
@@ -1284,6 +1287,9 @@ struct Blocked {
     sha256: Option<String>,
     /// The checksum is the one its source publishes.
     published: bool,
+    /// Where a file of the user's own is. Palm's own download is fetched again.
+    #[serde(skip)]
+    own: Option<PathBuf>,
 }
 
 /// Said when a download would take a mod's files out of the game and leave only a program.
@@ -1297,16 +1303,50 @@ const SWAPPED: &str = "This is not the file Windows Security blocked before: its
 
 #[tauri::command(async)]
 fn blocked(s: Tauri<App>, uid: String) -> Option<Blocked> {
-    if let Some(b) = lock(&s.blocked).get(&uid) {
-        return Some(b.clone());
+    if let Some(b) = s.blocked_now(&uid) {
+        return Some(b);
     }
     // Windows removed it while it was still being written.
     let i = s.downloads.list().into_iter().find(|i| i.info.uid == uid && i.state == downloads::State::Failed && i.error.as_ref().is_some_and(|e| e.starts_with("Windows Security")))?;
-    let (threat, inner) = defender::logged(&i.path).unzip();
-    let b = Blocked { file: i.file, inner: inner.flatten(), threat, version: i.version, from: origin(&i.info), published: false, sha256: i.sha256 };
+    let (threat, inner) = defender::logged_soon(&i.path).unzip();
+    let b = Blocked { file: i.file, inner: inner.unwrap_or_default(), threat, version: i.version, from: origin(&i.info), published: false, sha256: i.sha256, own: None };
     lock(&s.blocked).insert(uid, b.clone());
     Some(b)
 }
+
+/// The user read the warning and lets the blocked file through: it becomes an exclusion in Windows
+/// Security. Only the window calls this, never an agent.
+#[tauri::command(async)]
+fn allow_blocked(s: Tauri<App>, uid: String) -> Res<()> {
+    let b = s.blocked_now(&uid).ok_or("Palm no longer knows which file was blocked. Install the mod again.")?;
+    (|| {
+        let real = archive::real_name(&b.file);
+        let file = b.own.clone().unwrap_or_else(|| {
+            // What is left of the blocked download would keep its name from the next one.
+            for i in s.downloads.list().iter().filter(|i| i.info.uid == uid && i.state == downloads::State::Failed) {
+                s.downloads.cancel(&i.id);
+            }
+            downloads::free_name(&s.settings().download_dir, &real, &s.downloads.list())
+        });
+        let runner = s.runner()?;
+        // The user may keep mods in a folder outside the runner.
+        let mods: Vec<&Path> = runner.iter().flat_map(|r| [Some(r.dir.as_path()), Some(r.native_dir.as_path()).filter(|n| !n.starts_with(&r.dir))]).flatten().collect();
+        let names = if b.inner.is_empty() { std::slice::from_ref(&real) } else { &b.inner };
+        let mut places = names.iter().map(|n| defender::places(&file, n, &s.data, &mods)).collect::<Result<Vec<_>>>()?.concat();
+        places.sort();
+        places.dedup();
+        defender::exclude(&places)?;
+        let mut all = s.let_past();
+        all.extend(names.iter().cloned().chain([real.clone()]));
+        fsx::write_json(&s.data.join(LET_PAST), &all)?;
+        say(&s.data, &format!("The user let {} [{}] through Windows Security ({})", b.file, b.inner.join(", "), b.threat.as_deref().unwrap_or("unnamed threat")));
+        Ok(())
+    })()
+    .map_err(text)
+}
+
+/// Names of downloads, and of flagged files inside them, the user let through Windows Security. Reading its exclusions takes administrator rights.
+const LET_PAST: &str = "let-past.json";
 
 fn origin(m: &ModInfo) -> String {
     if m.repo_url.is_empty() { m.page.clone() } else { m.repo_url.clone() }
@@ -1319,6 +1359,16 @@ async fn prepare(app: AppHandle, from: From) -> Res<Review> {
 }
 
 impl App {
+    fn let_past(&self) -> std::collections::BTreeSet<String> {
+        fsx::read_json(&self.data.join(LET_PAST)).unwrap_or_default()
+    }
+
+    /// The window knows a file of the user's own by its path, as it has no listed mod.
+    fn blocked_now(&self, key: &str) -> Option<Blocked> {
+        let all = lock(&self.blocked);
+        all.get(key).or_else(|| all.values().find(|b| b.own.as_deref() == Some(Path::new(key)))).cloned()
+    }
+
     /// Unpack and check a mod. Run under `change`. A failure, and a check that found something
     /// worth asking about, are kept for "Ask an AI" and for a connected agent.
     pub(crate) fn prepare_now(&self, from: From) -> Result<Review> {
@@ -1361,6 +1411,7 @@ impl App {
             }
         };
         let (what, was, info_name) = (info.clone(), version.clone(), info.name.clone());
+        let own = download.is_none().then(|| path.clone());
         let got = (|| {
         let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         if !path.exists() {
@@ -1368,7 +1419,7 @@ impl App {
                 s.downloads.cancel(id); // nothing is left of it to install
             }
             if let Some((threat, inner)) = defender::logged(&path) {
-                lock(&s.blocked).insert(info.uid.clone(), Blocked { file, inner, threat: Some(threat), version: version.clone(), from: origin(&info), sha256: None, published: false });
+                lock(&s.blocked).insert(info.uid.clone(), Blocked { file, inner, threat: Some(threat), version: version.clone(), from: origin(&info), sha256: None, published: false, own: own.clone() });
                 bail!(fsx::REMOVED);
             }
             bail!("{file} is no longer in its folder. It was moved or deleted, or Windows Security removed it: Protection history in Windows Security shows that. Download it again, or choose the file again.");
@@ -1383,12 +1434,13 @@ impl App {
             say(&s.data, &format!("{}: {} is another file than the blocked {}", info.name, file, b.file));
             bail!(SWAPPED);
         }
+        let real = archive::real_name(&file);
         if let Some(threat) = defender::scan(&path) {
-            let logged = defender::logged(&path);
+            let logged = defender::logged_soon(&path);
             let named = logged.as_ref().map(|(name, _)| name.clone()).or_else(|| threat.contains(':').then(|| threat.clone()));
             lock(&s.blocked).insert(info.uid.clone(), Blocked {
-                file, inner: logged.and_then(|(_, inner)| inner), threat: named, version: version.clone(), from: origin(&info),
-                sha256: Some(sha256), published: matches!(integrity, Integrity::Verified),
+                file, inner: logged.map(|(_, inner)| inner).unwrap_or_default(), threat: named, version: version.clone(), from: origin(&info),
+                sha256: Some(sha256), published: matches!(integrity, Integrity::Verified), own,
             });
             say(&s.data, &format!("{} flagged by Windows Security: {threat}", info.name));
             if let Some(id) = &download {
@@ -1422,6 +1474,20 @@ impl App {
             }
             Ok(())
         });
+        let taken = opened.as_ref().is_err_and(|e| fsx::explain(e) == fsx::REMOVED);
+        if let Some((threat, inner)) = (taken || s.let_past().contains(&real)).then(|| defender::unpacked(&dir, taken)).flatten() {
+            let _ = fs::remove_dir_all(&dir);
+            say(&s.data, &format!("{}: Windows Security blocked {} while unpacking", info.name, inner.join(", ")));
+            lock(&s.blocked).insert(info.uid.clone(), Blocked {
+                file: real, inner, threat, version: version.clone(), from: origin(&info),
+                sha256: Some(sha256), published: matches!(integrity, Integrity::Verified), own,
+            });
+            if let Some(id) = &download {
+                let _ = fs::remove_file(&path);
+                s.downloads.cancel(id);
+            }
+            bail!(fsx::REMOVED);
+        }
         if let Err(e) = opened {
             let _ = fs::remove_dir_all(&dir);
             return Err(e);
@@ -1433,7 +1499,7 @@ impl App {
         }
         let asset = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let from_source = download.is_some(); // a file the user picked may be the wrong one
-        lock(&s.staged).insert(token.clone(), Staged { dir, info, version: version.clone(), asset, integrity, place: Place::Auto, variant: None, replace_game: None, download: download.clone(), programs: allow });
+        lock(&s.staged).insert(token.clone(), Staged { dir, info, version: version.clone(), asset, integrity, place: Place::Auto, variant: None, replace_game: None, download: download.clone(), programs: allow, own, sha256 });
         let review = s.review(&token);
         if review.is_err() {
             s.drop_stage(&token);
@@ -1527,6 +1593,26 @@ async fn install(app: AppHandle, token: String, accepted: bool) -> Res<Record> {
 }
 
 impl App {
+    /// Windows Security took a file on its way into the game. The unpacked mod stays, so the user can allow it and go on.
+    fn note_blocked(&self, token: &str, r: &Runner) {
+        let found = defender::logged_soon(&r.dir).or_else(|| defender::logged(&r.native_dir));
+        let staged = lock(&self.staged);
+        let Some(st) = staged.get(token) else { return };
+        let (threat, inner) = found.unzip();
+        // Copying stops at the first one. The others the user let through before, elsewhere, would follow one by one.
+        let mut all: Vec<String> = self.let_past().into_iter().filter(|n| n.contains(['/', '\\']) && st.dir.join(n).is_file()).collect();
+        for f in inner.unwrap_or_default() {
+            let f = f.trim_end_matches(".palm-new");
+            if !all.iter().any(|n| Path::new(n).file_name() == Path::new(f).file_name()) {
+                all.push(f.to_owned());
+            }
+        }
+        lock(&self.blocked).insert(st.info.uid.clone(), Blocked {
+            file: st.asset.clone(), inner: all, threat, version: st.version.clone(), from: origin(&st.info), sha256: Some(st.sha256.clone()),
+            published: matches!(st.integrity, Integrity::Verified), own: st.own.clone(),
+        });
+    }
+
     /// Put a checked mod in place. `accepted` means the user read the warnings. Run under `change`.
     pub(crate) fn install_now(&self, token: &str, accepted: bool, tell: &dyn Fn(usize, usize, &str)) -> Result<Record> {
         let s = self;
@@ -1585,6 +1671,9 @@ impl App {
         }
         Ok(rec)
         })();
+        if got.as_ref().is_err_and(|e| fsx::explain(e) == fsx::REMOVED) {
+            s.note_blocked(token, &r);
+        }
         if let Err(e) = &got {
             s.note_problem(&what, was, Some(text_of(e)), &report);
         }
@@ -3905,7 +3994,7 @@ pub fn run() {
             boot, dismiss_notice, save_settings, allow_program, find_folders, catalogue, catalogue_kept, verify_listings, releases, readme, pictures, precheck, add_link, remove_link,
             download, site_open, site_close, list_downloads, download_action, prepare, choose, discard, install, installed, still_works, uninstall_preview,
             uninstall, set_enabled, check_updates, set_keep, set_source, rename_mod, merge_mods, own_matches, link_mod, mod_files, foundations, place_check, move_file, toggle_file, toggle_vise, suspect_keep_off, adopt, adopt_base, keybindings, keys_switch, keys_in_game, keyboard, vicehook_keys, stream_deck, stream_deck_save, stream_deck_install, stream_deck_link, stream_deck_export, program_icon, backups, restore_backup,
-            purge_backups, log_tail, diagnostics, clear_cache, app_update, app_update_install, open_url, blocked, open_protection_history, restart_app, reveal,
+            purge_backups, log_tail, diagnostics, clear_cache, app_update, app_update_install, open_url, blocked, allow_blocked, open_protection_history, restart_app, reveal,
             start_game, save_list, save_now, save_restore, save_forget, mod_sets, set_action, last_crash, last_played,
             options_list, options_read, options_write, browser_files, palm_notes, notes_seen, vodka_seen, add_target, set_runner_test, forget_target, copy_preview, copy_mods, copy_undo, game_mods, move_preview, move_runner, move_undo, move_keep, share_saves, runner_saves, saves_missing_mods, import_saves,
             github_state, github_sign_in, github_sign_out, github_device_start, github_device_wait, github_device_cancel, ai_context,
@@ -4111,13 +4200,32 @@ mod tests {
     }
 
     #[test]
+    fn a_block_while_copying_names_what_was_let_through_before() {
+        let t = tempfile::tempdir().unwrap();
+        let s = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
+        let (exe, dir) = (t.path().join("run/vodka.exe"), t.path().join("stage"));
+        fs::create_dir_all(dir.join("M/bins")).unwrap();
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        fs::write(&exe, "MZ").unwrap();
+        fs::write(dir.join("M/bins/x.dll"), "MZ").unwrap();
+        fsx::write_json(&s.data.join(LET_PAST), &["M.zip", "M/bins/x.dll", "Other/y.dll"]).unwrap();
+        let info = ModInfo { uid: "github:x/m".into(), ..Default::default() };
+        lock(&s.staged).insert("1".into(), Staged { dir, info, version: Some("v1".into()), asset: "M.zip".into(), integrity: Integrity::Verified, place: Place::Auto, variant: None, replace_game: None, download: None, programs: false, own: None, sha256: "ab".into() });
+        s.note_blocked("1", &runner::inspect(&exe, None, None).unwrap());
+        let b = s.blocked_now("github:x/m").unwrap();
+        assert_eq!((b.file.as_str(), b.inner, b.sha256.as_deref(), b.published), ("M.zip", vec!["M/bins/x.dll".to_string()], Some("ab"), true));
+        assert!(lock(&s.staged).contains_key("1"), "the install goes on from here");
+    }
+
+    #[test]
     fn a_retry_with_another_file_than_the_blocked_one_stops() {
         let t = tempfile::tempdir().unwrap();
         let s = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
         let path = t.path().join("thing.asi");
         fs::write(&path, "MZ now something else").unwrap();
-        let b = Blocked { file: "thing.asi".into(), inner: None, threat: None, version: None, from: String::new(), sha256: Some("00".into()), published: false };
+        let b = Blocked { file: "thing.asi".into(), inner: vec![], threat: None, version: None, from: String::new(), sha256: Some("00".into()), published: false, own: Some(path.clone()) };
         lock(&s.blocked).insert("file:thing".into(), b);
+        assert!(s.blocked_now(&path.to_string_lossy()).is_some() && s.blocked_now("file:other").is_none());
         assert_eq!(s.prepare_now(From::File(path)).err().unwrap().to_string(), SWAPPED);
         // The user was told, so the next try looks at the new file afresh.
         assert!(lock(&s.blocked).is_empty());

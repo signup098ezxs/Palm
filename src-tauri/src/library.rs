@@ -110,7 +110,12 @@ impl RecFile {
                 out.extend(self.path.parent().zip(self.path.file_name()).map(|(d, n)| d.join(".disabled").join(n)));
             }
         }
-        if self.slot.is_some_and(|s| s != Slot::Native)
+        // VISE's own plugins, such as its menu, have no slot: they are switched one by one.
+        let own = self.slot.is_none() && self.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("asi"));
+        if own {
+            out.extend(runner::toggled_path(&self.path, Slot::Plugin, false));
+        }
+        if (own || self.slot.is_some_and(|s| s != Slot::Native))
             && let Some((dir, name)) = self.path.parent().zip(self.path.file_name()).filter(|(d, _)| d.parent().is_some_and(runner::is_suspect_dir))
         {
             out.push(dir.join("disabled").join(name));
@@ -477,6 +482,8 @@ impl Library {
                 continue;
             }
             if let Some((at, _)) = b.locate()
+                // Switched since, it lies where the new version puts its own.
+                && !seen.contains(&key(&at))
                 && fsx::sha256_file(&at)? == b.sha256
                 && (!b.game || b.original().is_some())
             {
@@ -1201,6 +1208,30 @@ mod tests {
         assert_eq!(a.state(), State::Fixed);
         assert!(a.owns(&f.p("mods/menu.asi")));
         fs::remove_file(f.p("mods/menu.asi")).unwrap();
+        assert_eq!(a.state(), State::Damaged);
+    }
+
+    #[test]
+    fn an_update_keeps_a_plugin_that_was_switched_since_it_was_recorded() {
+        let mut f = Fx::new();
+        let mut a = f.install("menu", &[("mods/menu.asi", "MZ 1")]).unwrap();
+        a.files[0].path = f.p("mods/.disabled/menu.asi");
+        a.files[0].slot = None;
+        f.lib.save(&[a]).unwrap();
+        f.install("menu", &[("mods/menu.asi", "MZ 2")]).unwrap();
+        assert_eq!(f.read("mods/menu.asi"), "MZ 2");
+    }
+
+    #[test]
+    fn a_plugin_of_vise_that_is_switched_off_is_not_missing() {
+        let mut f = Fx::new();
+        let mut a = f.install("vise", &[("plugins/menu.asi", "MZ menu"), ("plugins/luau.asi", "MZ")]).unwrap();
+        a.files.iter_mut().for_each(|x| x.slot = None);
+        runner::toggle(&f.p("plugins/menu.asi"), Slot::Plugin, false).unwrap();
+        assert_eq!(a.state(), State::Fixed);
+        assert!(a.owns(&f.p("plugins/.disabled/menu.asi")));
+        // Really gone is still said.
+        fs::remove_file(f.p("plugins/.disabled/menu.asi")).unwrap();
         assert_eq!(a.state(), State::Damaged);
     }
 

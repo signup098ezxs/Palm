@@ -124,7 +124,8 @@ impl Store {
         fsx::ensure_space(&space)?;
         let mut journal = Journal { id: id.into(), label: label.into(), ..Default::default() };
         for (i, (target, put)) in changes.into_iter().enumerate() {
-            let undo = target.exists().then(|| set.join(format!("{i:04}")));
+            // The name stays readable in the copy's, so a file the user allowed through Windows Security is allowed here too.
+            let undo = target.exists().then(|| set.join(format!("{i:04}-{}", target.file_name().unwrap_or_default().to_string_lossy())));
             let put_sha = put.as_deref().map(fsx::sha256_file).transpose()?;
             journal.steps.push(Step { target, put, put_sha, undo });
         }

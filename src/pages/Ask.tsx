@@ -107,10 +107,12 @@ function Doubt({ ask, word }: { ask: Ask; word: Word }) {
   );
 }
 
-/** Windows Security blocked the download. The user looks into it and decides in Windows; Palm only tries again. */
+/** Windows Security blocked the download. The user looks into it, then allows it in Windows or here, or leaves it out. */
 function Stopped({ ask, b }: { ask: Ask; b: Blocked }) {
   const s = useStore();
   const [opened, setOpened] = useState(false);
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
   const answer = useRef(ask.answer);
   // Back from Windows Security: try again, once.
   useEffect(() => {
@@ -119,7 +121,39 @@ function Stopped({ ask, b }: { ask: Ask; b: Blocked }) {
     window.addEventListener("focus", back, { once: true });
     return () => window.removeEventListener("focus", back);
   }, [opened]);
-  const inner = b.inner?.split(/[\\/]/).pop();
+  const inner = b.inner.length === 1 ? b.inner[0]!.split(/[\\/]/).pop() : undefined;
+  const all = b.inner.length > 1 && (
+    <ul className="flagged">
+      {b.inner.map((f) => <li key={f}>{f}</li>)}
+    </ul>
+  );
+  if (sure) {
+    const allow = async () => {
+      setBusy(true);
+      const ok = await s.attempt(() => api.allowBlocked(ask.uid!));
+      setBusy(false);
+      if (ok) ask.answer("go");
+    };
+    return (
+      <Modal
+        title={all ? t("Allow {n} files through Windows Security?", { n: b.inner.length }) : t("Allow {file} through Windows Security?", { file: inner ?? b.file })}
+        onClose={() => !busy && ask.answer(null)}
+        foot={
+          <>
+            <Button disabled={busy} onClick={() => setSure(false)}>{t("Back")}</Button>
+            <Button kind="danger" busy={busy} disabled={busy} onClick={() => void allow()}>{t("Allow and install")}</Button>
+          </>
+        }
+      >
+        {b.threat && <p><b>{all ? t("Windows Security detected these files as {threat}.", { threat: b.threat }) : t("Windows Security detected this file as {threat}.", { threat: b.threat })}</b></p>}
+        {all}
+        <p>{t("If it really is malware, it can steal your passwords, delete your files or take over your PC. Palm cannot tell whether it is safe.")}</p>
+        <p>{all ? t("Palm adds all of them to the exclusions of Windows Security, for the runner in use and Palm's own folders. Files with these names are no longer checked there, later versions of the mod included.") : t("Palm adds the file to the exclusions of Windows Security, for the runner in use and Palm's own folders. Files with this name are no longer checked there, later versions of the mod included.")}</p>
+        <p>{t("The exclusion stays after you uninstall the mod. You can remove it in Windows Security: Virus & threat protection, Manage settings, Exclusions.")}</p>
+        <p className="soft">{t("Windows asks for your permission next. Then Palm tries the install again. If Windows finds more in the unpacked files, Palm stops and asks once more.")}</p>
+      </Modal>
+    );
+  }
   return (
     <Modal
       title={t("Windows Security blocked {name}", { name: ask.name })}
@@ -128,6 +162,9 @@ function Stopped({ ask, b }: { ask: Ask; b: Blocked }) {
         <>
           <Button onClick={() => ask.answer(null)}>{t("Cancel")}</Button>
           <Button onClick={() => ask.answer("go")}>{t("Try again")}</Button>
+          {ask.uid && (b.threat || b.sha256) && (
+            <Button kind="danger" onClick={() => (setOpened(false), setSure(true))}>{t("Allow through security?")}</Button>
+          )}
           <Button kind="main" onClick={() => void s.attempt(() => api.openProtectionHistory()).then((ok) => ok && setOpened(true))}>
             {t("Open Protection history")}
           </Button>
@@ -137,13 +174,16 @@ function Stopped({ ask, b }: { ask: Ask; b: Blocked }) {
       <p>{t("Nothing was installed. It can be a false alarm, but Palm cannot tell.")}</p>
       <dl className="facts">
         <dt>{t("File")}</dt>
-        <dd>{inner ? t("{inner} in {file}", { inner, file: b.file }) : b.file}</dd>
+        <dd>
+          {inner ? t("{inner} in {file}", { inner, file: b.file }) : b.file}
+          {all}
+        </dd>
         {b.threat && (
           <>
             <dt>{t("Detected as")}</dt>
             <dd>
               {b.threat}
-              {b.threat.endsWith("!ml") && <small>{t("A guess by machine learning, not a match with known malware.")}</small>}
+              {b.threat.split(", ").every((x) => x.endsWith("!ml")) && <small>{t("A guess by machine learning, not a match with known malware.")}</small>}
             </dd>
           </>
         )}

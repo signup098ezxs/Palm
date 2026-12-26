@@ -6,7 +6,7 @@ import { en, locale, t } from "./i18n";
 
 export type Works = { build: string; name: string; yes: number; n: number; dev: boolean };
 /** A download Windows Security blocked. `sha256` is the download's own; `published`: it is the one its source names. */
-export type Blocked = { file: string; inner: string | null; threat: string | null; version: string | null; from: string; sha256: string | null; published: boolean };
+export type Blocked = { file: string; /** The flagged files inside it. */ inner: string[]; threat: string | null; version: string | null; from: string; sha256: string | null; published: boolean };
 /** Does a mod work on one runner: confirmed, confirmed not, or nobody knows. */
 export type Word = { runner: string; status: "yes" | "no" | "unknown"; /** The author's own sentence. */ quote: string | null; kind: "works" | "mixed" | "broken" | "early" | "author" | "none"; yes: number; total: number; text: string };
 export type ModInfo = {
@@ -460,6 +460,8 @@ export const api = {
   openUrl: (url: string) => invoke<void>("open_url", { url }),
   /** What Windows Security said about the last download of this mod it blocked. */
   blocked: (uid: string) => invoke<Blocked | null>("blocked", { uid }),
+  /** Makes the blocked file an exclusion in Windows Security. Windows asks for permission. */
+  allowBlocked: (uid: string) => invoke<void>("allow_blocked", { uid }),
   openProtectionHistory: () => invoke<void>("open_protection_history"),
   reveal: (path: string) => invoke<void>("reveal", { path }),
   startGame: () => invoke<void>("start_game"),

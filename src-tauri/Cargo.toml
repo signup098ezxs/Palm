@@ -36,7 +36,7 @@ webp-animation = { version = "0.10.0", features = ["static"] }
 zip = "9.9.0"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Security_Credentials", "Win32_System_Registry", "Win32_System_Console", "Win32_Globalization", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_Devices_DeviceAndDriverInstallation"] }
+windows-sys = { version = "0.61", features = ["Win32_Security_Credentials", "Win32_System_Registry", "Win32_System_Console", "Win32_Globalization", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_Threading", "Win32_Devices_DeviceAndDriverInstallation"] }
 
 [profile.release]
 strip = true

@@ -141,7 +141,7 @@ export function App() {
     // One report of the same error is enough.
     if (report?.error && reported(versionRef.current, report.error)) report = undefined;
     const id = Date.now() + Math.random();
-    // The user decides in Windows Security itself; Palm never changes it.
+    // Installing again brings the window where the user can allow the file.
     if (bad && /Windows[ -]S(ecurity|icherheit)/.test(text)) action = { label: t("Open Protection history"), run: () => void api.openProtectionHistory().catch(() => {}) };
     // Signed in, GitHub answers 5,000 questions an hour instead of 60.
     if (bad && /(Signing in to|Anmeldung bei) GitHub/.test(text))

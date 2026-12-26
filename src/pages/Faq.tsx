@@ -341,10 +341,11 @@ const HELP: { id: string; name: string; icon: ReactNode; list: Entry[] }[] = [
       {
         id: "defender",
         q: en("Windows Security removed a mod. What now?"),
-        a: en("Microsoft Defender found a threat in the file, so Palm stopped and will not get around it. It can be a false alarm, but Palm cannot tell. A window shows which file it was and helps you look into it."),
+        a: en("Microsoft Defender found a threat in the file, so Palm stopped. It can be a false alarm, but Palm cannot tell. A window shows which file it was and helps you look into it."),
         steps: [
           en("Press Check on VirusTotal to see what other antivirus programs say about the file."),
           en("Only if you trust the author: press Open Protection history, find the file, and choose Actions, Allow on device. Back in Palm, the install tries again by itself."),
+          en("Or press Allow through security? in that window. Palm then adds the file to the exclusions of Windows Security after a warning."),
           en("Ask the mod's author about it, and leave the mod out if you are unsure."),
         ],
         note: en("Allow a file only if you trust its author. It runs with full access to your PC."),

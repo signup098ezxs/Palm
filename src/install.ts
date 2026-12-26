@@ -37,6 +37,9 @@ const KEPT = "Palm saved this program, but never starts it. Programs can harm yo
 
 const alsoStopped = (why: string, names: string[]) => (names.length ? `${why.replace(/[.。]$/, "")}. ${t("Not installed because of this: {names}.", { names: names.join(", ") })}` : why);
 
+const whatBlocked = async (t: Target): Promise<Blocked> =>
+  (await api.blocked(t.key).catch(() => null)) ?? { file: t.name, inner: [], threat: null, version: null, from: "", sha256: null, published: false };
+
 export function useInstaller(onInstalled: (name: string) => Promise<void>, fail: (text: string, failed: Failed) => void, fetchLoaders: () => boolean, doubt: (uid: string) => Word | null, kept: (name: string, program?: string) => void, reload: () => Promise<void>) {
   const [jobs, setJobs] = useState<Record<string, Job>>({});
   const [asks, setAsks] = useState<Ask[]>([]);
@@ -155,7 +158,7 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
             continue;
           }
           if (e instanceof Cancelled || !why.startsWith("Windows Security")) throw e;
-          const blocked = (await api.blocked(t.key).catch(() => null)) ?? { file: t.name, inner: null, threat: null, version: null, from: "", sha256: null, published: false };
+          const blocked = await whatBlocked(t);
           set(t.key, { phase: "ask", pct: 1 });
           if ((await ask({ name: t.name, uid: t.key, blocked })) !== "go") return null;
           set(t.key, { phase: "start", pct: 0 });
@@ -219,6 +222,12 @@ export function useInstaller(onInstalled: (name: string) => Promise<void>, fail:
             await api.install(token, accepted);
             break;
           } catch (e) {
+            if (String(e).startsWith("Windows Security")) {
+              // Taken on its way into the game. What was unpacked is still there, so it goes on from here.
+              set(t.key, { phase: "ask", pct: 1 });
+              if ((await ask({ name: t.name, uid: t.key, blocked: await whatBlocked(t) })) !== "go") return false;
+              continue;
+            }
             if (accepted || String(e) !== DOUBT) throw e;
             // Another mod came in since the check, such as VISE with its menu. The user decides, as with any other finding.
             set(t.key, { phase: "verify", pct: 1 });

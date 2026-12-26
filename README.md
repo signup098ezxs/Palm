@@ -245,7 +245,7 @@ How the inbox works and how to set one up is in [reports/README.md](reports/READ
 - After your game changes version, Palm marks mods last used with the old one until you update them or confirm they still work.
 - Warnings read from a mod's description can be wrong, so wording alone never blocks an install.
 - GitHub allows 60 anonymous requests an hour. After that, Palm shows stored data, or finds a mod's newest full release on GitHub's website. If neither helps, it says when it can ask again. Signing in to GitHub raises the limit to 5,000.
-- Palm asks Microsoft Defender to check every download before opening it, and refuses what Defender flags. A clean result is no proof of safety. Mods run as programs with your account's access, so install only from authors you trust.
+- Palm asks Microsoft Defender to check every download before opening it, and refuses what Defender flags, unless you allow that file. Palm then adds it to the exclusions of Windows Security, after a warning and Windows' own permission prompt. A clean result is no proof of safety. Mods run as programs with your account's access, so install only from authors you trust.
 
 </details>
 

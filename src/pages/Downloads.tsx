@@ -45,7 +45,7 @@ function Row({ i }: { i: Item }) {
           </Button>
         )}
         {i.state === "failed" && i.error?.startsWith("Windows Security") && (
-          // The user decides in Windows Security itself; Palm never changes it.
+          // Installing again brings the window where the user can allow the file.
           <Button onClick={() => void s.attempt(() => api.openProtectionHistory())}>{t("Open Protection history")}</Button>
         )}
         {i.state === "failed" && !i.error?.startsWith("Windows Security") && (

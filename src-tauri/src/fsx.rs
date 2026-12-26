@@ -12,7 +12,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 
 /// Said when an antivirus took a file away.
-pub const REMOVED: &str = "Windows Security found a threat in this file and removed it, so Palm stopped. Palm will not install it or get around Windows Security. \
+pub const REMOVED: &str = "Windows Security found a threat in this file and removed it, so Palm stopped. Nothing was installed. \
     Open Protection history to see what it found. Only if you trust the mod's author, choose Actions, Allow on device there, then Retry. \
     Allowed files run inside your game with full access to your PC.";
 

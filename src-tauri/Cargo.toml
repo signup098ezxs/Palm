@@ -1,6 +1,6 @@
 [package]
 name = "palm"
-version = "1.0.11"
+version = "1.0.12"
 edition = "2024"
 description = "Mod manager for GTA VI on PC runners"
 

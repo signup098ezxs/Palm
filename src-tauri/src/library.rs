@@ -536,6 +536,10 @@ impl Library {
             records.push(record.clone());
             self.save(&records)
         })?;
+        // Folders only the old version had files in.
+        if old.is_some() {
+            prune(&record.dirs);
+        }
         Ok(record)
     }
 
@@ -1209,6 +1213,19 @@ mod tests {
         assert!(a.owns(&f.p("mods/menu.asi")));
         fs::remove_file(f.p("mods/menu.asi")).unwrap();
         assert_eq!(a.state(), State::Damaged);
+    }
+
+    #[test]
+    fn an_update_takes_the_folders_it_empties_with_it_and_undo_brings_them_back() {
+        let mut f = Fx::new();
+        f.install("a", &[("mods/a.asi", "MZ1"), ("mods/web/js/x.txt", "1"), ("mods/keep/y.txt", "1")]).unwrap();
+        fs::write(f.p("mods/keep/mine.txt"), "mine").unwrap();
+        let before = f.snapshot();
+        f.install("a", &[("mods/a.asi", "MZ2")]).unwrap();
+        assert!(!f.p("mods/web").exists() && f.p("mods/keep/mine.txt").exists());
+        let set = f.lib.store.sets().into_iter().find(|s| s.label.starts_with("Update")).unwrap();
+        f.lib.restore(&set.id, &|_, _, _| {}).unwrap();
+        assert_eq!(f.snapshot(), before);
     }
 
     #[test]

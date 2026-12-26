@@ -1840,6 +1840,8 @@ pub(crate) async fn updates_now(s: &App, fresh: bool) -> Result<Updates> {
 pub(crate) async fn newer_for(s: &App, r: &Record, fresh: bool) -> Result<Option<Update>> {
     // A mod with a chosen repository but no known version, such as an own mod, takes that repository's newest.
     let have = match (&r.version, &r.update_from) {
+        // Palm up to 1.0.11 took VISE Manager 1.0.0 for VISE: offer the real one, also at the same version.
+        _ if wrong_vise(&r.info.uid, &r.files) => String::new(),
         (Some(v), _) => v.clone(),
         (None, Some(_)) => String::new(),
         // A listed mod whose version nobody knows, such as one linked by hand: any release is news.
@@ -1847,6 +1849,11 @@ pub(crate) async fn newer_for(s: &App, r: &Record, fresh: bool) -> Result<Option
         (None, None) => return Ok(None),
     };
     newer(s, &r.source(), &r.info.uid, &have, r.keep, fresh).await
+}
+
+/// Installed as VISE, but without VISE's core.
+fn wrong_vise(uid: &str, files: &[library::RecFile]) -> bool {
+    uid == foundation::VISE && !files.iter().any(|f| f.path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("vise_core.dll")))
 }
 
 /// A version newer than `have` from `src`, the place updates come from for the mod `uid`.
@@ -4298,6 +4305,14 @@ mod tests {
     fn newer_means_a_higher_number() {
         assert!(is_newer("v0.10.0", "v0.9.2") && !is_newer("v0.9.0", "v0.9.2") && !is_newer("1.0", "v1.0.0"));
         assert!(is_newer("nightly-b", "nightly-a") && !is_newer("x", "x"));
+    }
+
+    #[test]
+    fn vise_manager_installed_as_vise_is_told_from_vise() {
+        let wrong = |uid: &str, file: &str| wrong_vise(uid, &[library::RecFile { path: file.into(), sha256: String::new(), slot: None, backup: None, game: false }]);
+        assert!(wrong(foundation::VISE, "mods/python313.dll"));
+        assert!(!wrong(foundation::VISE, "bin/vise_core.dll") && !wrong("x", "mods/python313.dll"));
+        assert!(is_newer("v1.0.0", ""));
     }
 
     #[test]

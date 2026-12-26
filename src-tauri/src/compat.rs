@@ -424,6 +424,10 @@ pub fn full(c: &Candidate, env: &Env) -> Report {
     let Some(r) = env.runner else { return out.close() };
     let plan = c.plan;
 
+    // Whatever else its author puts beside it, such as VISE Manager: an update to that would remove VISE.
+    if c.info.uid == crate::foundation::VISE && plan.framework.as_deref() != Some("vise") {
+        out.add(Level::Block, Basis::Checked, "This is not VISE", "This is not VISE itself but another program of its author. Your runner needs VISE-Runner-Bundle.");
+    }
     for p in &plan.problems {
         out.add(Level::Block, Basis::Checked, NOT_INSTALLABLE, p.clone());
     }
@@ -1212,6 +1216,14 @@ mod tests {
         assert!(!has(&run(&recs), Level::Warn, few));
         recs[0].files = vec![one; 40];
         assert!(has(&run(&recs), Level::Warn, few));
+    }
+
+    #[test]
+    fn another_program_of_vises_author_never_installs_as_vise() {
+        let files = [("python313.dll", "MZ"), ("web/index.html", "x")];
+        let vise = ModInfo { uid: crate::foundation::VISE.into(), ..Default::default() };
+        assert!(has(&check(|_| {}, &files, None, vise), Level::Block, "This is not VISE"));
+        assert!(!has(&check(|_| {}, &files, None, ModInfo::default()), Level::Block, "This is not VISE"));
     }
 
     #[test]

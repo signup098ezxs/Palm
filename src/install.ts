@@ -20,6 +20,8 @@ export function again({ record: r }: Installed, items: Item[]): Target | null {
   // Files the user changed or built are not what the source offers, so they are not written over in passing.
   if (r.selfBuilt) return null;
   const t = { key: r.info.uid, name: r.info.name };
+  // Palm up to 1.0.11 took this program for VISE itself.
+  if (r.asset.startsWith("VISE-Manager")) return r.version ? { ...t, tag: r.version } : t;
   const kept = items.find((i) => i.state === "done" && i.info.uid === r.info.uid && i.version === r.version);
   if (kept) return { ...t, from: { download: kept.id } };
   // A file from a mod's page keeps the name it had there, so only a repository's file is asked for by name.

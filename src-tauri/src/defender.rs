@@ -95,6 +95,12 @@ pub fn places(file: &Path, name: &str, data: &Path, mods: &[&Path]) -> Result<Ve
     let last = parts[parts.len() - 1];
     let beside = |p: &Path, end: &str| PathBuf::from(format!("{}{end}", p.display()));
     let mut all = vec![file.to_path_buf(), beside(file, ".part")];
+    // The archive itself is only read where it lies. What is flagged inside it comes under its own name.
+    let archive = Path::new(last).extension().is_some_and(|e| ["zip", "7z", "rar"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+    if archive && parts.len() == 1 && file.file_name().is_some_and(|n| crate::archive::real_name(&n.to_string_lossy()) == last) {
+        ensure!(all.iter().all(|p| p.is_absolute() && !p.to_string_lossy().contains('%')), "Palm cannot allow a file in this folder");
+        return Ok(all);
+    }
     all.push(parts.iter().fold(data.join("staging").join("*"), |p, x| p.join(x)));
     all.push(data.join("backups").join("*").join(format!("*-{last}")));
     // A mod's own folder keeps the folders of the download, below `programs` and the mod's name.
@@ -186,6 +192,10 @@ mod tests {
         // Each names a file: none lets a whole folder through.
         assert!(all.iter().all(|p| { let n = p.file_name().unwrap().to_string_lossy(); n.contains("x.asi") || n.contains("a.zip") }));
         assert_eq!(super::places(file, "x.asi", data, &[]).unwrap().len(), 4);
+        // The download itself needs no place in the game; an archive inside it is unpacked first.
+        assert_eq!(super::places(Path::new(r"D:\dl\a (2).zip"), "a.zip", data, &[runner]).unwrap(), [r"D:\dl\a (2).zip", r"D:\dl\a (2).zip.part"].map(PathBuf::from));
+        assert!(super::places(file, "b.zip", data, &[runner]).unwrap().contains(&PathBuf::from(r"C:\palm\staging\*\b.zip")));
+        assert!(super::places(Path::new(r"D:\%TEMP%\a.zip"), "a.zip", data, &[runner]).is_err());
         for bad in ["*", "V/*.asi", "../x.asi", "", "a\"b.asi", "%TEMP%"] {
             assert!(super::places(file, bad, data, &[runner]).is_err(), "{bad}");
         }

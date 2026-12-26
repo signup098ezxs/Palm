@@ -81,6 +81,9 @@ fn judge(name: &str) -> (Option<String>, i32) {
     if has(&["-sdk", "_sdk", "source", "-src", "symbols", "developer"]) {
         return (Some("For mod makers".into()), -70);
     }
+    if n.starts_with("vise-manager") {
+        return (Some("A separate program, not the mod".into()), -70);
+    }
     if !matches!(ext, "zip" | "7z" | "rar" | "asi" | "dll" | "luau" | "rpf") {
         return (Some("File type Palm cannot open".into()), -80);
     }
@@ -374,6 +377,10 @@ mod tests {
         assert_eq!(
             best(&["SHA256SUMS.txt", "VISE-Developer-SDK-0.9.1-windows-x64.zip", "VISE-Kelvaroq-0.9.1-windows-x64.zip", "VISE-Linux-Runner-Bundle-0.9.1-linux-x64.tar.gz", "VISE-Runner-Bundle-0.9.1-windows-x64.zip"]).unwrap(),
             "VISE-Runner-Bundle-0.9.1-windows-x64.zip"
+        );
+        assert_eq!(
+            best(&["SHA256SUMS.txt", "VISE-Developer-SDK-1.0.0-windows-x64.zip", "VISE-Kelvaroq-1.0.0-windows-x64.zip", "VISE-Linux-Runner-Bundle-1.0.0-linux-x64.tar.gz", "VISE-Manager-1.0.0-windows-x64.zip", "VISE-Runner-Bundle-1.0.0-windows-x64.zip"]).unwrap(),
+            "VISE-Runner-Bundle-1.0.0-windows-x64.zip"
         );
         assert_eq!(best(&["mktrainervi.dll", "MKTrainerV0.1.1.zip"]).unwrap(), "MKTrainerV0.1.1.zip");
         assert_eq!(best(&["LeonidaPatrolLauncher.exe"]), None);

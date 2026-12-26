@@ -1,4 +1,4 @@
-// Chinese names and summaries of the most used mods, found by the author's own summary: when that changes, the original shows.
+// Chinese names and summaries of mods, found by the author's own summary: when that changes, the original shows.
 import { language } from "./i18n";
 import type { ModInfo } from "./api";
 

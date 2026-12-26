@@ -16,12 +16,20 @@ pub const REMOVED: &str = "Windows Security found a threat in this file and remo
     Open Protection history to see what it found. Only if you trust the mod's author, choose Actions, Allow on device there, then Retry. \
     Allowed files run inside your game with full access to your PC.";
 
+/// Said when an unpacked file is no longer what came out of the archive, or cannot be opened.
+pub const TOUCHED: &str = "A file of this mod was changed or locked right after Palm unpacked it, so nothing was installed. This is usually an antivirus. Look in its history or quarantine, and allow the file there only if you trust the mod's author. Then install the mod again.";
+
 /// An error as the user should read it. Windows' own words for an antivirus block
 /// ("os error 225") do not say what happened or what to do.
 pub fn explain(e: &anyhow::Error) -> String {
     let blocked = e.chain().any(|c| c.downcast_ref::<io::Error>().is_some_and(|io| io.raw_os_error() == Some(225)));
     if blocked {
         return REMOVED.into();
+    }
+    // Palm made the files in its staging folder itself, so only another program can close them to it.
+    let locked = e.chain().any(|c| c.downcast_ref::<io::Error>().is_some_and(|io| io.raw_os_error() == Some(5))) && format!("{e:#}").contains("\\staging\\");
+    if locked || e.chain().any(|c| c.to_string() == TOUCHED) {
+        return TOUCHED.into();
     }
     format!("{e:#}")
 }
@@ -245,6 +253,11 @@ mod tests {
         let e = anyhow::Error::new(io::Error::from_raw_os_error(225)).context("Opening x.dll.part");
         assert!(explain(&e).starts_with("Windows Security found a threat"));
         assert_eq!(explain(&anyhow::anyhow!("plain")), "plain");
+        // Only Palm's own unpacked files: a game folder can be closed to it for other reasons.
+        let closed = |at: &str| explain(&anyhow::Error::new(io::Error::from_raw_os_error(5)).context(format!("Opening {at}")));
+        assert_eq!(closed(r"C:\palm\staging\17\V/plugins/x.asi"), TOUCHED);
+        assert!(closed(r"C:\Games\x.asi").starts_with("Opening C:"));
+        assert_eq!(explain(&anyhow::anyhow!("x differs").context(TOUCHED)), TOUCHED);
     }
 
     #[test]

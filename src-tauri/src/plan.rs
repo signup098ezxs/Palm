@@ -588,7 +588,9 @@ fn vise_bundle(stage: &Path, files: &[String], root: &str, r: &Runner, plan: &mu
         let (hash, name) = line.split_once(char::is_whitespace).unwrap_or_default();
         let name = fsx::safe_rel(name.trim().trim_start_matches('*'))?;
         let real = fsx::sha256_file(&stage.join(at(&name)))?;
-        ensure!(real.eq_ignore_ascii_case(hash), "{name} does not match VISE's own checksum");
+        if !real.eq_ignore_ascii_case(hash) {
+            return Err(anyhow::anyhow!("{name} does not match VISE's own checksum").context(fsx::TOUCHED));
+        }
         listed.insert(name.to_ascii_lowercase());
     }
     let keep: Vec<String> = bundle["preserved_user_files"]

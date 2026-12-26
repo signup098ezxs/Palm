@@ -1501,6 +1501,24 @@ impl App {
         let from_source = download.is_some(); // a file the user picked may be the wrong one
         lock(&s.staged).insert(token.clone(), Staged { dir, info, version: version.clone(), asset, integrity, place: Place::Auto, variant: None, replace_game: None, download: download.clone(), programs: allow, own, sha256 });
         let review = s.review(&token);
+        if let Some(e) = review.as_ref().err().filter(|e| fsx::explain(e) == fsx::TOUCHED) {
+            say(&s.data, &format!("{info_name}: {e:#}"));
+            let st = lock(&s.staged).remove(&token).context("The unpacked mod is gone")?;
+            // If it was Windows Security, the user can allow the file here.
+            let found = defender::unpacked(&st.dir, false);
+            let _ = fs::remove_dir_all(&st.dir);
+            if let Some((threat, inner)) = found {
+                lock(&s.blocked).insert(st.info.uid.clone(), Blocked {
+                    file: real, inner, threat, version: st.version, from: origin(&st.info),
+                    sha256: Some(st.sha256), published: matches!(st.integrity, Integrity::Verified), own: st.own,
+                });
+                if let Some(id) = &download {
+                    let _ = fs::remove_file(&path);
+                    s.downloads.cancel(id);
+                }
+                bail!(fsx::REMOVED);
+            }
+        }
         if review.is_err() {
             s.drop_stage(&token);
         }
@@ -4222,6 +4240,25 @@ mod tests {
         let b = s.blocked_now("github:x/m").unwrap();
         assert_eq!((b.file.as_str(), b.inner, b.sha256.as_deref(), b.published), ("M.zip", vec!["M/bins/x.dll".to_string()], Some("ab"), true));
         assert!(lock(&s.staged).contains_key("1"), "the install goes on from here");
+    }
+
+    #[test]
+    fn a_vise_file_changed_after_unpacking_is_explained_and_nothing_stays_behind() {
+        let t = tempfile::tempdir().unwrap();
+        let s = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
+        let exe = t.path().join("run/vodka.exe");
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        fs::write(&exe, "MZ").unwrap();
+        s.save_settings(Settings { runner_exe: Some(exe), ..s.settings() }).unwrap();
+        let zip = t.path().join("VISE.zip");
+        let bundle = br#"{"schema":"vise.bundle_manifest.v1","platform":"windows-x64","entry_proxy":"xinput1_4.dll"}"#;
+        let sums = format!("{}  plugins/vise-luau.asi\n", "0".repeat(64));
+        crate::archive::tests::make_zip(&zip, &[("V/vise-bundle.json", bundle), ("V/vise_core.dll", b"MZ"), ("V/xinput1_4.dll", b"MZ"), ("V/plugins/vise-luau.asi", b"MZ"), ("V/SHA256SUMS.txt", sums.as_bytes())]);
+        let e = s.prepare_now(From::File(zip.clone())).err().unwrap();
+        assert_eq!(fsx::explain(&e), fsx::TOUCHED, "{e:#}");
+        assert!(format!("{e:#}").contains("vise-luau.asi"), "the log names the file");
+        assert!(zip.exists() && lock(&s.staged).is_empty() && lock(&s.blocked).is_empty());
+        assert!(fs::read_dir(s.data.join("staging")).map_or(0, |d| d.count()) == 0);
     }
 
     #[test]

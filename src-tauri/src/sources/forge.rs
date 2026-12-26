@@ -164,19 +164,28 @@ pub async fn releases(net: &Net, m: &ModInfo, fresh: bool) -> Result<Vec<Release
     Ok(list.iter().filter(|r| r["draft"] != true).map(|r| read_release(r, m.forge == "gitlab")).collect())
 }
 
-/// The newest full release as GitHub's website shows it, which does not count against the API's limit.
+/// The newest full release, or without one the newest test version, as GitHub's website shows it, which does not count against the API's limit.
 async fn latest_page(net: &Net, m: &ModInfo, fresh: bool) -> Result<Release> {
     let base = format!("https://github.com/{}/releases", m.repo);
     let page = |url: String| async move { net.get(&url, 1800, 4 << 20, fresh).await.map(|b| String::from_utf8_lossy(&b.bytes).into_owned()) };
-    let tag = page_tag(&page(format!("{base}/latest")).await?).context("No full release")?;
+    let latest = page(format!("{base}/latest")).await?;
+    let full = page_tag(&latest);
+    let prerelease = full.is_none();
+    let tag = full.or_else(|| list_tag(&latest)).context("No release")?;
     let assets = page_assets(&page(format!("{base}/expanded_assets/{tag}")).await?);
     ensure!(assets.iter().any(|a| a.recommended), "No file Palm can install");
-    Ok(Release { tag, assets, ..Default::default() })
+    Ok(Release { tag, prerelease, assets, ..Default::default() })
 }
 
 /// The tag a "latest release" page is about. Without a full release GitHub shows the list instead.
 fn page_tag(html: &str) -> Option<String> {
     static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"property="og:url" content="[^"]*/releases/tag/([^"%&]+)""#).unwrap());
+    Some(TAG.captures(html)?[1].to_string())
+}
+
+/// The newest release on that list. With no full release, each is a test version.
+fn list_tag(html: &str) -> Option<String> {
+    static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"href="/[^/"]+/[^/"]+/releases/tag/([^"%&?#]+)""#).unwrap());
     Some(TAG.captures(html)?[1].to_string())
 }
 
@@ -412,6 +421,8 @@ mod tests {
         let page = |path: &str| page_tag(&format!(r#"<meta property="og:url" content="{path}" />"#));
         assert_eq!(page("/letilav0/VISE/releases/tag/v0.9.10").as_deref(), Some("v0.9.10"));
         assert_eq!(page("/letilav0/VISE/releases"), None, "a list, which may hold only test versions");
+        let list = r#"<a href="/U/m/releases">Releases</a><a href="/U/m/releases/tag/v1.0.0-alpha.2" class="Link">x</a><a href="/U/m/releases/tag/v1.0.0-alpha.1">y</a>"#;
+        assert_eq!((list_tag(list).as_deref(), list_tag("no releases")), (Some("v1.0.0-alpha.2"), None));
         let row = |file: &str, sha: &str| format!(r#"<li data-view-component="true" class="Box-row"><a href="/letilav0/VISE/{file}" rel="nofollow"><span class="text-bold">Any title</span></a>{sha}<span>17 MB</span></li>"#);
         let sha = "41347f3544e188437c1a8f82ca8f8cfaa033301bb4f0f22086ae75ad530d2468";
         let all = page_assets(&[
@@ -436,6 +447,10 @@ mod tests {
         let (r, a) = super::best(&all).unwrap();
         println!("{} {} {:?}", r.tag, a.url, a.sha256);
         assert!(a.name.contains("Runner-Bundle") && a.sha256.is_some());
+        // Only a test version so far.
+        let all = releases(&net, &m("UpitoYT/extreme-weather"), false).await.unwrap();
+        println!("{} {} {:?}", all[0].tag, all[0].prerelease, super::best(&all).map(|(_, a)| &a.name));
+        assert!(super::best(&all).is_some());
         // No releases there: the reason stays the limit.
         let e = releases(&net, &m("torvalds/linux"), false).await.unwrap_err();
         assert!(e.to_string().starts_with("api.github.com limits"), "{e}");

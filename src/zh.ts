@@ -668,6 +668,7 @@ export const zh: Record<string, string> = {
   "A separate program, not the mod": "这是独立程序，不是模组",
   "This is not VISE": "这不是 VISE",
   "This is not VISE itself but another program of its author. Your runner needs VISE-Runner-Bundle.": "这不是 VISE 本身，而是其作者的另一个程序。你的运行器需要的是 VISE-Runner-Bundle。",
+  "A file of this mod was changed or locked right after Palm unpacked it, so nothing was installed. This is usually an antivirus. Look in its history or quarantine, and allow the file there only if you trust the mod's author. Then install the mod again.": "Palm 刚解压完，这个模组的一个文件就被更改或锁定了，所以没有安装任何内容。这通常是杀毒软件造成的。请查看它的历史记录或隔离区，只有在你信任模组作者时才在那里允许该文件，然后重新安装模组。",
   "Previous mod: {name}": "上一个模组：{name}",
   "Next mod: {name}": "下一个模组：{name}",
   "Left, Right": "左、右",

@@ -175,6 +175,7 @@ export const de: Record<string, string> = {
   "A separate program, not the mod": "Ein eigenes Programm, nicht die Mod",
   "This is not VISE": "Das ist nicht VISE",
   "This is not VISE itself but another program of its author. Your runner needs VISE-Runner-Bundle.": "Das ist nicht VISE selbst, sondern ein anderes Programm des Autors. Dein Runner braucht das VISE-Runner-Bundle.",
+  "A file of this mod was changed or locked right after Palm unpacked it, so nothing was installed. This is usually an antivirus. Look in its history or quarantine, and allow the file there only if you trust the mod's author. Then install the mod again.": "Eine Datei dieser Mod wurde gleich nach dem Entpacken geändert oder gesperrt, deshalb wurde nichts installiert. Meist ist das ein Virenschutz. Sieh in seinem Verlauf oder seiner Quarantäne nach und lass die Datei dort nur zu, wenn du dem Autor der Mod vertraust. Installiere die Mod danach noch einmal.",
   "Previous mod: {name}": "Vorheriger Mod: {name}",
   "Next mod: {name}": "Nächster Mod: {name}",
   "Left, Right": "Links, Rechts",

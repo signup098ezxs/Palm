@@ -369,6 +369,7 @@ export function SettingsPage() {
               <option value="en">English</option>
               <option value="de">Deutsch</option>
               <option value="zh">中文</option>
+              <option value="pt">Português (Brasil)</option>
             </select>
           </Line>
           <Line name={t("Colours")}>

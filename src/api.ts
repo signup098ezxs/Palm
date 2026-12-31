@@ -105,7 +105,7 @@ export type Settings = {
   /** Show the notice about game files each time Palm starts. */
   startupNotice: boolean;
   /** "auto" follows the Windows language. */
-  language: "auto" | "en" | "de" | "zh";
+  language: "auto" | "en" | "de" | "zh" | "pt";
   /** The runner's new place the user said "later" to. */
   moveSkipped: string | null;
   /** Agents may connect through palm --mcp at all. */

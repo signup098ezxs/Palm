@@ -1,22 +1,24 @@
 // Interface languages. The English text is the key, so a missing translation shows English.
 import { de, patterns as dePatterns } from "./de";
 import { zh, patterns as zhPatterns } from "./zh";
+import { pt, patterns as ptPatterns } from "./pt";
 
-export type Lang = "en" | "de" | "zh";
+export type Lang = "en" | "de" | "zh" | "pt";
 type Vars = Record<string, string | number>;
 
 type Translated = Exclude<Lang, "en">;
 
-const dicts: Record<Translated, Record<string, string>> = { de, zh };
-const rules: Record<Translated, [RegExp, string][]> = { de: dePatterns, zh: zhPatterns };
-const tags: Record<Lang, string> = { en: "en", de: "de", zh: "zh-CN" };
+const dicts: Record<Translated, Record<string, string>> = { de, zh, pt };
+const rules: Record<Translated, [RegExp, string][]> = { de: dePatterns, zh: zhPatterns, pt: ptPatterns };
+const tags: Record<Lang, string> = { en: "en", de: "de", zh: "zh-CN", pt: "pt-BR" };
 
-/** "auto" follows Windows: German for a German system, Chinese for a Chinese one, English for any other. */
+/** "auto" follows Windows: German, Chinese or Portuguese for those systems, English for any other. */
 export const resolve = (setting?: string): Lang => {
-  if (setting === "en" || setting === "de" || setting === "zh") return setting;
+  if (setting === "en" || setting === "de" || setting === "zh" || setting === "pt") return setting;
   const system = navigator.language.toLowerCase();
   if (system.startsWith("de")) return "de";
   if (system.startsWith("zh")) return "zh";
+  if (system.startsWith("pt")) return "pt";
   return "en";
 };
 
@@ -34,6 +36,7 @@ export const locale = () => {
   const system = navigator.language.toLowerCase();
   if (lang === "de") return "de-DE";
   if (lang === "zh") return system.startsWith("zh") ? navigator.language : "zh-CN";
+  if (lang === "pt") return "pt-BR";
   return system.startsWith("en") ? navigator.language : "en-GB";
 };
 
@@ -46,7 +49,7 @@ export const translated = (url: string) => {
 
 const fill = (s: string, vars?: Vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s);
 
-/** Interface text, with {placeholders}. A missing Chinese entry falls back to the English key. */
+/** Interface text, with {placeholders}. A missing entry falls back to the English key. */
 export const t = (key: string, vars?: Vars) => fill(lang === "en" ? key : (dicts[lang][key] ?? key), vars);
 
 /** One text for one, another for any other number; German and Chinese count the same way. */

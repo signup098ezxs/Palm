@@ -107,7 +107,7 @@ pub struct Settings {
     pub seen_warnings: bool,
     /// Show the notice about game files each time Palm starts.
     pub startup_notice: bool,
-    /// "auto" follows the Windows language; otherwise "en", "de" or "zh".
+    /// "auto" follows the Windows language; otherwise "en", "de", "zh" or "pt".
     pub language: String,
     /// AI agents may connect through `palm --mcp` and `--json` at all.
     pub agents_on: bool,

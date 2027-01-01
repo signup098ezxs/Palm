@@ -182,7 +182,10 @@ export type Played = {
   runner: string | null;
   save: { name: string; at: string | null; /** As the game's load menu shows it, before rounding. */ progress: number | null } | null;
 };
-export type SiteNews = { uid: string; state: "started" | "done" | "failed" | "refused" | "program" | "closed"; path: string | null };
+export type SiteNews = { uid: string; state: "started" | "progress" | "paused" | "done" | "failed" | "refused" | "program" | "closed"; path: string | null; got: number; total: number | null };
+export type PageFile = { file: string; version: string; size: string };
+/** The newest whole mod on its page, and newer files that look like fixes for it. */
+export type ToPick = { whole: PageFile; fixes: PageFile[]; have: boolean };
 export type NewFile = { path: string; name: string; size: number; sure: boolean };
 export type SourceInfo = { id: string; name: string; home: string; access: string; browsable: boolean; checked: string; optional: boolean };
 /** The runner is somewhere else now and its mods are still tracked in the old folder. `gone`: no runner is left there. */
@@ -265,6 +268,9 @@ export type Plan = {
   parts: Part[];
   /** The folders the user left out, also those this version does not have. */
   leftOut: string[];
+  /** It can go on top of the installed mod, and what the user said to that. */
+  canAdd: boolean;
+  add: boolean | null;
 };
 /** `new`: was not there when the user last chose. */
 export type Part = { dir: string; files: number; size: number; left: boolean; new: boolean };
@@ -302,6 +308,8 @@ export type Rec = {
   updateFrom: ModInfo | null;
   /** Folders the user left out, also on updates. */
   leftOut: string[];
+  /** A fix was added on top: the version the whole mod came in. */
+  whole: string | null;
 };
 /** VISE or ViceHook: a loader mods run on, shown as one package. */
 export type Foundation = {
@@ -462,12 +470,14 @@ export const api = {
   /** Show the mod's own page in a window; the file the user downloads there arrives as a "site" event. */
   siteOpen: (uid: string) => invoke<void>("site_open", { uid }),
   siteClose: () => invoke<void>("site_close"),
+  siteSay: (text: string) => invoke<void>("site_say", { text }),
+  sitePick: (uid: string) => invoke<ToPick | null>("site_pick", { uid }),
   downloads: () => invoke<Item[]>("list_downloads"),
   downloadAction: (id: string, action: "start" | "pause" | "cancel" | "clear" | "clear-files") =>
     invoke<void>("download_action", { id, action }),
   prepare: (from: From) => invoke<Review>("prepare", { from }),
   /** Without `leftOut`, the folders to leave out stay as they are. */
-  choose: (token: string, variant: string | null, place: Place, replaceGame: boolean | null, leftOut?: string[]) => invoke<Review>("choose", { token, variant, place, replaceGame, leftOut }),
+  choose: (token: string, variant: string | null, place: Place, replaceGame: boolean | null, leftOut?: string[], add?: boolean) => invoke<Review>("choose", { token, variant, place, replaceGame, leftOut, add }),
   discard: (token: string) => invoke<void>("discard", { token }),
   install: (token: string, accepted: boolean) => invoke<Rec>("install", { token, accepted }),
   installed: () => invoke<Installed[]>("installed"),

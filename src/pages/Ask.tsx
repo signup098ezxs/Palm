@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Ban, Download, ExternalLink, Loader2, RefreshCw, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
-import { api, pickMod, size, VICEHOOK, type Assessed, type Asset, type Blocked, type NewFile, type Place, type Review, type SiteNews, type Word } from "../api";
-import type { Ask } from "../install";
+import { api, pickMod, size, VICEHOOK, type Assessed, type Asset, type Blocked, type NewFile, type Place, type Review, type SiteNews, type ToPick, type Word } from "../api";
+import { ONLY_FIX, type Ask } from "../install";
 import { Button, Findings, Modal, Run, useStore } from "../ui";
 import { KIND, PLACE } from "../packs";
 import { en, t, tn, tr } from "../i18n";
@@ -10,6 +10,7 @@ import { en, t, tn, tr } from "../i18n";
 const OVERLAP = ["Another mod uses the same files", "Would replace part of the runner"];
 const CHOOSE = "Choose a version";
 const GAME = "Replaces game files";
+const FEWER = "Holds far fewer files than the mod you have";
 const MENU = "You already have a mod menu";
 const onlyMenus = (r: Review) => {
   const list = r.report.findings.filter((f) => f.level === "block" || f.level === "warn");
@@ -20,6 +21,7 @@ export function AskDialog({ ask }: { ask: Ask }) {
   if (ask.blocked) return <Stopped key={ask.uid} ask={ask} b={ask.blocked} />;
   if (ask.program) return <Program key={ask.uid} ask={ask} file={!!ask.program.path} list={ask.program.list} />;
   if (ask.files) return <Files ask={ask} files={ask.files} />;
+  if (ask.fix && ask.review) return <OnlyFix key={ask.review.token} ask={ask} r={ask.review} />;
   if (ask.word) return <Doubt ask={ask} word={ask.word} />;
   if (ask.parts && ask.review) return <Parts ask={ask} r={ask.review} />;
   return ask.review ? <Problem ask={ask} first={ask.review} /> : <ByHand key={ask.uid} ask={ask} />;
@@ -327,6 +329,39 @@ function Stopped({ ask, b }: { ask: Ask; b: Blocked }) {
 }
 
 /** The author shares the mod in a way Palm must not automate, so the user takes over. */
+/** The user took a fix from the mod's page, but the mod itself is not there. */
+function OnlyFix({ ask, r }: { ask: Ask; r: Review }) {
+  return (
+    <Modal
+      title={t("Is this only a fix?")}
+      onClose={() => ask.answer(null)}
+      foot={
+        <>
+          <Button onClick={() => ask.answer(null)}>{t("Cancel")}</Button>
+          <Button kind="danger" onClick={() => ask.answer("go")}>
+            {t("Install anyway")}
+          </Button>
+          <Button kind="main" onClick={() => ask.answer("back")}>
+            {t("Choose another file")}
+          </Button>
+        </>
+      }
+    >
+      <Findings list={r.report.findings.filter((f) => f.title === ONLY_FIX)} />
+    </Modal>
+  );
+}
+
+/** Which file to take, in words. Empty when the top one is fine or Palm cannot tell. */
+const advice = (p: ToPick | null) => {
+  if (!p?.fixes.length) return "";
+  const named = (f: ToPick["whole"]) => `${f.version || f.file} (${f.size})`;
+  const fixes = p.fixes.map(named).join(", ");
+  return p.have
+    ? t("You have this mod. Newer, but probably only fixes for it: {fixes}. The whole mod is {file}.", { fixes, file: named(p.whole) })
+    : t("Pick {file}, further down the page. Newer, but probably only fixes for it: {fixes}.", { fixes, file: named(p.whole) });
+};
+
 function ByHand({ ask }: { ask: Ask }) {
   const s = useStore();
   const mod = s.catalogue?.mods.find((m) => m.uid === ask.uid);
@@ -338,7 +373,31 @@ function ByHand({ ask }: { ask: Ask }) {
   const [page, setPage] = useState<SiteNews["state"] | "open" | "broken" | null>(ask.site && !own ? "open" : null);
   const [tries, setTries] = useState(0);
   const [maybe, setMaybe] = useState<NewFile[]>([]);
+  const [bytes, setBytes] = useState<{ got: number; total: number | null; speed: number }>({ got: 0, total: null, speed: 0 });
+  const [pick, setPick] = useState<ToPick | null>(null);
   const answer = useRef(ask.answer);
+  useEffect(() => {
+    if (ask.site && ask.uid) void api.sitePick(ask.uid).then(setPick, () => {});
+  }, [ask.site, ask.uid]);
+  const running = page === "started" || page === "paused";
+  const far = bytes.total ? t("{done} of {total}", { done: size(bytes.got), total: size(bytes.total) }) : size(bytes.got);
+  const line =
+    page === "paused"
+      ? t("The connection broke off. Palm is trying to go on with the download.")
+      : page === "started"
+        ? [t("Downloading {name}. Palm installs it when it is done.", { name: ask.name }), bytes.got ? `${far}${bytes.speed ? `, ${size(bytes.speed)}/s` : ""}.` : ""].filter(Boolean).join(" ")
+        : page === "failed"
+          ? t("The download did not finish. Press Download again.")
+          : page === "refused"
+            ? t("That was not a mod file Palm can install, so Palm did not save it.")
+            : advice(pick);
+  // The user looks at the site's window, so Palm says it there too.
+  const wait = t("The site may make you wait first. Palm tells you here when the download runs.");
+  const shown = running ? `${line} ${t("You can close this window, the download goes on.")}` : [line, wait].filter(Boolean).join(" ");
+  const inWindow = page !== null && page !== "closed" && page !== "broken" && !opened;
+  useEffect(() => {
+    if (inWindow) void api.siteSay(shown).catch(() => {});
+  }, [inWindow, shown]);
   // Once its page is open, look for the download until it arrives.
   useEffect(() => {
     if (!opened || !ask.uid) return;
@@ -371,9 +430,17 @@ function ByHand({ ask }: { ask: Ask }) {
   useEffect(() => {
     if (!ask.site || !ask.uid || own) return;
     let stop = false;
+    let last = { at: 0, got: 0 };
     setPage("open");
     const off = listen<SiteNews>("site", ({ payload: n }) => {
       if (stop || n.uid !== ask.uid) return;
+      if (n.state === "started") setBytes({ got: 0, total: null, speed: 0 });
+      if (n.state === "progress") {
+        const at = Date.now();
+        setBytes({ got: n.got, total: n.total, speed: last.at && n.got > last.got ? ((n.got - last.got) * 1000) / (at - last.at) : 0 });
+        last = { at, got: n.got };
+        return setPage("started");
+      }
       if (n.state === "done" && n.path) answer.current({ path: n.path });
       else if (n.state === "program") answer.current("program");
       else setPage((was) => (n.state === "closed" && was === "broken" ? was : n.state));
@@ -388,12 +455,13 @@ function ByHand({ ask }: { ask: Ask }) {
   if (page && page !== "broken" && !opened)
     return (
       <Modal
-        title={t("Press Download on the page")}
+        title={running ? t("Downloading, please wait") : t("Press Download on the page")}
+        locked={running}
         onClose={close}
         foot={
           <>
-            <Button onClick={close}>{t("Cancel")}</Button>
-            {mod?.page && page !== "started" && (
+            <Button onClick={close}>{running ? t("Cancel the download") : t("Cancel")}</Button>
+            {mod?.page && !running && (
               <Button icon={<ExternalLink size={15} />} onClick={() => void s.attempt(() => api.openUrl(mod.page)).then(() => (setOpened(true), api.siteClose()))}>
                 {t("Use my browser")}
               </Button>
@@ -406,15 +474,19 @@ function ByHand({ ask }: { ask: Ask }) {
           </>
         }
       >
-        {page === "started" ? (
-          <p className="waiting" role="status">
-            <Loader2 size={17} className="spin" /> {t("Downloading {name}. Palm installs it when it is done.", { name: ask.name })}
-          </p>
+        {running ? (
+          <>
+            <p className="waiting" role="status">
+              <Loader2 size={17} className="spin" /> {line}
+            </p>
+            {bytes.total ? <progress value={bytes.got} max={bytes.total} aria-label={t("Downloading, please wait")} /> : null}
+          </>
         ) : (
           <>
             <p>{t("{name} is on a site that lets people download, but not programs. Press Download in the window Palm opened. Palm does the rest.", { name: ask.name })}</p>
-            {page === "failed" && <p className="bad-text">{t("The download did not finish. Press Download again.")}</p>}
-            {page === "refused" && <p className="bad-text">{t("That was not a mod file Palm can install, so Palm did not save it.")}</p>}
+            {advice(pick) && <p className="warn-text">{advice(pick)}</p>}
+            {(page === "failed" || page === "refused") && <p className="bad-text">{line}</p>}
+            <p className="soft">{t("The site may show a countdown or a queue first.")}</p>
           </>
         )}
       </Modal>
@@ -440,6 +512,7 @@ function ByHand({ ask }: { ask: Ask }) {
       <p>
         {t("Palm cannot download {name} for you.", { name: ask.name })} {tr(ask.manual)}
       </p>
+      {advice(pick) && <p className="warn-text">{advice(pick)}</p>}
       {maybe.length > 0 ? (
         <>
           <p>{t("A new download arrived, but Palm is not sure it is {name}. Is this it?", { name: ask.name })}</p>
@@ -550,9 +623,11 @@ function Problem({ ask, first }: { ask: Ask; first: Review }) {
   const files = overlap.reduce((n, f) => n + f.files.length, 0);
   const owners = [...new Set(overlap.flatMap((f) => f.mods))];
   const pick = findings.some((f) => f.title === CHOOSE);
-  const vise = serious.some((f) => f.fix === "vise");
+  // Add it to the mod or replace that: settled before anything else it may need.
+  const fix = !pick && r.plan.canAdd && serious.some((f) => f.title === FEWER);
+  const vise = !fix && serious.some((f) => f.fix === "vise");
   // Needs ViceHook, and VISE is not the fix already offered.
-  const hook = !vise && serious.some((f) => f.fix === "vicehook");
+  const hook = !fix && !vise && serious.some((f) => f.fix === "vicehook");
   const only = serious[0];
   // Other mods and programs it needs, each with a way to get it.
   const depIds = [...new Set(serious.filter((f) => f.fix === "mods").flatMap((f) => f.mods))];
@@ -563,8 +638,8 @@ function Problem({ ask, first }: { ask: Ask; first: Review }) {
   const open = (url: string) => void s.attempt(() => api.openUrl(url));
   const others = serious.filter((f) => f.fix !== "mods" && f.fix !== "program");
   // Blocked only until the user says whether the game's own files may be replaced.
-  const game = !pick && !vise && !hook && findings.some((f) => f.title === GAME && f.level === "block");
-  const needs = !pick && !vise && !hook && !game && (depIds.length > 0 || programs.length > 0);
+  const game = !fix && !pick && !vise && !hook && findings.some((f) => f.title === GAME && f.level === "block");
+  const needs = !fix && !pick && !vise && !hook && !game && (depIds.length > 0 || programs.length > 0);
   // Other mod menus that are on: each can be switched off right here.
   const second = serious.filter((f) => f.title === MENU);
   const rivals = [
@@ -628,13 +703,20 @@ function Problem({ ask, first }: { ask: Ask; first: Review }) {
       if (left.length) setR(next);
       else ask.answer({ token: next.token });
     });
+  const answerFix = (add: boolean) =>
+    void check(async () => {
+      const next = await api.choose(r.token, r.plan.variant, place, r.plan.replaceGame, undefined, add);
+      ask.changed?.(next);
+      if (next.report.findings.some((f) => f.level === "block" || f.level === "warn")) setR(next);
+      else ask.answer({ token: next.token });
+    });
   const Icon = verdict === "red" ? Ban : TriangleAlert;
   // Only a bare library leaves the loader open; folders in an archive already decide it.
   const bare =
     !r.plan.framework && r.plan.files.some((f) => /\.(asi|dll)$/i.test(f.src)) && !r.plan.files.some((f) => /(^|\/)(mods|plugins|scripts)\//i.test(f.src));
 
   const safety = serious.some((f) => f.security);
-  const title = game ? t("This mod replaces game files") : overlap.length ? t("Potential conflict detected") : pick ? t("Which version do you want?") : vise ? t("This mod needs VISE") : hook ? t("This mod needs ViceHook") : needs ? (depIds.length ? t("This mod needs other mods") : t("This mod needs a program")) : safety ? t("Security check") : onlyMenus(r) ? tr(MENU) : t("Check this first");
+  const title = fix ? t("Is this only a fix?") : game ? t("This mod replaces game files") : overlap.length ? t("Potential conflict detected") : pick ? t("Which version do you want?") : vise ? t("This mod needs VISE") : hook ? t("This mod needs ViceHook") : needs ? (depIds.length ? t("This mod needs other mods") : t("This mod needs a program")) : safety ? t("Security check") : onlyMenus(r) ? tr(MENU) : t("Check this first");
   return (
     <Modal
       title={title}
@@ -658,13 +740,22 @@ function Problem({ ask, first }: { ask: Ask; first: Review }) {
               {t("Install without it")}
             </Button>
           )}
-          {!vise && !hook && !needs && !game && !pick &&
+          {!fix && !vise && !hook && !needs && !game && !pick &&
             rivals.map((x) => (
               <Button key={x.id} kind="main" disabled={checking || s.boot.runner?.running} onClick={() => turnOff(x)}>
                 {t("Turn off {name} and install", { name: x.name })}
               </Button>
             ))}
-          {vise ? (
+          {fix ? (
+            <>
+              <Button kind="danger" disabled={checking} onClick={() => answerFix(false)}>
+                {t("Replace the whole mod")}
+              </Button>
+              <Button kind="main" disabled={checking} onClick={() => answerFix(true)}>
+                {t("Add to the mod you have")}
+              </Button>
+            </>
+          ) : vise ? (
             <Button kind="main" disabled={checking} onClick={() => ask.answer("vise")}>
               {t("Install VISE too")}
             </Button>
@@ -718,6 +809,8 @@ function Problem({ ask, first }: { ask: Ask; first: Review }) {
             ))}
           </select>
         </label>
+      ) : fix ? (
+        <Findings list={serious.filter((f) => f.title === FEWER)} />
       ) : vise ? (
         s.boot.runner?.vise ? (
           // VISE is there, but a part is missing, off or too old.

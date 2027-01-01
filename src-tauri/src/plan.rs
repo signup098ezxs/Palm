@@ -107,6 +107,12 @@ pub struct Plan {
     pub parts: Vec<Part>,
     /// The folders the user left out, also those this version does not have.
     pub left_out: Vec<String>,
+    /// The mod is there and has files this download lacks, so this can go on top of it.
+    pub can_add: bool,
+    /// The user's answer: put it on top and keep the other files, or replace the whole mod.
+    pub add: Option<bool>,
+    /// The download says or shows that it is only a fix. Names the file with the whole mod, where known.
+    pub fix: Option<String>,
 }
 
 /// One folder below mods/stream or mods/textures.

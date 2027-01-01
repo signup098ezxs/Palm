@@ -263,6 +263,68 @@ pub fn seen(net: &Net, m: &ModInfo) -> Option<Page> {
     Some(read_page(m, &String::from_utf8_lossy(&body)))
 }
 
+/// The file with the whole mod, when its LibertyCity page lists one at least ten times the size of
+/// this download. Reads the page from the cache and asks nobody.
+pub fn whole(net: &Net, m: &ModInfo, size: u64) -> Option<String> {
+    let body = net.peek(&m.page).filter(|_| m.source == LIBERTY && ours(m))?;
+    let p = pick(&String::from_utf8_lossy(&body))?;
+    (p.whole.bytes > size.saturating_mul(10)).then(|| format!("{} ({})", p.whole.file, p.whole.size))
+}
+
+/// A file on a mod's page.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Listed {
+    pub file: String,
+    /// The version it is, in the author's words. Often empty.
+    pub version: String,
+    pub size: String,
+    #[serde(skip)]
+    bytes: u64,
+}
+
+/// Which of the files on a mod's page is the newest whole mod, and the newer ones that look like
+/// fixes for it. The site puts the newest file on top, whatever it is.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Pick {
+    pub whole: Listed,
+    pub fixes: Vec<Listed>,
+}
+
+/// From the page as it is now: a fix may be minutes old.
+pub async fn to_pick(net: &Net, m: &ModInfo) -> Result<Option<Pick>> {
+    if m.source != LIBERTY || !ours(m) {
+        return Ok(None);
+    }
+    let body = net.get(&m.page, 300, 4 << 20, false).await?;
+    Ok(pick(&String::from_utf8_lossy(&body.bytes)))
+}
+
+fn pick(html: &str) -> Option<Pick> {
+    static NOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"class="filenote">([^<]*)<"#).unwrap());
+    static SIZE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"title="Download \(([\d.]+) ([KMG])B\)""#).unwrap());
+    let mut files: Vec<Listed> = html
+        .split(r#"<li class="internal">"#)
+        .skip(1)
+        .filter_map(|row| {
+            let c = SIZE.captures(row)?;
+            let unit = match &c[2] { "K" => 1u64 << 10, "M" => 1 << 20, _ => 1 << 30 };
+            Some(Listed {
+                file: unescape(row.split(r#"class="filename">"#).nth(1)?.split('<').next()?.trim()),
+                version: NOTE.captures(row).map(|n| unescape(n[1].trim())).unwrap_or_default(),
+                size: format!("{} {}B", &c[1], &c[2]),
+                bytes: (c[1].parse::<f64>().ok()? * unit as f64) as u64,
+            })
+        })
+        .collect();
+    let most = files.iter().map(|f| f.bytes).max()?;
+    // The newest comes first. An older version may be a little larger.
+    let at = files.iter().position(|f| f.bytes * 2 >= most)?;
+    let whole = files.remove(at);
+    files.truncate(at);
+    files.retain(|f| f.bytes.saturating_mul(10) < whole.bytes);
+    Some(Pick { whole, fixes: files })
+}
+
 async fn home(net: &Net, m: &ModInfo) -> Result<Option<String>> {
     let p = page(net, m, false).await?;
     Ok(p.home.or_else(|| forge::own_repo(&m.name, "", &p.about)))
@@ -314,6 +376,21 @@ impl Source for ViceMods {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fix_is_known_by_the_far_larger_file_beside_it() {
+        // The list of files on a real page.
+        let row = |name: &str, size: &str| format!(r#"<li class="internal"><div class="filenote">3.4</div><span target="_blank" class="filename">{name}</span><a class="nbut" title="Download ({size})">Download</a></li>"#);
+        let page = [row("kziox-real-3-4_2.zip", "0.18 MB"), row("kziox-real-3-4_0.zip", "861.63 MB"), row("kziox-real-3-3-2.zip", "808.54 MB"), row("kziox-real-3-0.zip", "129.08 MB")].join("\n");
+        let p = pick(&page).unwrap();
+        assert_eq!((p.whole.file.as_str(), p.whole.version.as_str(), p.whole.size.as_str()), ("kziox-real-3-4_0.zip", "3.4", "861.63 MB"));
+        // Older files are not named, whatever their size.
+        assert_eq!(p.fixes.iter().map(|f| f.file.as_str()).collect::<Vec<_>>(), ["kziox-real-3-4_2.zip"]);
+        assert!(pick(&row("a.zip", "200 KB")).unwrap().fixes.is_empty());
+        // A newer version that is merely smaller is no fix.
+        assert!(pick(&[row("b.zip", "129.08 MB"), row("a.zip", "861.63 MB")].concat()).unwrap().fixes.is_empty());
+        assert_eq!(pick("<p>no files</p>"), None);
+    }
 
     #[test]
     fn reads_libertycity() {

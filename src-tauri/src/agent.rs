@@ -98,7 +98,7 @@ const TOOLS: &[Tool] = &[
     Tool {
         name: "install_mod",
         about: "Install a mod into the current runner, with the same checks, virus scan, backups and undo as Palm's Install button. Give uid to download it, file for a mod file on this PC, or both when the user downloaded a listed mod by hand. Refuses while the game runs and never installs past a conflict.",
-        args: r#"{"type":"object","properties":{"uid":{"type":"string"},"version":{"type":"string","description":"A release tag from mod_details; the newest when left out"},"release_file":{"type":"string","description":"Which file of that version to install, by its name in mod_details; only together with version"},"file":{"type":"string","description":"Full path of a mod file (zip, rar, 7z, asi, dll, luau, rpf) on this PC"},"accept_warnings":{"type":"boolean","default":false,"description":"Only after the user has read the warnings and still wants the mod"}}}"#,
+        args: r#"{"type":"object","properties":{"uid":{"type":"string"},"version":{"type":"string","description":"A release tag from mod_details; the newest when left out"},"release_file":{"type":"string","description":"Which file of that version to install, by its name in mod_details; only together with version"},"file":{"type":"string","description":"Full path of a mod file (zip, rar, 7z, asi, dll, luau, rpf) on this PC"},"accept_warnings":{"type":"boolean","default":false,"description":"Only after the user has read the warnings and still wants the mod"},"add_to_installed":{"type":"boolean","default":false,"description":"The file is only a fix: put it on top of the installed mod and keep that mod's other files. Ask the user first"}}}"#,
         change: true,
         run: |s, a| Box::pin(install(s, a)),
     },
@@ -434,7 +434,10 @@ async fn install(s: &App, a: Value) -> Result<Value> {
     };
     // Held from the check to the end, so the window cannot change mods in between.
     let _held = s.claim(false)?;
-    let review = s.prepare_now(from).inspect_err(|e| s.say(&format!("An agent's install failed: {e:#}")))?;
+    let mut review = s.prepare_now(from).inspect_err(|e| s.say(&format!("An agent's install failed: {e:#}")))?;
+    if a["add_to_installed"].as_bool().unwrap_or(false) {
+        review = s.add_to_mod(&review.token).inspect_err(|_| s.drop_stage(&review.token))?;
+    }
     let got = (|| -> Result<Value> {
         if let Some(b) = review.report.findings.iter().find(|f| f.level == Level::Block) {
             return Ok(json!({

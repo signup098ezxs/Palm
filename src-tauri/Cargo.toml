@@ -1,6 +1,6 @@
 [package]
 name = "palm"
-version = "1.1.9"
+version = "1.1.10"
 edition = "2024"
 description = "Mod manager for GTA VI on PC runners"
 
@@ -36,6 +36,8 @@ webp-animation = { version = "0.10.0", features = ["static"] }
 zip = "9.9.0"
 
 [target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
 windows-sys = { version = "0.61", features = ["Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust", "Win32_System_Registry", "Win32_System_RestartManager", "Win32_System_Console", "Win32_Globalization", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_Threading", "Win32_Devices_DeviceAndDriverInstallation"] }
 
 [profile.release]

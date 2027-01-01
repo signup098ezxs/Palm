@@ -630,15 +630,42 @@ fn files_overlap(c: &Candidate, r: &Runner, env: &Env, out: &mut Report) {
 
 /// An update never replaces the user's own version unasked: changed files, or "Keep this version".
 fn kept(c: &Candidate, r: &Runner, env: &Env, out: &mut Report) {
-    let Some(mine) = env.records.iter().find(|o| o.info.uid == c.info.uid && same_path(&o.runner_dir, &r.dir)) else { return };
-    let (had, gets) = (mine.files.len(), c.plan.files.len());
+    let mine = env.records.iter().find(|o| o.info.uid == c.info.uid && same_path(&o.runner_dir, &r.dir));
+    let (had, gets) = (mine.map_or(0, |m| m.files.len()), c.plan.files.len());
+    // Nothing of the whole mod is there for it to go on top of.
+    if let Some(whole) = c.plan.fix.as_deref().filter(|w| !w.is_empty() && had <= gets && c.plan.add.is_none()) {
+        out.add(Level::Warn, Basis::Checked, "This looks like only a fix", format!("It is far smaller than the mod's main file on its page. The whole mod is {whole}."))
+            .risk("Without the whole mod it will probably do nothing.")
+            .advice("Install the whole mod first. Then install this file again: Palm offers to add it to the mod.");
+    }
+    let Some(mine) = mine else { return };
+    if c.plan.add == Some(true) {
+        // A part that lands beside the one it is for would load as a second copy.
+        let name = |p: &Path| p.file_name().unwrap_or_default().to_ascii_lowercase();
+        let beside: Vec<String> = c.plan.files.iter().zip(c.targets).filter(|(f, t)| f.slot.is_some() && !mine.owns(t) && mine.files.iter().any(|o| name(&o.path) == name(t))).map(|(_, t)| t.display().to_string()).collect();
+        if !beside.is_empty() {
+            let f = out.add(Level::Warn, Basis::Checked, "May not replace the right file", "The mod you have keeps a file with this name in another folder, so both would be there.");
+            f.files = beside;
+            f.risk("Two copies running together usually crash the game or double every action.")
+                .advice("Cancel, and look on the mod's page where its files belong.");
+        }
+    }
     // A hotfix or an update "to copy over the old files" is far smaller than the mod.
-    if had >= 8 && gets * 4 < had && mine.framework.is_none() && c.plan.variant.is_none() && c.plan.variants.is_empty() {
+    let small = || {
+        let on_disk = |p: &Path| p.metadata().map_or(0, |m| m.len());
+        let have: u64 = mine.files.iter().filter_map(|f| f.locate()).map(|(at, _)| on_disk(&at)).sum();
+        have > 1 << 20 && c.plan.files.iter().map(|f| on_disk(&c.stage.join(&f.src))).sum::<u64>() * 10 < have
+    };
+    let asks = c.plan.add.is_none() && mine.framework.is_none() && c.plan.variant.is_none() && c.plan.variants.is_empty();
+    if asks && had > gets && (c.plan.fix.is_some() || had >= 8 && gets * 4 < had || small()) {
         out.add(Level::Warn, Basis::Checked, "Holds far fewer files than the mod you have", format!("The mod you have has {had} files, this download {gets}. It may be only an update to copy over the old files, not the whole mod."))
             .risk("Palm removes the files the new version does not hold, so the mod may stop working.")
-            .advice("Look on the mod's page whether this is the whole mod. If you are not sure, cancel and keep the version you have.");
+            .advice("If it is only a fix, add it to the mod you have: Palm then keeps the other files. If you are not sure, cancel and look on the mod's page.");
     }
-    let changed = mine.changed();
+    let mut changed = mine.changed();
+    if c.plan.add == Some(true) {
+        changed.retain(|p| c.targets.contains(p));
+    }
     if !changed.is_empty() {
         let f = out.add(Level::Warn, Basis::Checked, "Replaces your changed files", "These files differ from the version Palm installed, for example a translation or your own build.");
         f.files = changed.iter().map(|p| p.display().to_string()).collect();
@@ -1374,6 +1401,26 @@ mod tests {
         assert!(!has(&run(&recs), Level::Warn, few));
         recs[0].files = vec![one; 40];
         assert!(has(&run(&recs), Level::Warn, few));
+        // The user said what to do with it, so that is not asked again.
+        let with = |recs: &[Record], add: Option<bool>, fix: Option<&str>| {
+            let plan = Plan { add, fix: fix.map(Into::into), ..plan.clone() };
+            full(&Candidate { info: &info, version: None, plan: &plan, stage: &stage, targets: &targets, integrity: Integrity::Verified, looked: None }, &Env::new(Some(&r), None, recs, &[]))
+        };
+        assert!(!has(&with(&recs, Some(true), None), Level::Warn, few) && !has(&with(&recs, Some(false), None), Level::Warn, few));
+        // Two small files of many, or of a few large ones.
+        let big = exe.parent().unwrap().join("mods/big.bin");
+        fs::write(&big, vec![0; 2 << 20]).unwrap();
+        recs[0].files.truncate(1);
+        let first = recs[0].files[0].clone();
+        recs[0].files.push(library::RecFile { path: big, ..first });
+        assert!(has(&run(&recs), Level::Warn, few));
+        // The page lists a far larger file, and nothing of that is here.
+        let only = "This looks like only a fix";
+        assert!(has(&with(&[], None, Some("m.zip, 861.63 MB")), Level::Warn, only) && !has(&with(&recs, None, Some("m.zip, 861.63 MB")), Level::Warn, only));
+        // It would lie beside the file it is for.
+        let moved = exe.parent().unwrap().join("plugins/one.asi");
+        recs[0].files[0].path = moved;
+        assert!(has(&with(&recs, Some(true), None), Level::Warn, "May not replace the right file"));
     }
 
     #[test]

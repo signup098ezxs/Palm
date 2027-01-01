@@ -226,6 +226,10 @@ struct Staged {
     replace_game: Option<bool>,
     /// The folders the user leaves out. None: as for the installed version.
     left_out: Option<Vec<String>>,
+    /// The user's answer about a fix, see `Plan::add`.
+    add: Option<bool>,
+    /// See `Plan::fix`.
+    fix: Option<String>,
     download: Option<String>,
     /// The user allows the mod's own programs.
     programs: bool,
@@ -364,6 +368,18 @@ impl App {
     }
     fn installed(&self, uid: &str) -> Result<bool> {
         Ok(self.library.load()?.iter().any(|r| r.info.uid == uid))
+    }
+    /// Installed in the runner in use.
+    fn has_here(&self, uid: &str) -> Result<bool> {
+        let Ok(Some(r)) = self.runner() else { return Ok(false) };
+        Ok(self.library.load()?.iter().any(|x| x.info.uid == uid && runner::same_path(&x.runner_dir, &r.dir)))
+    }
+    /// Put a checked fix on top of the mod that is there.
+    pub(crate) fn add_to_mod(&self, token: &str) -> Result<Review> {
+        lock(&self.staged).get_mut(token).context("This review has expired")?.add = Some(true);
+        let r = self.review(token)?.0;
+        ensure!(r.plan.add == Some(true), "There is no installed mod this could be added to.");
+        Ok(r)
     }
     pub(crate) fn save_settings(&self, s: Settings) -> Result<()> {
         fsx::write_json(&self.data.join("settings.json"), &s)?;
@@ -681,6 +697,10 @@ impl App {
             library::share_hook(&mut plan, &s.dir, &r, env.records, &s.info.uid)?;
             let targets = library::targets(&r, &plan, game.as_deref())?;
             library::keep_own_settings(&mut plan, &targets, env.records);
+            let whole = have.filter(|x| x.framework.is_none() && plan.framework.is_none() && !plan.alone && !plan.files.is_empty());
+            plan.can_add = whole.is_some_and(|x| x.files.iter().any(|f| !targets.iter().any(|t| runner::same_path(t, &f.path))));
+            plan.add = s.add.filter(|add| plan.can_add || !add);
+            plan.fix.clone_from(&s.fix);
             let report = compat::full(
                 &compat::Candidate { info: &s.info, version: s.version.as_deref(), plan: &plan, stage: &s.dir, targets: &targets, integrity: s.integrity, looked: Some(&s.looked) },
                 env,
@@ -1140,6 +1160,9 @@ async fn releases(s: Tauri<'_, App>, uid: String, fresh: bool) -> Res<Vec<forge:
     if s.allows(&uid) {
         forge::allow_programs(&mut all);
     }
+    if s.has_here(&uid).map_err(text)? {
+        forge::allow_updates(&mut all);
+    }
     Ok(all)
 }
 
@@ -1337,6 +1360,9 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
     }
     let (tag, a) = match (tag, asset) {
         (Some(tag), Some(asset)) => {
+            if old.is_some() {
+                forge::allow_updates(&mut all);
+            }
             let rel = all.into_iter().find(|r| r.tag == tag).ok_or("That release is gone. Refresh and try again.")?;
             (tag, rel.assets.into_iter().find(|a| a.name == asset).ok_or("That file is gone. Refresh and try again.")?)
         }
@@ -1393,6 +1419,29 @@ async fn site_open(app: AppHandle, uid: String) -> Res<()> {
 #[tauri::command]
 async fn site_close(app: AppHandle) {
     handoff::close(&app);
+}
+
+/// Show a line of Palm's own in the window on a mod's page.
+#[tauri::command(async)]
+fn site_say(app: AppHandle, text: String) {
+    handoff::tell(&app, text);
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ToPick {
+    #[serde(flatten)]
+    pick: sources::boards::Pick,
+    /// The mod is there, so a fix for it may be what the user came for.
+    have: bool,
+}
+
+/// Which file on a mod's page to download, where Palm can tell.
+#[tauri::command]
+async fn site_pick(s: Tauri<'_, App>, uid: String) -> Res<Option<ToPick>> {
+    let m = s.find(&uid).map_err(text)?;
+    let have = s.has_here(&uid).map_err(text)?;
+    Ok(sources::boards::to_pick(&s.net, &m).await.map_err(text)?.map(|pick| ToPick { pick, have }))
 }
 #[tauri::command(async)]
 fn list_downloads(s: Tauri<App>) -> Vec<Item> {
@@ -1453,7 +1502,7 @@ struct Stopped {
 const ONLY_PROGRAM: &str = "This download is only a program, and the version you have puts files into the game. Palm left your version as it is. Choose another file of this mod, or uninstall it first.";
 
 /// Said when a file belongs over an older version of the mod.
-const ONLY_UPDATE: &str = "This file is only an update for an older version, not the whole mod. Palm left your mods as they are. The mod's page says how to add it.";
+const ONLY_UPDATE: &str = "This file is only an update for an older version, not the whole mod. Install the whole mod first, then install this file again: Palm offers to add it to the mod.";
 
 /// Said when a retry brings another file than the one the user looked into.
 const SWAPPED: &str = "This is not the file Windows Security blocked before: its content changed. Palm stopped. Install it again to have the new file checked.";
@@ -1608,7 +1657,9 @@ impl App {
             bail!("{file} is no longer in its folder. It was moved or deleted, or Windows Security removed it: Protection history in Windows Security shows that. Download it again, or choose the file again.");
         }
         // The rest of the mod would be removed. A file of no listed mod only adds its own.
-        ensure!(info.source == "file" || !forge::update_only(&file), ONLY_UPDATE);
+        let named = info.source != "file" && forge::update_only(&file);
+        ensure!(!named || s.has_here(&info.uid)?, ONLY_UPDATE);
+        let fix = sources::boards::whole(&s.net, &info, path.metadata()?.len()).or(named.then(String::new));
         // Read before the scan: afterwards the file may be gone.
         let sha256 = fsx::sha256_file(&path)?;
         let before = lock(&s.blocked).get(&info.uid).cloned();
@@ -1719,7 +1770,7 @@ impl App {
             say(&s.data, &format!("Could not keep what the check found: {e:#}"));
         }
         let from_source = download.is_some(); // a file the user picked may be the wrong one
-        lock(&s.staged).insert(token.clone(), Staged { dir, info, version: version.clone(), asset, integrity, place: Place::Auto, variant: None, replace_game: None, left_out: None, download: download.clone(), programs: allow, own, sha256, looked });
+        lock(&s.staged).insert(token.clone(), Staged { dir, info, version: version.clone(), asset, integrity, place: Place::Auto, variant: None, replace_game: None, left_out: None, add: None, fix, download: download.clone(), programs: allow, own, sha256, looked });
         let review = s.review(&token);
         if let Some(e) = review.as_ref().err().filter(|e| fsx::explain(e) == fsx::TOUCHED) {
             say(&s.data, &format!("{info_name}: {e:#}"));
@@ -1807,13 +1858,14 @@ fn name_from_contents(dir: &Path, info: &mut ModInfo) -> Result<()> {
 }
 
 #[tauri::command]
-async fn choose(app: AppHandle, token: String, variant: Option<String>, place: Place, replace_game: Option<bool>, left_out: Option<Vec<String>>) -> Res<Review> {
+async fn choose(app: AppHandle, token: String, variant: Option<String>, place: Place, replace_game: Option<bool>, left_out: Option<Vec<String>>, add: Option<bool>) -> Res<Review> {
     work(app, "Checking the mod", move |s| {
         if let Some(st) = lock(&s.staged).get_mut(&token) {
             (st.variant, st.place, st.replace_game) = (variant, place, replace_game);
             if left_out.is_some() {
                 st.left_out = left_out;
             }
+            st.add = add.or(st.add);
         }
         s.review(&token).map(|(r, _)| r)
     })
@@ -1903,7 +1955,8 @@ impl App {
         }
         // Earlier downloads of this mod are no longer needed once a newer one is in.
         let used = download.as_ref().and_then(|id| s.downloads.get(id).ok()).map(|i| i.path);
-        for old in s.downloads.list().into_iter().filter(|i| i.info.uid == rec.info.uid && i.state == downloads::State::Done && Some(&i.id) != download.as_ref()) {
+        // With a fix on top, the download of the whole mod still is.
+        for old in s.downloads.list().into_iter().filter(|i| review.plan.add != Some(true) && i.info.uid == rec.info.uid && i.state == downloads::State::Done && Some(&i.id) != download.as_ref()) {
             if used.as_ref().is_none_or(|u| !runner::same_path(u, &old.path)) {
                 let _ = fs::remove_file(&old.path);
             }
@@ -4522,7 +4575,7 @@ pub fn run() {
         .setup(|app| Ok(setup(app.handle())?))
         .invoke_handler(tauri::generate_handler![
             boot, dismiss_notice, save_settings, allow_program, find_folders, catalogue, catalogue_kept, verify_listings, releases, readme, pictures, precheck, add_link, remove_link,
-            download, site_open, site_close, list_downloads, download_action, prepare, choose, discard, install, installed, still_works, uninstall_preview,
+            download, site_open, site_close, site_say, site_pick, list_downloads, download_action, prepare, choose, discard, install, installed, still_works, uninstall_preview,
             uninstall, set_enabled, check_updates, set_keep, set_source, rename_mod, merge_mods, own_matches, link_mod, mod_files, foundations, place_check, move_file, toggle_file, toggle_vise, suspect_keep_off, adopt, adopt_base, keybindings, keys_switch, keys_in_game, keyboard, vicehook_keys, stream_deck, stream_deck_save, stream_deck_install, stream_deck_link, stream_deck_export, program_icon, backups, restore_backup,
             purge_backups, log_tail, diagnostics, clear_cache, app_update, app_update_install, open_url, blocked, allow_blocked, defender_update, open_protection_history, restart_app, reveal,
             start_game, save_list, save_now, save_restore, save_forget, mod_sets, set_action, hunt_state, hunt_action, last_crash, undo_since, last_played,
@@ -4954,6 +5007,33 @@ mod tests {
     }
 
     #[test]
+    fn a_fix_is_added_to_the_mod_that_is_there() {
+        let t = tempfile::tempdir().unwrap();
+        let s = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
+        let dir = t.path().join("run");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("vodka.exe"), "MZ").unwrap();
+        s.save_settings(Settings { runner_exe: Some(dir.join("vodka.exe")), ..s.settings() }).unwrap();
+        lock(&s.catalogue).push(ModInfo { uid: "github:x/m".into(), source: "github".into(), name: "M".into(), ..Default::default() });
+        let tell = |_: usize, _: usize, _: &str| {};
+        let get = |n: &str, files: &[(&str, &[u8])]| {
+            crate::archive::tests::make_zip(&t.path().join(n), files);
+            s.prepare_now(From::Page { uid: "github:x/m".into(), path: t.path().join(n) })
+        };
+        let whole = get("M-1.0.zip", &[("mods/M.asi", b"MZ1"), ("mods/M/a.png", b"a"), ("mods/M/b.png", b"b")]).unwrap();
+        assert!(!whole.plan.can_add);
+        s.install_now(&whole.token, true, &tell).unwrap();
+        let fix = get("M-1.1-update-only.zip", &[("mods/M.asi", b"MZ2")]).unwrap();
+        let asks = |r: &Review| r.report.findings.iter().any(|f| f.title.starts_with("Holds far fewer"));
+        assert!(fix.plan.can_add && asks(&fix));
+        let fix = s.add_to_mod(&fix.token).unwrap();
+        assert!(!asks(&fix));
+        let rec = s.install_now(&fix.token, true, &tell).unwrap();
+        assert_eq!((rec.files.len(), rec.asset.as_str()), (3, "M-1.0.zip"));
+        assert!(dir.join("mods/M/a.png").exists() && fs::read(dir.join("mods/M.asi")).unwrap() == b"MZ2");
+    }
+
+    #[test]
     fn a_block_while_copying_names_what_was_let_through_before() {
         let t = tempfile::tempdir().unwrap();
         let s = App::open(t.path().join("data"), true, &|| Box::new(|_| {})).unwrap();
@@ -4964,7 +5044,7 @@ mod tests {
         fs::write(dir.join("M/bins/x.dll"), "MZ").unwrap();
         fsx::write_json(&s.data.join(LET_PAST), &["M.zip", "M/bins/x.dll", "Other/y.dll"]).unwrap();
         let info = ModInfo { uid: "github:x/m".into(), ..Default::default() };
-        lock(&s.staged).insert("1".into(), Staged { dir, info, version: Some("v1".into()), asset: "M.zip".into(), integrity: Integrity::Verified, place: Place::Auto, variant: None, replace_game: None, left_out: None, download: None, programs: false, own: None, sha256: "ab".into(), looked: security::Looked { files: vec![], scanned: security::Scanned::Nothing } });
+        lock(&s.staged).insert("1".into(), Staged { dir, info, version: Some("v1".into()), asset: "M.zip".into(), integrity: Integrity::Verified, place: Place::Auto, variant: None, replace_game: None, left_out: None, add: None, fix: None, download: None, programs: false, own: None, sha256: "ab".into(), looked: security::Looked { files: vec![], scanned: security::Scanned::Nothing } });
         s.note_blocked("1", &runner::inspect(&exe, None, None).unwrap());
         let b = s.blocked_now("github:x/m").unwrap();
         assert_eq!((b.file.as_str(), b.inner, b.sha256.as_deref(), b.published), ("M.zip", vec!["M/bins/x.dll".to_string()], Some("ab"), true));

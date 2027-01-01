@@ -65,6 +65,13 @@ pub fn allow_programs(all: &mut [Release]) {
     }
 }
 
+/// With the mod installed, a file that only updates an older version can be added to it.
+pub fn allow_updates(all: &mut [Release]) {
+    for a in all.iter_mut().flat_map(|r| &mut r.assets).filter(|a| a.unusable.as_deref() == Some(UPDATE_ONLY)) {
+        a.unusable = None;
+    }
+}
+
 fn judge(name: &str) -> (Option<String>, i32) {
     let n = name.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| n.contains(w));

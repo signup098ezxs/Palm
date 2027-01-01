@@ -11,9 +11,9 @@ export type Failed = { uid: string; name: string; tag?: string; error: string };
 
 export type Job = { phase: "start" | "download" | "verify" | "ask" | "install" | "done"; pct: number };
 export type Target = { key: string; name: string; tag?: string; asset?: string; from?: From; /** Ask first which parts of it to install. */ parts?: boolean };
-export type Ask = { name: string; review?: Review; manual?: string; site?: boolean; uid?: string; /** Nothing, or nothing good, is known about the runner in use. */ word?: Word; /** Windows Security blocked the download. */ blocked?: Blocked; /** It holds a program and the user has not allowed that. The path: a file of their own. The list: the mod can come without them. */ program?: { path?: string; list?: Assessed[] }; /** Choose the parts to install, before anything else. */ parts?: boolean; /** The release holds several versions of the mod. */ files?: Asset[]; /** The user changed something in the window, so this is the review from now on. */ changed?: (r: Review) => void; answer: (a: Answer) => void };
+export type Ask = { name: string; review?: Review; manual?: string; site?: boolean; uid?: string; /** Nothing, or nothing good, is known about the runner in use. */ word?: Word; /** Windows Security blocked the download. */ blocked?: Blocked; /** It holds a program and the user has not allowed that. The path: a file of their own. The list: the mod can come without them. */ program?: { path?: string; list?: Assessed[] }; /** Choose the parts to install, before anything else. */ parts?: boolean; /** The release holds several versions of the mod. */ files?: Asset[]; /** It looks like only a fix, and the mod is not there. */ fix?: boolean; /** The user changed something in the window, so this is the review from now on. */ changed?: (r: Review) => void; answer: (a: Answer) => void };
 /** Take this file of the release, go on with this review, install it without these folders, get VISE or another mod it needs first, use a file the user downloaded, say that the file is a program, leave its program out, or stop. */
-export type Answer = { asset: string } | { token: string } | { leave: string[] } | { path: string } | { dep: string; name: string } | "vise" | "go" | "program" | "without" | null;
+export type Answer = { asset: string } | { token: string } | { leave: string[] } | { path: string } | { dep: string; name: string } | "vise" | "back" | "go" | "program" | "without" | null;
 
 /** How to get the installed version of a mod once more: from Palm's own download, else from its source. Null: only the user can. */
 export function again({ record: r }: Installed, items: Item[]): Target | null {
@@ -22,10 +22,12 @@ export function again({ record: r }: Installed, items: Item[]): Target | null {
   const t = { key: r.info.uid, name: r.info.name };
   // Palm up to 1.0.11 took this program for VISE itself.
   if (r.asset.startsWith("VISE-Manager")) return r.version ? { ...t, tag: r.version } : t;
-  const kept = items.find((i) => i.state === "done" && i.info.uid === r.info.uid && i.version === r.version);
+  // With a fix on top, the whole mod comes first; the fix is offered again after that.
+  const version = r.whole ?? r.version;
+  const kept = items.find((i) => i.state === "done" && i.info.uid === r.info.uid && i.version === version && (!r.whole || i.file === r.asset));
   if (kept) return { ...t, from: { download: kept.id } };
   // A file from a mod's page keeps the name it had there, so only a repository's file is asked for by name.
-  return r.info.source === "file" || !r.version ? null : { ...t, tag: r.version, asset: r.info.repo ? r.asset : undefined };
+  return r.info.source === "file" || !version ? null : { ...t, tag: version, asset: r.info.repo ? r.asset : undefined };
 }
 
 class Cancelled extends Error {}
@@ -37,6 +39,9 @@ const NO_PARTS = en("This version has no folders that can be left out.");
 
 /** What the core says when its last look, right before the install, finds something to decide. Word for word as in app.rs. */
 const DOUBT = "The check found a possible problem. Read it and confirm before installing.";
+
+/** What the check says about a fix without its mod. Word for word as in compat.rs. */
+export const ONLY_FIX = "This looks like only a fix";
 
 /** What the core says about a mod with a program in it, blocked or only saved. Word for word as in policy.rs. */
 const PROGRAM = "This mod comes with a program (.exe), so Palm blocked it. Programs can harm your PC.";
@@ -226,7 +231,20 @@ export function useInstaller(onInstalled: (name: string, added: string[]) => Pro
           if ((await ask({ name: t.name, uid: t.key, word })) !== "go") return false;
           set(t.key, { phase: "start", pct: 0 });
         }
-        const got = await fetchAndCheck(t);
+        let got = await fetchAndCheck(t);
+        while (got?.report.findings.some((f) => f.title === ONLY_FIX)) {
+          token = got.token;
+          set(t.key, { phase: "ask", pct: 1 });
+          const a = await ask({ name: t.name, uid: t.key, review: got, fix: true });
+          if (a !== "go" && a !== "back") return false;
+          set(t.key, { phase: "verify", pct: 1 });
+          if (a === "go") got = await api.choose(token, got.plan.variant, "auto", got.plan.replaceGame, undefined, false);
+          else {
+            await api.discard(token);
+            token = "";
+            got = await fetchAndCheck({ ...t, from: undefined });
+          }
+        }
         if (!got) return false;
         let review = got;
         token = review.token;

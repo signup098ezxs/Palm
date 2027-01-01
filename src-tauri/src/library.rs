@@ -59,6 +59,9 @@ pub struct Record {
     /// All folders there were to choose from then, to notice new ones. Empty when nothing was left out.
     #[serde(default)]
     pub parts: Vec<String>,
+    /// A fix was put on top: the version the whole mod came in. `asset` is that version's file too.
+    #[serde(default)]
+    pub whole: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -528,8 +531,11 @@ impl Library {
             changes.push((to, Some(src)));
             files.push(rec);
         }
+        // A fix goes on top: the rest of the mod stays, and stays part of it.
+        let base = old.as_ref().filter(|_| job.plan.add == Some(true));
+        files.extend(base.iter().flat_map(|o| &o.files).filter(|f| !seen.contains(&key(&f.path))).cloned());
         // Files the new version no longer ships.
-        for b in prev.values().filter(|b| !seen.contains(&key(&b.path))) {
+        for b in prev.values().filter(|b| base.is_none() && !seen.contains(&key(&b.path))) {
             if let Some(h) = old.as_ref().and_then(|o| heir(o, &b.path, &records)) {
                 if !records[h].owns(&b.path) {
                     records[h].files.push((*b).clone());
@@ -578,7 +584,18 @@ impl Library {
             update_from: old.as_ref().and_then(|o| o.update_from.clone()),
             left_out: job.plan.left_out.clone(),
             parts: job.plan.parts.iter().filter(|_| !job.plan.left_out.is_empty()).map(|p| p.dir.clone()).collect(),
+            whole: None,
         };
+        if let Some(o) = base {
+            record.whole = o.whole.clone().or(o.version.clone());
+            record.version = record.version.or(o.version.clone());
+            record.asset = o.asset.clone();
+            record.manifest_id = record.manifest_id.or(o.manifest_id.clone());
+            record.builds = record.builds.or(o.builds.clone());
+            let more: Vec<String> = o.needs.iter().filter(|n| !record.needs.contains(n)).cloned().collect();
+            record.needs.extend(more);
+            (record.keep, record.self_built, record.left_out, record.parts) = (o.keep, o.self_built, o.left_out.clone(), o.parts.clone());
+        }
         self.store.run(&change, &label, changes, progress, |steps| {
             for s in steps {
                 if let Some(f) = record.files.iter_mut().find(|f| f.path == s.target)
@@ -776,6 +793,7 @@ impl Library {
             update_from: None,
             left_out: vec![],
             parts: vec![],
+            whole: None,
         };
         records.push(rec.clone());
         self.save(&records)?;
@@ -1079,6 +1097,9 @@ mod tests {
             fs::read_to_string(self.p(rel)).unwrap()
         }
         fn install(&mut self, uid: &str, files: &[(&str, &str)]) -> Result<Record> {
+            self.put(uid, files, None)
+        }
+        fn put(&mut self, uid: &str, files: &[(&str, &str)], add: Option<bool>) -> Result<Record> {
             self.n += 1;
             let stage = self.t.path().join(format!("stage{}", self.n));
             for (f, b) in files {
@@ -1092,6 +1113,7 @@ mod tests {
             plan::game_archives(&mut plan, &stage, Some(&game), None, Some(true))?;
             keep_in_plugins(&mut plan, &r, &self.lib.load()?, uid)?;
             share_hook(&mut plan, &stage, &r, &self.lib.load()?, uid)?;
+            plan.add = add;
             let info = ModInfo { uid: uid.into(), name: uid.into(), ..Default::default() };
             self.lib.install(
                 Install { runner: &r, game: Some(&game), stage: &stage, plan: &plan, info: &info, version: None, asset: "a.zip".into(), report: Report::default(), game_build: Some("1.0.2.1".into()) },
@@ -1102,6 +1124,38 @@ mod tests {
             let d = self.exe.parent().unwrap();
             fsx::walk(d).unwrap().into_iter().map(|f| (f.clone(), fsx::sha256_file(&d.join(f)).unwrap())).collect()
         }
+    }
+
+    #[test]
+    fn a_fix_goes_on_top_and_undo_and_uninstall_still_cover_the_whole_mod() {
+        let tell = |_: usize, _: usize, _: &str| {};
+        let mut f = Fx::new();
+        fs::write(f.p("mods/new.ini"), "mine").unwrap();
+        let before = f.snapshot();
+        let whole = f.install("a", &[("mods/a.asi", "MZ1"), ("mods/A/x.png", "p"), ("mods/A/y.png", "q")]).unwrap();
+        let had = f.snapshot();
+        let fixed = f.put("a", &[("mods/a.asi", "MZ2"), ("mods/new.ini", "fix")], Some(true)).unwrap();
+        assert_eq!((f.read("mods/a.asi"), f.read("mods/A/x.png"), f.read("mods/new.ini")), ("MZ2".into(), "p".into(), "fix".into()));
+        assert_eq!((fixed.id.as_str(), fixed.files.len(), fixed.state()), (whole.id.as_str(), 4, State::On));
+        // A second fix, for a file of the first.
+        f.put("a", &[("mods/a.asi", "MZ3"), ("mods/new.ini", "fix 2")], Some(true)).unwrap();
+        assert_eq!(f.lib.load().unwrap()[0].files.len(), 4);
+        // Undone: the mod as it was, still known with all its files.
+        f.lib.restore(&f.lib.load().unwrap()[0].change.clone(), &tell).unwrap();
+        f.lib.restore(&fixed.change, &tell).unwrap();
+        assert_eq!(f.snapshot(), had);
+        assert_eq!(f.lib.load().unwrap()[0].files.len(), 3);
+        // Uninstalled with the fix in: nothing of it stays, and the user's own file is back.
+        let fixed = f.put("a", &[("mods/a.asi", "MZ2"), ("mods/new.ini", "fix")], Some(true)).unwrap();
+        assert!(f.lib.uninstall(&fixed.id, false, &tell).unwrap().is_empty());
+        assert_eq!(f.snapshot(), before);
+        // Switched off, it stays off, also where the fix brings a new part.
+        let a = f.install("a", &[("mods/a.asi", "MZ1"), ("mods/A/x.png", "p")]).unwrap();
+        f.lib.set_enabled(&a.id, false).unwrap();
+        assert_eq!(f.put("a", &[("mods/a.asi", "MZ2"), ("mods/b.asi", "MZ2")], Some(true)).unwrap().state(), State::Off);
+        // The next whole version clears what it does not hold.
+        assert_eq!(f.install("a", &[("mods/a.asi", "MZ3")]).unwrap().files.len(), 1);
+        assert!(!f.p("mods/A/x.png").exists());
     }
 
     #[test]

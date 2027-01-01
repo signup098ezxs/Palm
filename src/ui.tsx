@@ -5,7 +5,7 @@ import type { Job, Target } from "./install";
 import type { usePacks } from "./packs";
 import type { AiCase } from "./pages/AskAi";
 import { en, locale, t, tn, tr } from "./i18n";
-import { said } from "./modtext";
+import { named, said } from "./modtext";
 import { play } from "./sound";
 
 export type Page = "home" | "discover" | "modpacks" | "installed" | "downloads" | "runners" | "keys" | "help" | "settings";
@@ -637,7 +637,7 @@ export function ModCard({ mod, full }: { mod: Listed; full?: boolean }) {
         </div>
         <h3>
           <button type="button" title={mod.name} onClick={() => s.openMod(mod.uid)}>
-            {said(mod).name}
+            {named(mod)}
           </button>
         </h3>
         <small className="dates">
@@ -740,7 +740,7 @@ export function ModWide({ mod }: { mod: Listed }) {
         <div className="head">
           <h3>
             <button type="button" title={mod.name} onClick={() => s.openMod(mod.uid)}>
-              {said(mod).name}
+              {named(mod)}
             </button>
             {mod.author && <small>{t("by {author}", { author: mod.author })}</small>}
           </h3>
@@ -774,7 +774,7 @@ export function ModRow({ mod }: { mod: Listed }) {
       <div className="who">
         <h3>
           <button type="button" title={mod.name} onClick={() => s.openMod(mod.uid)}>
-            {said(mod).name}
+            {named(mod)}
           </button>
           {isNew(mod) && <span className="new">{t("New")}</span>}
         </h3>

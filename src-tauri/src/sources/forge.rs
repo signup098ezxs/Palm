@@ -256,6 +256,37 @@ pub fn best(all: &[Release]) -> Option<(&Release, &Asset)> {
     pick(false).or_else(|| pick(true))
 }
 
+/// A file's name without its version, so the same one is found again in another release. Plain
+/// numbers stay: "2K" and "4K" are two versions of a mod.
+fn variant(name: &str) -> String {
+    static VERSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"v?\d+(?:\.\d+)+|(?:^|[^a-z])v\d+|\(\d+\)|[-_. ](?:alpha|beta|rc|pre)[-_.]?\d*\b").unwrap());
+    VERSION.replace_all(&name.to_lowercase(), "-").chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+/// What a plain "Install" of `r` can mean: one file to take, or several that fit equally well, such
+/// as Lite and full, for the user to choose from. `have` is the installed version and its file: an
+/// update stays on that one.
+pub fn choices<'a>(all: &[Release], r: &'a Release, best: &'a Asset, have: Option<(&str, &str)>) -> Vec<&'a Asset> {
+    let usable = || r.assets.iter().filter(|a| a.unusable.is_none());
+    if let Some((version, file)) = have {
+        let of = |r: &Release| r.assets.iter().find(|a| variant(&a.name) == variant(file)).map(|a| a.score);
+        // Palm would have taken another file then, so the user picked this one.
+        let picked = all.iter().find(|o| o.tag == version).is_some_and(|o| of(o).is_some_and(|n| o.assets.iter().any(|a| a.recommended && a.score > n)));
+        if let Some(same) = usable().find(|a| variant(&a.name) == variant(file) && (a.score == best.score || picked)) {
+            return vec![same];
+        }
+    }
+    let archive = |a: &Asset| [".zip", ".7z", ".rar"].iter().any(|e| a.name.to_lowercase().ends_with(e));
+    let mut out = vec![best];
+    // Single files beside each other are more often parts of one mod than versions of it.
+    for a in usable().filter(|a| a.score == best.score && archive(a) && archive(best)) {
+        if !out.iter().any(|o| variant(&o.name) == variant(&a.name)) {
+            out.push(a);
+        }
+    }
+    out
+}
+
 /// Where a repository's own files can be read from.
 pub fn raw_base(m: &ModInfo) -> Option<String> {
     Some(match m.forge.as_str() {
@@ -336,6 +367,40 @@ mod tests {
             .map(|n| Asset { name: (*n).into(), url: "https://x".into(), size: 0, sha256: None, unusable: None, recommended: false, score: 0 })
             .collect();
         finish(a).into_iter().find(|a| a.recommended).map(|a| a.name)
+    }
+
+    // Real release file lists.
+    #[test]
+    fn several_versions_of_a_mod_are_a_choice_and_an_update_stays_on_it() {
+        let rel = |tag: &str, names: &[&str]| Release {
+            tag: tag.into(),
+            assets: finish(names.iter().map(|n| Asset { name: (*n).into(), url: "https://x".into(), size: 0, sha256: None, unusable: None, recommended: false, score: 0 }).collect()),
+            ..Default::default()
+        };
+        let ask = |all: &[Release], have: Option<(&str, &str)>| {
+            let (r, a) = super::best(all).unwrap();
+            choices(all, r, a, have).iter().map(|a| a.name.clone()).collect::<Vec<_>>()
+        };
+        let new = |names: &[&str]| ask(&[rel("v2", names)], None);
+        let (lite, full) = ("Real-Florida-Overhaul-Lite-v3.2.5.zip", "Real-Florida-Overhaul-v3.2.5.zip");
+        let florida = [rel("v3.2.5", &[lite, full]), rel("v3.2.4", &["Real-Florida-Overhaul-Lite-v3.2.4.zip", "Real-Florida-Overhaul-v3.2.4.zip"])];
+        assert_eq!(ask(&florida, None), [lite, full]);
+        assert_eq!(ask(&florida, Some(("v3.2.4", "Real-Florida-Overhaul-Lite-v3.2.4.zip"))), [lite]);
+        assert_eq!(ask(&florida, Some(("v3.2.4", "Real-Florida-Overhaul-v3.2.4 (2).zip"))), [full]);
+        // Its author renamed the files: ask again.
+        assert_eq!(ask(&florida, Some(("v3.2.4", "RFO.zip"))).len(), 2);
+        assert_eq!(new(&["Skin-2K.zip", "Skin-4K.zip"]).len(), 2);
+        assert_eq!(new(&["LeonidaVoices-v1.13.0-NVIDIA.zip", "LeonidaVoices-v1.13.0-other-cards-AMD.zip"]).len(), 2);
+        // One file is plainly the one to take, or both are the same.
+        assert_eq!(new(&["TrueDeath-v0.2.0-windows-x64.zip", "TrueDeath.asi"]).len(), 1);
+        assert_eq!(new(&["Riptide-1.26.3-larp.zip", "Riptide-1.26.3-vodka.zip"]), ["Riptide-1.26.3-vodka.zip"]);
+        assert_eq!(new(&["PROJECT-OASIS-1.1.2-Windows-x64.zip", "PROJECT-OASIS-Windows-x64.zip"]).len(), 1);
+        assert_eq!(new(&["GTA6CustomRadio.asi", "vicerpf_mods.dll"]).len(), 1);
+        // Picked by hand over the better match: kept. Taken because there was nothing better: not kept.
+        let files: &[&str] = &["Mod-larp.zip", "Mod-vodka.zip"];
+        assert_eq!(ask(&[rel("v2", files), rel("v1", files)], Some(("v1", "Mod-larp.zip"))), ["Mod-larp.zip"]);
+        assert_eq!(ask(&[rel("v2", files), rel("v1", &files[..1])], Some(("v1", "Mod-larp.zip"))), ["Mod-vodka.zip"]);
+        assert_eq!(variant("Mod-1.2.0-beta.2.zip"), variant("Mod-v1.3.0.zip"));
     }
 
     #[test]

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Ban, Download, ExternalLink, Loader2, RefreshCw, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
-import { api, pickMod, size, VICEHOOK, type Assessed, type Blocked, type NewFile, type Place, type Review, type SiteNews, type Word } from "../api";
+import { api, pickMod, size, VICEHOOK, type Assessed, type Asset, type Blocked, type NewFile, type Place, type Review, type SiteNews, type Word } from "../api";
 import type { Ask } from "../install";
 import { Button, Findings, Modal, Run, useStore } from "../ui";
 import { KIND, PLACE } from "../packs";
@@ -19,6 +19,7 @@ const onlyMenus = (r: Review) => {
 export function AskDialog({ ask }: { ask: Ask }) {
   if (ask.blocked) return <Stopped key={ask.uid} ask={ask} b={ask.blocked} />;
   if (ask.program) return <Program key={ask.uid} ask={ask} file={!!ask.program.path} list={ask.program.list} />;
+  if (ask.files) return <Files ask={ask} files={ask.files} />;
   if (ask.word) return <Doubt ask={ask} word={ask.word} />;
   if (ask.parts && ask.review) return <Parts ask={ask} r={ask.review} />;
   return ask.review ? <Problem ask={ask} first={ask.review} /> : <ByHand key={ask.uid} ask={ask} />;
@@ -482,6 +483,30 @@ function PartList({ r, off, disabled, change }: { r: Review; off: string[]; disa
         </li>
       ))}
     </ul>
+  );
+}
+
+/** One release, several versions of the mod, such as Lite and full. */
+function Files({ ask, files }: { ask: Ask; files: Asset[] }) {
+  return (
+    <Modal title={t("Choose a version")} onClose={() => ask.answer(null)} foot={<Button onClick={() => ask.answer(null)}>{t("Cancel")}</Button>}>
+      <p>
+        <b>{ask.name}:</b> {t("This release has several versions of the mod. Updates stay on the one you choose. The mod's page says how they differ.")}
+      </p>
+      <ul className="assets">
+        {files.map((a) => (
+          <li key={a.name}>
+            <div>
+              <b className="path">{a.name}</b>
+              {a.size > 0 && <small>{size(a.size)}</small>}
+            </div>
+            <Button aria-label={`${t("Install")}: ${a.name}`} onClick={() => ask.answer({ asset: a.name })}>
+              {t("Install")}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Modal>
   );
 }
 

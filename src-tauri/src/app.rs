@@ -677,6 +677,7 @@ impl App {
             plan::game_archives(&mut plan, &s.dir, game.as_deref(), s.variant.as_deref(), s.replace_game)?;
             let left = s.left_out.as_deref().or(have.map(|x| x.left_out.as_slice())).unwrap_or_default();
             plan::leave_out(&mut plan, left, have.map_or(&[], |x| x.parts.as_slice()));
+            library::keep_in_plugins(&mut plan, &r, env.records, &s.info.uid)?;
             library::share_hook(&mut plan, &s.dir, &r, env.records, &s.info.uid)?;
             let targets = library::targets(&r, &plan, game.as_deref())?;
             library::keep_own_settings(&mut plan, &targets, env.records);
@@ -1250,7 +1251,7 @@ fn remove_link(s: Tauri<App>, uid: String) -> Res<()> {
     s.save_settings(set).map_err(text)
 }
 
-#[derive(Serialize)]
+#[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Started {
     /// The queued download, or nothing when it has to be done by hand.
@@ -1258,6 +1259,9 @@ pub struct Started {
     pub(crate) manual: Option<String>,
     /// The file is on a site that lets only people download: `site_open` shows its page.
     pub(crate) site: bool,
+    /// The release holds several versions of the mod: ask which, then call again with this tag and that file.
+    pub(crate) choices: Vec<forge::Asset>,
+    pub(crate) tag: Option<String>,
 }
 
 /// Queue a mod's download: the named file, or the best one for Vodka when none is named.
@@ -1287,7 +1291,7 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
                     return Err(why.into());
                 }
                 s.say(&format!("Download {uid} ({}): left to the user, its page could not be read: {e:#}", m.source));
-                return Ok(Started { id: None, manual: Some("The site lets people download, but not programs.".into()), site: true });
+                return Ok(Started { id: None, manual: Some("The site lets people download, but not programs.".into()), site: true, ..Default::default() });
             }
             Err(e) => return Err(text(e)),
         };
@@ -1315,7 +1319,7 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
             }
             Err(why) => {
                 s.say(&format!("Download {uid} ({}): left to the user, {why:#}", m.source));
-                return Ok(Started { id: None, manual: Some("The site lets people download, but not programs.".into()), site: true });
+                return Ok(Started { id: None, manual: Some("The site lets people download, but not programs.".into()), site: true, ..Default::default() });
             }
         }
     } else {
@@ -1324,11 +1328,12 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
     if allow {
         forge::allow_programs(&mut all);
     }
-    if tag.is_none()
-        && let Ok(Some(r)) = s.runner()
-    {
-        let have = s.library.load().map_err(text)?.into_iter().find(|x| x.info.uid == uid && runner::same_path(&x.runner_dir, &r.dir)).and_then(|x| x.version);
-        tag = have.and_then(|v| from_test_version(&all, &v));
+    let old = match s.runner() {
+        Ok(Some(r)) => s.library.load().map_err(text)?.into_iter().find(|x| x.info.uid == uid && runner::same_path(&x.runner_dir, &r.dir)),
+        _ => None,
+    };
+    if tag.is_none() {
+        tag = old.as_ref().and_then(|x| x.version.as_deref()).and_then(|v| from_test_version(&all, v));
     }
     let (tag, a) = match (tag, asset) {
         (Some(tag), Some(asset)) => {
@@ -1336,7 +1341,16 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
             (tag, rel.assets.into_iter().find(|a| a.name == asset).ok_or("That file is gone. Refresh and try again.")?)
         }
         (tag, _) => match forge::best(&all.iter().filter(|r| tag.as_ref().is_none_or(|t| &r.tag == t)).cloned().collect::<Vec<_>>()) {
-            Some((r, a)) => (r.tag.clone(), a.clone()),
+            Some((r, a)) => {
+                let have = old.as_ref().map(|x| (x.version.as_deref().unwrap_or_default(), x.asset.as_str()));
+                // Palm knows which file of VISE and ViceHook to take.
+                let list = if foundation::info(&uid).is_some() { vec![a] } else { forge::choices(&all, r, a, have) };
+                if let [one] = list[..] {
+                    (r.tag.clone(), one.clone())
+                } else {
+                    return Ok(Started { choices: list.into_iter().cloned().collect(), tag: Some(r.tag.clone()), ..Default::default() });
+                }
+            }
             None if tag.is_some() && !all.iter().any(|r| Some(&r.tag) == tag.as_ref()) => return Err("That release is gone. Refresh and try again.".into()),
             None => {
                 let why = match all.iter().filter(|r| tag.as_ref().is_none_or(|t| &r.tag == t)).flat_map(|r| &r.assets).next() {
@@ -1344,7 +1358,7 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
                     Some(_) => "Its author only shares it in a form Palm cannot install by itself, such as a setup program.",
                     None => "Its author has not attached a file to download.",
                 };
-                return Ok(Started { id: None, manual: Some(why.into()), site: false });
+                return Ok(Started { id: None, manual: Some(why.into()), ..Default::default() });
             }
         },
     };
@@ -1362,7 +1376,7 @@ pub(crate) async fn download_now(s: &App, uid: String, mut tag: Option<String>, 
         return Err(policy::OWN_INSTALLER.into());
     }
     let id = s.downloads.add(&s.settings().download_dir, m, Some(tag), a.name, a.url, a.size, a.sha256).map_err(text)?;
-    Ok(Started { id: Some(id), manual: None, site: false })
+    Ok(Started { id: Some(id), ..Default::default() })
 }
 
 /// Show a mod's own page in a window and take the file the user downloads there.
@@ -1751,7 +1765,7 @@ impl App {
         match &got {
             Ok(r) if r.report.verdict != compat::Verdict::Green => s.note_problem(&r.info, r.version.clone(), None, &r.report),
             // Palm did as it was told: no problem to look into.
-            Err(e) if [policy::PROGRAM, policy::KEPT, policy::OWN_INSTALLER].contains(&text_of(e).as_str()) => {}
+            Err(e) if [policy::PROGRAM, policy::KEPT, policy::OWN_INSTALLER, policy::LOCKED].contains(&text_of(e).as_str()) => {}
             Err(e) => s.note_problem(&what, was, Some(text_of(e)), &Report::default()),
             Ok(_) => {}
         }
@@ -1934,6 +1948,13 @@ fn installed(s: Tauri<App>) -> Res<Vec<InstalledMod>> {
 }
 
 pub(crate) fn installed_now(s: &App) -> Result<Vec<InstalledMod>> {
+    if let (Ok(Some(r)), Ok(_one)) = (s.runner(), s.claim(false)) {
+        match s.library.follow_plugins(&r) {
+            Ok(names) if !names.is_empty() => say(&s.data, &format!("Moved to VISE's plugins folder by hand, so Palm follows them: {}", names.join(", "))),
+            Ok(_) => {}
+            Err(e) => say(&s.data, &format!("Could not look for moved mods: {e:#}")),
+        }
+    }
     // Mods without a noted game version get the present one. Skipped while files are being changed.
     if let (Some(build), Ok(_one)) = (s.game_build(), s.claim(false))
         && let Err(e) = s.library.note_build(&build, None)

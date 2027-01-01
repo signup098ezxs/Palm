@@ -13,3 +13,9 @@ export const said = (m: Said): Said => {
   const hit = language() === "zh" ? zh[m.summary] : undefined;
   return hit ? { name: hit[0]!, summary: hit[1]! } : m;
 };
+
+/** The name for lists: the translation with the author's own name behind it, so both can be recognised. */
+export const named = (m: Said) => {
+  const { name } = said(m);
+  return name === m.name ? name : `${name} (${m.name})`;
+};

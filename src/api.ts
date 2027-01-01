@@ -458,7 +458,7 @@ export const api = {
   verifyListings: () => invoke<boolean>("verify_listings"),
   /** Without a file name, the app picks the best one for Vodka. */
   download: (uid: string, tag?: string, asset?: string) =>
-    invoke<{ id: string | null; manual: string | null; site: boolean }>("download", { uid, tag, asset }),
+    invoke<{ id: string | null; manual: string | null; site: boolean; choices: Asset[]; tag: string | null }>("download", { uid, tag, asset }),
   /** Show the mod's own page in a window; the file the user downloads there arrives as a "site" event. */
   siteOpen: (uid: string) => invoke<void>("site_open", { uid }),
   siteClose: () => invoke<void>("site_close"),

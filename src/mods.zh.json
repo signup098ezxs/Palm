@@ -3798,5 +3798,2201 @@
 "GTA VI mod: disables police & SWAT helicopters at 3 stars (only spawn at 4+ stars)": [
 "三星无直升机",
 "GTA VI 模组：三星通缉时不出现警察和 SWAT 直升机（四星及以上才出现）"
+],
+"FasterMP (previously SixM): multiplayer for larp — servers, resources (Luau), chat, a server list": [
+"FasterMP 联机",
+"FasterMP（原名 SixM）：larp 的多人联机模组，支持服务器、资源（Luau）、聊天和服务器列表"
+],
+"A big trainer with a character creator, first person and world tools.": [
+"WorldSmith 修改器",
+"大型修改器，带角色创建、第一人称和世界工具"
+],
+"Play GTA VI with the styles and clothes of its NPCs: 6,400+ hairstyles, beards, tattoos, piercings, nails, make-up and grillz and 27,700+ pieces of clothing in the game's own shops, for Jason and Lucia. Or play as 200+ story characters and almost anyone else in the game. No trainer menu.": [
+"ExtendedShops 扩展商店：列奥尼达全部造型",
+"用 NPC 的造型和服装游玩 GTA VI：游戏内商店新增 6,400 多种发型、胡须、纹身、穿孔、美甲、妆容和牙套，以及 27,700 多件服装，杰森和露西亚都能用。也可以扮演 200 多名剧情角色和游戏里几乎任何人。没有修改器菜单"
+],
+"Over 24,000 extra pieces of clothing, a salon and a tattoo parlor for Jason and Lucia, free in the pause menu or for sale in the stores.": [
+"列奥尼达服装店",
+"为杰森和露西亚新增超过 24,000 件服装、一家美发沙龙和一家纹身店，可在暂停菜单免费使用，也可在商店购买"
+],
+"Free story mode trainer and mod menu for GTA VI (GTA 6) on PC: 438 options, 12 languages, no telemetry. For PengVIn, Vodka, Victory-Bogdy, LarpCity, LarpMoreBetter, Darner, Tequila, DarlingLucia, VIctory Suspect, CoroQ, Kelvaroq, Mandy.": [
+"ViceX 修改器",
+"免费的 GTA VI PC 版故事模式修改器和模组菜单：438 个选项、12 种语言、不收集数据。支持 PengVIn、Vodka、Victory-Bogdy、LarpCity、LarpMoreBetter、Darner、Tequila、DarlingLucia、VIctory Suspect、CoroQ、Kelvaroq 和 Mandy"
+],
+"Your brake lights stay on while you stand still.": [
+"沉浸式车灯",
+"停车不动时刹车灯保持亮起"
+],
+"Turn signals that follow the GPS, radio volume on the wheel, and cars that crumple more.": [
+"自动转向灯、电台音量与真实损伤",
+"转向灯跟随 GPS 自动开启，可在电台轮盘调节音量，车辆碰撞变形更明显"
+],
+"GTA 6 save converter: move your GTA VI saves between PS5, Xbox (beta) and 33 PC emulators (Victory, Mandy, VODKA, LarpCity, Leila, ReVIctory, kestrel-next and more), or from one emulator to another. One app. Free, open source.": [
+"GTA 6 存档万能转换",
+"GTA 6 存档转换器：在 PS5、Xbox（测试版）和 33 种 PC 模拟器（Victory、Mandy、VODKA、LarpCity、Leila、ReVIctory、kestrel-next 等）之间转移 GTA VI 存档，也可在模拟器之间互转。单个应用，免费开源"
+],
+"Realistic gun sounds that change with the room and the distance, real weapon names and gun smoke.": [
+"Back2Back 真实枪械",
+"随空间和距离变化的真实枪声、真实武器名称和枪口烟雾"
+],
+"Evail's DriveHUD: a speedometer and GPS HUD mod for GTA VI on PC. Four styles, turn arrows in the world, a key panel and a small F3 menu. One drivehud.dll for the mods folder of larp-more-better, Vodka Continued, Suspect and other ports.": [
+"Evail 驾驶 HUD",
+"GTA VI PC 版的车速表和 GPS HUD 模组：四种样式、世界内转向箭头、按键面板和小型 F3 菜单。只需把 drivehud.dll 放入 larp-more-better、Vodka Continued、Suspect 等移植版的 mods 文件夹"
+],
+"Unofficial, open-source trainer for Grand Theft Auto VI. Offline story mode only. Written in Rust with vehicle customization, a scene editor and controller support.": [
+"MKTrainerVI 修改器",
+"非官方开源 GTA VI 修改器，仅限离线故事模式。用 Rust 编写，支持载具改装、场景编辑器和手柄"
+],
+"Everest3111 is carrying VicePeds on in a fork, with fixes for the known bugs. Please go there for updates. It doesn't have a download yet, only source code. Until it does, you can still use version 1.0.6 from here.": [
+"VicePeds 角色替换",
+"Everest3111 正在分支中继续开发 VicePeds，并修复已知问题，更新请前往该分支。目前那里只有源代码，还没有下载文件；在此之前仍可使用这里的 1.0.6 版"
+],
+"An addition to VI Interiors: 161 more homes to walk into, sixteen of them large villas and mansions, with people who live there.": [
+"VI 室内：新增 161 套住宅",
+"VI Interiors 的扩展：新增 161 套可进入的住宅，其中 16 套是大型别墅和豪宅，里面有人居住"
+],
+"An addition to VI Interiors: 32 buildings with shops, bars, restaurants, a guest house, a gym, clinics and offices in Key Lento to walk into, with staff and customers.": [
+"VI 室内：商店",
+"VI Interiors 的扩展：Key Lento 新增 32 栋可进入的建筑，包括商店、酒吧、餐厅、旅馆、健身房、诊所和办公室，有店员和顾客"
+],
+"GTA VI mod loader for every Xbox layer: opens rebuilt archives in place of the game's own. Split out of vicerpf.": [
+"vicerpf 模组加载器",
+"适用于所有 Xbox 兼容层的 GTA VI 模组加载器：用重建的归档代替游戏原文件打开。从 vicerpf 中独立出来"
+],
+"Live, spoiler-free GTA VI / GTA 6 Discord Rich Presence (RPC) mod for PC & VISE — 3D in-game phone app, Listening radio mode, 160 regions & 323 vehicles.": [
+"GTA VI Discord 状态显示",
+"PC 和 VISE 用的 GTA VI 实时 Discord 状态（RPC）模组，不含剧透：3D 游戏内手机应用、收听电台模式、160 个地区和 323 种载具"
+],
+"ReVIvedMP: free, open-source GTA VI (GTA 6) multiplayer for PC. Player-hosted dedicated servers, proximity voice chat, Lua plugins, server browser and launcher. revive.mp": [
+"ReVIvedMP 联机",
+"免费开源的 GTA VI PC 版多人联机：玩家自建专用服务器、近距离语音聊天、Lua 插件、服务器浏览器和启动器。网站：revive.mp"
+],
+"Turns on GTA VI's own unused snow with F11 (build 1.0.2.1)": [
+"VI 下雪",
+"按 F11 开启 GTA VI 自带但未使用的雪景（版本 1.0.2.1）"
+],
+"Mod pack for GTA VI on PC with its own launcher: Classic Mode, First Person, Custom Radio, Wardrobe, Body Studio and more. Works with Vodka Continued, VODKA, LARP, Suspect, Mandy and other ports. A joint project of C1yHAX and c0d1ngf1eber.": [
+"BBC Continued 模组包",
+"带独立启动器的 GTA VI PC 版模组包：经典模式、第一人称、自定义电台、衣柜、身体工作室等。支持 Vodka Continued、VODKA、LARP、Suspect、Mandy 等移植版。由 C1yHAX 和 c0d1ngf1eber 合作制作"
+],
+"VR mod for Meta Quest 3 with Virtual Desktop. Alpha version.": [
+"GTAVI-VR 虚拟现实",
+"适用于 Meta Quest 3 和 Virtual Desktop 的 VR 模组，Alpha 版"
+],
+"VISE plugin for GTA VI 1.0.2.1.": [
+"QuicksilverVI 插件",
+"适用于 GTA VI 1.0.2.1 的 VISE 插件"
+],
+"Start playing in about 13 seconds: skips the account screen and the waits.": [
+"更快启动",
+"约 13 秒即可开始游戏：跳过账号界面和等待"
+],
+"A picture of every car you own in the car delivery app.": [
+"Vice 车库图片",
+"在送车应用中显示你拥有的每辆车的图片"
+],
+"Playable tennis in GTA VI: matches, a tournament, a crowd and all-new stroke animations. Story mode mod, requires VISE.": [
+"打网球吗",
+"GTA VI 中可玩的网球：单场比赛、锦标赛、观众和全新的击球动画。故事模式模组，需要 VISE"
+],
+"Welcome to Miami: real brands, Miami and Florida for GTA VI (Xbox 1.0.2.1). Restaurants, gas stations, banks, malls, billboards, props. No game file is modified.": [
+"欢迎来到迈阿密",
+"为 GTA VI（Xbox 1.0.2.1）带来真实品牌、迈阿密和佛罗里达：餐厅、加油站、银行、商场、广告牌和道具。不修改任何游戏文件"
+],
+"Rotating quicksave and optional timed autosave for VODKA, LarpCity, LMB Native 0.9.0+ and Tequila Native 0.7.2, with configurable save history.": [
+"轮换快速存档与自动存档",
+"为 VODKA、LarpCity、LMB Native 0.9.0+ 和 Tequila Native 0.7.2 提供轮换快速存档和可选的定时自动存档，存档历史数量可设置"
+],
+"FruitBowl Custom Apps +  Original iFruit IRL Phone Companion for GTA VI": [
+"FruitBowl 自定义应用 + iFruit 现实伴侣",
+"GTA VI 的 FruitBowl 自定义手机应用，以及原创 iFruit 现实手机伴侣应用"
+],
+"Break into the homes of VI Interiors: sneak past the people who live there, take what you find and be gone before the police come.": [
+"入室行窃",
+"闯入 VI Interiors 的住宅：躲开住户，拿走找到的东西，在警察赶到前离开"
+],
+"GTA VI single-player mod (VISE): a faster ATM screen. Pick the exact amount in a few presses.": [
+"更好的 ATM",
+"GTA VI 单人模组（VISE）：更快的 ATM 界面，按几下就能选好准确金额"
+],
+"Coil FSD — Standalone Full Self-Driving mod for GTA VI 1.0.2.1 (VISE) for land, sea, and air, with hook-free radar, direct GPS curves, and Tesla FSD-style UI": [
+"Coil 完全自动驾驶",
+"GTA VI 1.0.2.1（VISE）独立完全自动驾驶模组，支持陆地、海上和空中，带无挂钩雷达、直接读取的 GPS 路线和特斯拉 FSD 风格界面"
+],
+"GTA VI quality-of-life mod: automatically restores your jacket after removing body armor. Standalone DLL": [
+"自动恢复外套（AJR）",
+"GTA VI 便利模组：脱下防弹衣后自动穿回外套。独立 DLL"
+],
+"GTA VI single-player mod: food delivery on your phone, and a fridge at home that's really yours.": [
+"EatMe 外卖",
+"GTA VI 单人模组：用手机点外卖，家里还有一台真正属于你的冰箱"
+],
+"A simplified Kerosene menu that is easy to install.": [
+"EZ Kerosene 简易菜单",
+"简化版 Kerosene 菜单，安装简单"
+],
+"FPV and camera drone mod for GTA VI (PC): fly acro with your own radio or gamepad, film with a DJI Mavic 3, and record to MP4. By DeraFPV": [
+"LeonidaFPV 穿越机飞行",
+"GTA VI PC 版的 FPV 和航拍无人机模组：用自己的遥控器或手柄飞 acro 模式，用 DJI Mavic 3 拍摄，并录制为 MP4。作者 DeraFPV"
+],
+"GTA VI single-player mod (VISE): see which clothes you own on racks, the map and store cards.": [
+"更好的购物",
+"GTA VI 单人模组（VISE）：在衣架、地图和商店卡片上显示你已拥有的服装"
+],
+"Adds the subtitles GTA VI is missing: radio, podcasts, TV, phone videos, police radio and street talk. Same look as the game's own.": [
+"字幕增强",
+"补上 GTA VI 缺少的字幕：电台、播客、电视、手机视频、警用电台和街头对话，外观与游戏自带字幕一致"
+],
+"Buy marinas, and keep, paint and tune your own boats.": [
+"Vice 船只车库",
+"购买码头，保存、涂装和改装自己的船"
+],
+"GTA VI mod: Rockstar's hidden mission replay switched back on, with checkpoints. Save mid-mission and resume. Kerosene and PengVIn.": [
+"亲爱的日记",
+"重新启用 Rockstar 隐藏的任务重玩功能，带检查点。可在任务中途存档并继续。支持 Kerosene 和 PengVIn"
+],
+"GTA VI single-player mod (VISE): see outfits, hats, glasses and masks in the trunk's wheel before you put them on.": [
+"更好的预览",
+"GTA VI 单人模组（VISE）：换上后备箱轮盘中的服装、帽子、眼镜和面具之前先看到效果"
+],
+"Makeup and hairstyles you buy once stay free to use in the mirror at home.": [
+"家中化妆",
+"买过一次的妆容和发型，之后可在家里的镜子前免费使用"
+],
+"Carry more than $20,000 in GTA VI story mode: a Kerosene addon with a free limit up to $1,000,000": [
+"更大的钱包",
+"GTA VI 故事模式中可携带超过 20,000 美元：Kerosene 附加模组，上限可自由设置，最高 1,000,000 美元"
+],
+"Customize the in-game GTA VI phone with your own static or animated wallpapers and custom ringtones.": [
+"更好的手机设置",
+"用自己的静态或动态壁纸和自定义铃声个性化 GTA VI 游戏内手机"
+],
+"Keyboard and numpad entry for four-digit GTA VI safe codes. Windows x64 ViceHook plugin.": [
+"Codetap 按键输入密码",
+"用键盘和数字小键盘输入 GTA VI 保险箱的四位密码。Windows x64 ViceHook 插件"
+],
+"Steering wheels with force feedback, manual gears, head tracking and adjustable mirrors.": [
+"协议：烧胎",
+"支持力反馈方向盘、手动换挡、头部追踪和可调后视镜"
+],
+"Live in your camper: put up a camp, sleep, have visitors and keep animals.": [
+"沉浸式露营",
+"住进你的露营车：搭营地、睡觉、接待访客和养动物"
+],
+"F3 wardrobe menu for GTA VI on PC: try on clothes, hair, tattoos and jewelry, save outfits, shape your body, or turn into anyone. Your look comes back after loading, rides and missions. Works with VODKA, VISE, VIper and the larps.": [
+"列奥尼达时尚",
+"GTA VI PC 版 F3 衣柜菜单：试穿服装、发型、纹身和首饰，保存套装，塑造体型，或变成任何人。读档、乘车和任务后外观会自动恢复。支持 VODKA、VISE、VIper 和各种 larp"
+],
+"Skip or replay missions, open doors, take any vehicle and use the shops anywhere.": [
+"Nexus 工具箱（任务控制）",
+"跳过或重玩任务、开门、取用任何载具，并可随处使用商店"
+],
+"Packs the loot in your trunk into as few bags as possible.": [
+"智能后备箱",
+"把后备箱里的战利品装进尽可能少的袋子"
+],
+"Fly a real FPV drone inside the game: 400 Hz acro simulator with races, track editor, 3D garage and freestyle. For PengVIn, Vodka, Tequila and LARP, on Windows and Linux.": [
+"FPVI 穿越机",
+"在游戏中飞行真正的 FPV 穿越机：400 Hz acro 模拟器，带竞速、赛道编辑器、3D 机库和自由飞行。支持 Windows 和 Linux 上的 PengVIn、Vodka、Tequila 和 LARP"
+],
+"Two extra radio stations: your own songs, and Spotify for Windows.": [
+"我们的电台",
+"新增两个电台：你自己的歌曲和 Windows 版 Spotify"
+],
+"Real surfing for GTA VI on PC: big breaking waves, real riding and tricks. Free single player mod for VISE. Beta.": [
+"Surfnida 冲浪",
+"GTA VI PC 版的真实冲浪：巨大的碎浪、真实的骑行和技巧。免费的 VISE 单人模组，测试版"
+],
+"Tire smoke and dust as a real 3D cloud, lit by headlights and neon.": [
+"流体烟雾动力学",
+"轮胎烟雾和尘土变成真正的 3D 烟云，会被车灯和霓虹灯照亮"
+],
+"Cinematic Golden Hour & Neon Vice lighting director, smart daylight pacer, zero-rain-cost RT wet streets boost, and 6-DoF Photo Mode Studio for GTA VI (1.0.2.1) via VISE.": [
+"黄金时刻与霓虹罪恶光照导演",
+"电影感的黄金时刻与霓虹光照、智能日光节奏、无需下雨开销的 RT 湿润街道增强，以及六自由度照片工作室。适用于 GTA VI 1.0.2.1，需要 VISE"
+],
+"A free camera and photo studio with lights, camera paths and RAW capture.": [
+"ShutterSix 摄影棚",
+"自由镜头和照片工作室，带灯光、镜头路径和 RAW 拍摄"
+],
+"Eleven apps on the in-game phone: property, vehicles, drug businesses, contract jobs, a casino, a bank and the weather.": [
+"VC Network 手机应用",
+"游戏内手机新增十一个应用：房产、载具、毒品生意、合约任务、赌场、银行和天气等"
+],
+"Every barber sells every style, and Jason can be clean-shaven.": [
+"理发店全解锁",
+"每家理发店都出售所有发型，杰森还能把胡子刮干净"
+],
+"Work as a ride-hailing driver, with ratings, levels and picky passengers.": [
+"RydeME 合作司机",
+"当网约车司机，有评分、等级和挑剔的乘客"
+],
+"Buy special weapons such as the Coil Shocker and the Flare Gun, and their ammo, in the gun shops.": [
+"特殊武器可购买",
+"在枪店购买 Coil Shocker 电击枪、信号枪等特殊武器及其弹药"
+],
+"Life after purgatory: finish the story, pick your safehouse and keep living in Leonida. A VISE script for GTA VI.": [
+"尾声 VI",
+"炼狱之后的生活：完成剧情，选择安全屋，继续在列奥尼达生活。GTA VI 的 VISE 脚本"
+],
+"Keep GTA VI's original HUD visible with per-element settings, an interactive in-game menu and customizable hotkeys. gta6repo-claim-4e2e7efc9436f5": [
+"保留我的 HUD",
+"让 GTA VI 原版 HUD 始终显示，可逐项设置，带游戏内菜单和自定义热键"
+],
+"Buy and register planes, boats and yachts with three apps on the phone.": [
+"列奥尼达登记处",
+"用手机上的三个应用购买并登记飞机、船只和游艇"
+],
+"Automatically pack marked bills and other loot into fewer stash bags within each vehicle trunk in GTA 6 Story Mode. Single-player ASI for VODKA and ViceHook.": [
+"GTA6 后备箱自动装袋",
+"在 GTA 6 故事模式中自动把带标记的钞票和其他战利品装进各载具后备箱里更少的藏物袋。适用于 VODKA 和 ViceHook 的单人 ASI"
+],
+"A weapon wheel like in GTA V, with every weapon you own.": [
+"公开携枪",
+"像 GTA V 一样的武器轮盘，包含你拥有的所有武器"
+],
+"Your partner keeps up: takes guns, changes clothes and robs stores with you.": [
+"更好的搭档",
+"搭档会跟上你的节奏：拿枪、换衣服，和你一起抢劫商店"
+],
+"Loadout Order, a GTA VI mod: keep your trunk outfits and weapons in place or sort them in the wheels, and sort the wardrobe by name": [
+"配装顺序",
+"让后备箱的服装和武器保持原位或在轮盘中排序，并按名称整理衣柜"
+],
+"Buy property and run businesses in story mode.": [
+"罪恶人生",
+"在故事模式中购买房产和经营生意"
+],
+"Fixing the god awful racing in Grand Theft Auto 6": [
+"方程式 GTA",
+"修复 GTA 6 糟糕的赛车体验"
+],
+"Ride the wheelchair outside the lakehouse, customize its paint and rims, or take off with twin rockets. Roll Club is a Windows x64 ViceHook plugin for GTA VI story mode.": [
+"轮椅俱乐部",
+"乘坐湖边小屋外的轮椅，自定义涂装和轮圈，或用双火箭起飞。适用于 GTA VI 故事模式的 Windows x64 ViceHook 插件"
+],
+"Working rollback beds for GTA VI and VISE. Load a car forwards or backwards with native Hook, moving tie-downs and in-game controls.": [
+"可用的平板拖车",
+"为 GTA VI 和 VISE 带来真正能用的平板拖车：用原生挂钩正向或倒向装车，绑带会动，并有游戏内操作"
+],
+"Mod para GTA VI: clima de verdade, tornados F1 a F5, furacões, moradores com vida própria e jornal no celular. | GTA VI mod: real Florida weather, tornadoes, hurricanes and residents with their own lives. Luau, VISE 0.9.5+": [
+"鲜活列奥尼达",
+"GTA VI 模组：真实的佛罗里达天气、F1 到 F5 龙卷风、飓风、有自己生活的居民，以及手机上的报纸。Luau，需要 VISE 0.9.5+"
+],
+"A GTAVI mod that sends medics to you when you die. ": [
+"真实死亡",
+"GTA VI 模组：你死亡时会有医护人员赶来"
+],
+"Standalone quality-of-life plugin for GTA VI (1.0.2.1) on VISE / ViceHook": [
+"leaveret 便利功能",
+"适用于 GTA VI 1.0.2.1 的独立便利插件，基于 VISE / ViceHook"
+],
+"GTA 6 (GTA VI) mod that adds a contact to your phone. He texts you when there's a collectible, hidden loot, a gang hideout or a drug lab nearby that isn't on your map. Runs on VODKA with VISE, game build 1.0.2.1.": [
+"GTA6 附近的秘密",
+"手机里新增一位联系人：附近有地图上没有的收藏品、隐藏战利品、帮派据点或毒品实验室时会发短信告诉你。运行于 VODKA 和 VISE，游戏版本 1.0.2.1"
+],
+"Sends the GTA VI story save to Leonida Tracker, in the browser of the same computer": [
+"Leonida Link 存档同步",
+"把 GTA VI 剧情存档发送到同一台电脑浏览器中的 Leonida Tracker"
+],
+"Manual vehicle refueling mod for VISE using a Jerry Can, featuring real-time liter tracking, smart fuel cap detection, and custom vehicle overrides.": [
+"油桶加油",
+"VISE 手动加油模组：使用油桶，实时显示升数，智能检测油箱盖，并可为载具单独设置"
+],
+"Run, jump, climb and use your weapons where the game stops you.": [
+"随处冲刺、跳跃和攀爬",
+"在游戏限制你的地方也能奔跑、跳跃、攀爬和使用武器"
+],
+"Speedometer on the GTA 6 minimap, with an optional speed limit sign. Mod for Darner, Vodka Continued and Larp More Better.": [
+"极简车速表",
+"GTA 6 小地图上的车速表，可选显示限速牌。适用于 Darner、Vodka Continued 和 Larp More Better"
+],
+"A Quit row for the GTA VI pause menu (VISE mod)": [
+"直接退出",
+"在 GTA VI 暂停菜单中加入“退出”选项（VISE 模组）"
+],
+"Buy vehicles and property, rent hangars and manage your money on the phone. In German.": [
+"列奥尼达再平衡（钥匙）",
+"用手机购买载具和房产、租用机库和管理资金。德语"
+],
+"See farther and brighter under water, at the press of a key.": [
+"清澈水下",
+"按一个键，水下看得更远更亮"
+],
+"A story-mode extreme gore and dismemberment  mod with a live F8 overlay menu.": [
+"Gore Unified VI 血腥整合",
+"故事模式极端血腥与肢解模组，带实时 F8 叠加菜单"
+],
+"Bitcoin mining for GTA VI story mode: graphics cards, power by district and the BitVice app on the phone. 13 languages.": [
+"BitVice 挖矿",
+"GTA VI 故事模式的比特币挖矿：显卡、各区电价和手机上的 BitVice 应用。13 种语言"
+],
+"In first person the view turns into the corner. Also sets the field of view and more.": [
+"驾驶视角",
+"第一人称下视角会转向弯道，还可设置视野等选项"
+],
+"GTA VI quality-of-life mod: keep your jacket on while wearing body armor. Standalone DLL.": [
+"防弹衣外套外穿（AOJ）",
+"GTA VI 便利模组：穿防弹衣时保留外套。独立 DLL"
+],
+"Immersive bag-based weapon stowing for GTA VI": [
+"CarryAll 武器袋",
+"为 GTA VI 带来沉浸式的袋子收纳武器功能"
+],
+"Run and sprint in the places where the game makes you walk.": [
+"随处奔跑",
+"在游戏强制你走路的地方也能奔跑和冲刺"
+],
+"Design, furnish and rent out your own apartment in Vice City.": [
+"罪恶海岸生活",
+"在罪恶都市设计、布置并出租自己的公寓"
+],
+"Change Lucia's body shape in the game, or play as Mandy or Vicki.": [
+"露西亚体型",
+"在游戏中改变露西亚的体型，或扮演 Mandy 或 Vicki"
+],
+"Replaces the songs, titles, name and logo of GTA VI's own radio stations with yours, instead of adding a new station": [
+"电台替换 VI",
+"用你自己的内容替换 GTA VI 自带电台的歌曲、标题、名称和标志，而不是新增电台"
+],
+"A clean speedometer with revs, gear, fuel and warning lamps.": [
+"YASS：又一个简洁车速表",
+"简洁的车速表，显示转速、挡位、油量和警示灯"
+],
+"GTA6 Hitman Mod": [
+"罪恶都市杀手：67 号特工",
+"GTA6 杀手模组"
+],
+"160 emotes with music for single-player GTA VI, on the game's own wheel. One file.": [
+"Mimi 表情动作",
+"GTA VI 单人模式的 160 个带音乐的表情动作，使用游戏自带轮盘。只有一个文件"
+],
+"Trips with several stops, smoother routes and a route line on the road.": [
+"GPS 工具",
+"支持多个途经点、更平滑的路线和路面路线线条"
+],
+"GTA VI story mode: 64 saved outfits per character instead of 10, with names you type. A ViceHook plugin, on Vausito's method.": [
+"更多套装",
+"GTA VI 故事模式：每个角色可保存 64 套服装（原为 10 套），名称可自行输入。ViceHook 插件，采用 Vausito 的方法"
+],
+"Yandex Music on the car radio.": [
+"Yandex Music 电台",
+"在车载电台上播放 Yandex Music"
+],
+"Free car studio for GTA VI on PC. Build your dream car with paint, body kits, wheels, lights, engines and gadgets, then drive it in the game.": [
+"astraxo 改装套件",
+"GTA VI PC 版的免费汽车工作室：用涂装、车身套件、轮毂、灯光、引擎和小配件打造梦想座驾，然后在游戏中驾驶"
+],
+"Roll a ball that picks up people, cars and everything else.": [
+"GTAmari 滚球",
+"滚动一个能粘起行人、汽车和一切东西的球"
+],
+"All vehicle stats at once in the WAiNK app, Pay 'n' Spray and Scooter Bros.": [
+"WAiNK 扫描仪与 Scooter Bros 数据",
+"在 WAiNK 应用、Pay 'n' Spray 和 Scooter Bros 中一次显示全部载具数据"
+],
+"More information on the GTA VI story mode HUD: speed, revs, gear, range, date, weather, physique and character status. 13 languages.": [
+"GTA6 HUD 管理器",
+"GTA VI 故事模式 HUD 显示更多信息：车速、转速、挡位、续航、日期、天气、体格和角色状态。13 种语言"
+],
+"One place in the pause menu for the settings of your mods.": [
+"模组设置",
+"在暂停菜单的一个位置集中管理各模组设置"
+],
+"A light trainer for GTA VI, for story mode only: weapons, health, money, police, vehicles, teleport, time and weather. Never connects to the internet. Needs VISE.": [
+"Flamingo 轻量修改器",
+"GTA VI 轻量修改器，仅限故事模式：武器、生命、金钱、警察、载具、传送、时间和天气。从不联网。需要 VISE"
+],
+"Fishing without the line breaking: easier, steadier reeling.": [
+"轻松钓鱼",
+"钓鱼不再断线：收线更轻松、更稳定"
+],
+"Free story mode trainer: 442 options, 12 languages. For PengVIn, Vodka, Victory-Bogdy, LarpCity, LarpMoreBetter, Darner, Tequila, DarlingLucia, VIctory Suspect, CoroQ, Kelvaroq, Mandy.": [
+"ViceX：故事模式修改器与模组菜单",
+"免费的故事模式修改器：442 个选项、12 种语言。支持 PengVIn、Vodka、Victory-Bogdy、LarpCity、LarpMoreBetter、Darner、Tequila、DarlingLucia、VIctory Suspect、CoroQ、Kelvaroq 和 Mandy"
+],
+"Change the radio volume from the radio wheel, in cars and on earbuds.": [
+"GTA VI 电台音量",
+"在车内和使用耳机时，可从电台轮盘调节音量"
+],
+"Boats that ride like boats in GTA VI: bow rise, planing and glide for every boat. A Luau script for VISE.": [
+"真实船体",
+"让 GTA VI 的船开起来像真船：所有船都有船头抬升、滑水和惯性滑行。VISE Luau 脚本"
+],
+"GTA 6 热门模组纯轻量简体中文补丁集（跨版本免覆盖：911 / 取消善恶值 / 列奥尼达影业 / 汽车旅馆 / 车行 / 自由衣橱）": [
+"GTA6 模组简体中文补丁集",
+"GTA 6 热门模组纯轻量简体中文补丁集（跨版本免覆盖：911 / 取消善恶值 / 列奥尼达影业 / 汽车旅馆 / 车行 / 自由衣橱）"
+],
+"Adds extra pages of save slots to the game's own save and load menus.": [
+"更多存档位",
+"为游戏自带的保存和读取菜单增加更多存档页"
+],
+"Snake game in the phone.. yeah.": [
+"贪吃蛇手机应用",
+"手机里的贪吃蛇游戏，没错"
+],
+"Steering wheel and manual gearbox mod for GTA VI on PC: force feedback, clutch, rev lights, gauges. English and Vietnamese. GPL-3.0": [
+"MTVI 方向盘、手动挡与手柄模组",
+"GTA VI PC 版方向盘和手动变速箱模组：力反馈、离合器、转速灯和仪表。支持英语和越南语。GPL-3.0"
+],
+"Ten story-mode payphone contracts across Leonida. A ViceHook mod for GTA VI.": [
+"最后期限：合约任务",
+"列奥尼达各地的十个故事模式公用电话合约。GTA VI 的 ViceHook 模组"
+],
+"Change clothes at the trunk of your car or next to your motorcycle, in the game's own wardrobe.": [
+"后备箱衣柜",
+"在汽车后备箱或摩托车旁，用游戏自带的衣柜换衣服"
+],
+"GTA VI story mode: pick single bumper stickers and where they go, live on your car. A ViceHook plugin.": [
+"保险杠贴纸",
+"GTA VI 故事模式：选择单张保险杠贴纸及其位置，实时显示在车上。ViceHook 插件"
+],
+"A huge improvement package for wShimp's Perpetuity, a GTA VI Story Mode mod. Text John Dog, talk to targets, run a crew and take territory. Public beta.": [
+"PERPETUITY 扩展版",
+"wShimp 的 GTA VI 故事模式模组 Perpetuity 的大型改进包：给 John Dog 发短信、与目标对话、带领团队并占领地盘。公开测试版"
+],
+"Stop time or slow it down.": [
+"RewindVI 时间控制",
+"停止或放慢时间"
+],
+"Strength levels 5 to 10 for Jason and Lucia, and a boombox to carry.": [
+"更强壮",
+"为杰森和露西亚加入 5 到 10 级力量，还有可随身携带的手提音响"
+],
+"A free camera in the shower, instead of the fixed one.": [
+"沉浸式淋浴",
+"淋浴时使用自由镜头，而不是固定镜头"
+],
+"Manual gears, wheelies, rally stages and better cameras in one mod.": [
+"ViceUnleashed 驾驶合集",
+"手动换挡、翘头、拉力赛段和更好的镜头，集于一个模组"
+],
+"Call a camper and use it as a safehouse by the road: sleep, save and change clothes.": [
+"房车移动安全屋",
+"呼叫一辆露营车，在路边当安全屋用：睡觉、存档和换衣服"
+],
+"Wear a hat, a mask and glasses at the same time.": [
+"同时佩戴帽子、面具和眼镜",
+"可以同时戴帽子、面具和眼镜"
+],
+"Trigger vibration on Xbox and GameSir controllers.": [
+"Impulse VI 扳机震动",
+"为 Xbox 和 GameSir 手柄提供扳机震动"
+],
+"Shows the notifications of your Android phone on the phone in the game.": [
+"GTAndroid Link 通知同步",
+"在游戏内手机上显示你安卓手机的通知"
+],
+"ViceDrive in-game smartphone app, road-following AI Chauffeur (4 driving styles, live ETA, instant takeover), and collision-streamed zero-fall-through Safe Fast-Travel across 10 Leonida landmarks + 5 saved favorites for GTA VI (1.0.2.1) via VISE.": [
+"ViceDrive 自动驾驶司机与安全快速旅行",
+"GTA VI 1.0.2.1 的游戏内手机应用：沿道路行驶的 AI 司机（4 种驾驶风格、实时到达时间、随时接管），以及不会掉出地图的安全快速旅行，支持列奥尼达 10 个地标和 5 个收藏地点。需要 VISE"
+],
+"Lowers draw distance and detail when your frame rate drops, and raises them again when there is room.": [
+"动态 FPS VI",
+"帧率下降时降低绘制距离和细节，有余量时再提高"
+],
+"Choose how much ammo of each kind you can carry.": [
+"VI 弹药容量",
+"自行设置每种弹药的携带上限"
+],
+"New gun sounds for 53 weapons, from real recordings, with echoes and silencers.": [
+"终极真实枪声",
+"53 种武器的新枪声，来自真实录音，带回声和消音效果"
+],
+"Fixes your cars getting the licence plate \"BOB RU\".": [
+"GTA VI 车牌修复",
+"修复你的车被换成“BOB RU”车牌的问题"
+],
+"In-game map & checklist overlay for GTA6 Story Mode: 5,246 spots, Nearby Radar, native GPS waypoints, photos, bilingual EN/CN UI. Supports LMB/ViceHook and VODKA/Vodka Continued.": [
+"JaviMap 地图",
+"GTA6 故事模式的游戏内地图和清单：5,246 个地点、附近雷达、原生 GPS 路标、照片和中英双语界面。支持 LMB/ViceHook 和 VODKA/Vodka Continued"
+],
+"Jason can sit down on roads, pavements and rooftops, and on many benches and chairs.": [
+"随处坐下",
+"杰森可以坐在马路、人行道和屋顶上，也能坐在许多长椅和椅子上"
+],
+"Show your real Android phone on the in-game phone in Vice City  (and Vice-Versa)": [
+"Vice-Versa 手机互通",
+"在罪恶都市的游戏内手机上显示你真实的安卓手机，反过来也可以"
+],
+"Sal a mar abierto sin límite del mapa: ni mueres ni se rompe el vehículo. / Head out to open sea with no map limit. ViceHook + VISE.": [
+"无人之海：取消地图边界",
+"驶向没有地图限制的公海：既不会死亡，载具也不会损坏。需要 ViceHook + VISE"
+],
+"A movie editor for the story game of GTA VI: record a scene, look at it again from any side, cut it, and save it as a film with sound. Experimental pre-release.": [
+"modmee 导演",
+"GTA VI 故事模式的电影编辑器：录制场景，从任意角度回看，剪辑，并保存为带声音的影片。实验性预发布版"
+],
+"Tails, ears and hair of VicePeds characters move by themselves.": [
+"VicePhysics 物理",
+"VicePeds 角色的尾巴、耳朵和头发会自然摆动"
+],
+"Shave Jason at his bathroom mirror and keep his haircut.": [
+"剃净胡须的杰森",
+"在浴室镜子前给杰森刮胡子，同时保留发型"
+],
+"Ask people in clubs, in bars and on the beach to dance with you.": [
+"与我共舞",
+"邀请俱乐部、酒吧和海滩上的人与你跳舞"
+],
+"Doloresgotchi virtual corn-snake pet for the GTA VI phone as a VISE 1.1.0 Luau handset app.": [
+"Dolores 电子宠物",
+"GTA VI 手机上的虚拟玉米蛇宠物，VISE 1.1.0 Luau 手机应用"
+],
+"Turn into a dragon: walk, fly and breathe fire.": [
+"巨龙模式",
+"变成一条龙：行走、飞行和喷火"
+],
+"Lets mods add new clothes to the shops and wardrobes. Needed by clothing packs made for it.": [
+"ViceFramework 服装框架",
+"让模组能向商店和衣柜添加新服装。为它制作的服装包需要此框架"
+],
+"Play your own Spotify playlists on in-game radio stations (PC, build 1.0.2.1, VISE). Built on c4k3ss's GTA-VI-Spotify-Radio. Largely AI-generated.": [
+"Sunburn FM 电台",
+"在游戏内电台播放你自己的 Spotify 歌单（PC，版本 1.0.2.1，VISE）。基于 c4k3ss 的 GTA-VI-Spotify-Radio，大部分由 AI 生成"
+],
+"Build your own islands, right in the game!": [
+"AtlasVI 造岛",
+"直接在游戏中建造你自己的岛屿！"
+],
+"Plays phone sounds and police calls through the speaker of your DualSense controller. For VODKA.": [
+"DualSense 音频",
+"通过 DualSense 手柄扬声器播放手机声音和警用电台。适用于 VODKA"
+],
+"QQ Music, NetEase Cloud Music and Spotify as radio stations.": [
+"GTA VI 音乐电台",
+"把 QQ 音乐、网易云音乐和 Spotify 变成电台"
+],
+"Shows a photo and the stats of your saved vehicles in the Scooter Bros list on the phone.": [
+"载具预览",
+"在手机的 Scooter Bros 列表中显示已保存载具的照片和数据"
+],
+"A story mode job app for your phone in GTA VI. Go in service, ride your scooter to a parked car, bring it in and get paid. 153 pickup places, 146 cars, impounds and gang hideouts, trick points, damage and star ratings. For VODKA and Tequila, runs on VISE.": [
+"ScooterFam 取车工作",
+"GTA VI 故事模式的手机工作应用：上岗后骑滑板车前往停放的汽车，把车开回来领取报酬。153 个取车点、146 种车、扣押场和帮派据点，还有特技分、损伤和星级评价。适用于 VODKA 和 Tequila，需要 VISE"
+],
+"Raises the flight ceiling of planes and helicopters from 875 to 5000 metres.": [
+"取消飞行高度限制",
+"将飞机和直升机的飞行上限从 875 米提高到 5000 米"
+],
+"A black screen and silence when you die.": [
+"真实死亡黑屏",
+"死亡时画面全黑并静音"
+],
+"A benchmark mod for GTA VI: a flight over the map, live frame times, and a diagnosis in plain words.": [
+"VItals 性能测试",
+"GTA VI 性能测试模组：飞越地图、实时帧时间，并用通俗语言给出诊断"
+],
+"Your own pictures on the phone's home and lock screen.": [
+"FramedVI 手机壁纸",
+"在手机主屏幕和锁屏上使用自己的图片"
+],
+"Reset the cooldowns of gang hideouts, shops, banks and more, and optionally those of the gym.": [
+"冷却管理器",
+"重置帮派据点、商店、银行等的冷却时间，也可选择重置健身房的冷却"
+],
+"Free, open-source story mode menu for GTA VI: Zombie City Survival, a UFO to fly, a portal gun, mod shop, controller support": [
+"nocat.menu 模组菜单",
+"免费开源的 GTA VI 故事模式菜单：僵尸城市生存、可驾驶的 UFO、传送枪、改装店和手柄支持"
+],
+"Let any vehicle drive itself to your waypoint, from any camera.": [
+"自动驾驶全解锁",
+"让任何载具在任何视角下自动驶向你的路标"
+],
+"Sell carried weapons at gun shops in GTA 6 Story Mode. Check weapon wheel prices, compare daily shop bonuses and customize 18 settings in TradeIn.ini. VODKA / ViceHook, 18 languages.": [
+"GTA6 枪店卖武器",
+"在 GTA 6 故事模式的枪店出售随身武器。可在武器轮盘查看价格，比较商店每日加成，并在 TradeIn.ini 中调整 18 项设置。VODKA / ViceHook，18 种语言"
+],
+"Manual transmission mod for GTA 6 on the PC recomp, made for controller and keyboard: clutch, stalling, rev matching and an in-game gauge. Windows and Linux.": [
+"GTA6 手动变速箱",
+"GTA 6 PC 重编译版的手动挡模组，支持手柄和键盘：离合、熄火、补油降挡和游戏内仪表。支持 Windows 和 Linux"
+],
+"Filmmaking editor for GTA VI story mode: free camera, camera paths, actors, vehicles and video export. Work in progress.": [
+"GTA6 导演",
+"GTA VI 故事模式的电影制作编辑器：自由镜头、镜头路径、演员、载具和视频导出。开发中"
+],
+"Burnout smoke and wheel dust stay three times longer and are thicker.": [
+"更持久的烧胎烟雾",
+"烧胎烟雾和车轮扬尘持续时间延长三倍，而且更浓"
+],
+"GTA 6 (GTA VI) Story Mode fitness mod. Keep your workout progress without skill decay or max out Strength, Cardio (Stamina) and Focus for Jason and Lucia. Configurable workout alerts. ASI for VODKA and ViceHook.": [
+"GTA6 TrainingPlus 健身技能",
+"GTA VI 故事模式健身模组：锻炼进度不再衰减，或把杰森和露西亚的力量、心肺（耐力）和专注直接拉满。可设置锻炼提醒。适用于 VODKA 和 ViceHook 的 ASI"
+],
+"Your cars keep their damage and fuel when you park, store or deliver them, or load a save.": [
+"车辆养护",
+"停车、入库、送车或读档后，车辆会保留损伤和油量"
+],
+"A lightweight body editor running on VISE": [
+"BodySurgery 身体编辑器",
+"运行于 VISE 的轻量身体编辑器"
+],
+"Street names on your GPS: which turn, onto which road, how far.": [
+"更好的导航指引",
+"GPS 显示街道名称：在哪里转弯、转入哪条路、还有多远"
+],
+"Type the code of safes and locked doors on your keyboard instead of picking each digit with the arrow keys.": [
+"键盘输入密码",
+"直接用键盘输入保险箱和上锁门的密码，不必用方向键逐位选择"
+],
+"Fight with a katana, with three sets of moves.": [
+"VI 武士刀",
+"用武士刀战斗，有三套招式"
+],
+"Aiming in first person goes straight to the sights. A ViceHook plugin for GTA VI (1.0.2.1).": [
+"直接瞄准",
+"第一人称瞄准时直接进入机械瞄具。GTA VI 1.0.2.1 的 ViceHook 插件"
+],
+"Every mod shop sells every part for your car.": [
+"任意改装店",
+"每家改装店都出售适用于你车辆的所有部件"
+],
+"A speedometer of its own for each of 290 vehicles, lit up at night.": [
+"列奥尼达 Speedoworks 车速表",
+"290 种载具各有专属车速表，夜间会发光"
+],
+"Choose 2 to 10 motorcycle stash slots in GTA 6 Story Mode. Pack loot automatically, change outfits at your registered bike and see the maximum stash value on the pause map. For VODKA and ViceHook.": [
+"GTA6 摩托车鞍包储物",
+"在 GTA 6 故事模式中为摩托车设置 2 到 10 个储物位。自动装入战利品，在登记的摩托车旁换衣服，并在暂停地图查看最高储物价值。适用于 VODKA 和 ViceHook"
+],
+"The bass of the car radio in your DualSense for GTA VI on PC (VISE plugin for larp-more-better)": [
+"电台触感",
+"通过 DualSense 感受车载电台的低音（larp-more-better 的 VISE 插件）"
+],
+"Spotify integration for the GTA VI in-game smartphone on PC, designed for Vodka Port.": [
+"Carbon VI Spotify 播放器",
+"GTA VI PC 版游戏内手机的 Spotify 集成，为 Vodka 移植版设计"
+],
+"Shows the real-world names of 59 weapons and 278 vehicles beside the game's own.": [
+"真实名称",
+"在游戏原名旁显示 59 种武器和 278 种载具的现实名称"
+],
+"Work for Merryweather: clear outposts, recover cases and free hostages.": [
+"梅利威瑟合约",
+"为梅利威瑟工作：清理据点、找回箱子和解救人质"
+],
+"Enhanced driving physics, a manual gearbox with clutch, steering wheel support with force feedback, and a drift camera. Tune it all in one menu while you drive.": [
+"真实驾驶模组",
+"增强的驾驶物理、带离合的手动变速箱、支持力反馈的方向盘和漂移镜头，全部可在驾驶时通过一个菜单调整"
+],
+"One bullet kills, both the people you shoot and you.": [
+"致命子弹",
+"一枪毙命，对你射击的人和你自己都一样"
+],
+"No gun in your hand when you press the clutch.": [
+"踩离合不掏枪",
+"按离合键时手里不再掏出枪"
+],
+"A plugin that removes camera restrictions in some scenarios in GTA": [
+"无限制镜头",
+"在部分场景中解除 GTA 的镜头限制"
+],
+"In-game map panel for LMB and VODKA: 5,246 spots, Nearby Radar, native GPS waypoints, photos and bilingual EN/CN UI.": [
+"JaviMap 内置地图助手（5,246 个地点、附近雷达、中英界面）",
+"LMB 和 VODKA 的游戏内地图面板：5,246 个地点、附近雷达、原生 GPS 路标、照片和中英双语界面"
+],
+"Fly from the city into space by hand, spacewalk and land at the ISS: a script mod for GTA VI story mode (VISE). Unfinished, open for everyone to build on.": [
+"列奥尼达太空飞行",
+"亲手从城市飞入太空，太空行走并登陆国际空间站：GTA VI 故事模式脚本模组（VISE）。尚未完成，欢迎所有人继续开发"
+],
+"Snow that builds up on streets, roofs and plants, with falling flakes.": [
+"降雪",
+"雪会在街道、屋顶和植物上逐渐堆积，并有飘落的雪花"
+],
+"Work as a ride-hailing driver with an app on your phone.": [
+"Rydeme 司机",
+"用手机应用当网约车司机"
+],
+"stops the automatic gearbox upshifting too early at part throttle, adds configurable traction and stability assists, Hood/ camera, and provides an F11 driving HUD.": [
+"驾驶大修",
+"避免自动变速箱在轻踩油门时过早升挡，加入可调的牵引力和稳定辅助、引擎盖镜头，以及 F11 驾驶 HUD"
+],
+"Races without rubber banding: no catch-up boost behind you, no waiting ahead of you. Five presets from fair to hard, all in the VISE menu. Story mode only.": [
+"公平竞速：无橡皮筋",
+"比赛不再有橡皮筋机制：落后的对手不会加速追赶，领先的也不会等你。从公平到困难五种预设，都在 VISE 菜单中。仅限故事模式"
+],
+"Food delivery on your phone, and a fridge at home that's really yours: fill it, take things out, put them back.": [
+"EatMe 外卖与冰箱",
+"用手机点外卖，家里还有一台真正属于你的冰箱：可以放入、取出和放回食物"
+],
+"Shops close at night: about 900 places lock their doors, each with its own hours.": [
+"沉浸式营业时间",
+"商店夜间关门：约 900 个地点会锁门，营业时间各不相同"
+],
+"Volumetric explosions, fire and smoke, plus an air strike and a nuke.": [
+"Volumetriks 体积特效",
+"体积爆炸、火焰和烟雾，外加空袭和核弹"
+],
+"Load cars and motorcycles on trucks, trailers and pickups, with ramps and tie-downs.": [
+"汽车运输",
+"把汽车和摩托车装上卡车、拖车和皮卡，带坡道和绑带"
+],
+"Type your own license plate in GTA VI, on any of the game's plate styles. For VISE.": [
+"DMVI：自定义车牌",
+"在 GTA VI 中输入自己的车牌，可用游戏的任何车牌样式。需要 VISE"
+],
+"Drive in first person, hear your own stations on the radio wheel and change outfits at the trunk. Ten individually switchable mods for GTA VI on PC, with one launcher.": [
+"BBC Continued 十合一",
+"第一人称驾驶、在电台轮盘收听自己的电台、在后备箱换衣服。GTA VI PC 版的十个可单独开关的模组，共用一个启动器"
+],
+"Repairs a save that is stuck on a double Fully Catered mission.": [
+"修复餐饮任务卡死",
+"修复因 Fully Catered 任务重复而卡住的存档"
+],
+"Fast travel between signposts you have found on the map.": [
+"真正的快速旅行",
+"在地图上已发现的路标之间快速旅行"
+],
+"Turns the Fairview Kalinga .50 pistol into a chrome Desert Eagle, with its own model, sounds and stats.": [
+"沙漠之鹰",
+"把 Fairview Kalinga .50 手枪变成镀铬沙漠之鹰，有自己的模型、声音和数据"
+],
+"Rifles with a scope aim in third person first, instead of straight through the scope.": [
+"不强制开镜",
+"带瞄准镜的步枪先以第三人称瞄准，而不是直接开镜"
+],
+"A real web browser as an app on the in-game phone, also while you walk or drive.": [
+"真实网页浏览器",
+"游戏内手机上的真实网页浏览器应用，走路或开车时也能用"
+],
+"Circle over Leonida in an AC-130 gunship: three guns, thermal cameras, zoom and a full sensor display. Press F3 to start.": [
+"AC-130 空中炮艇",
+"驾驶 AC-130 空中炮艇盘旋在列奥尼达上空：三门火炮、热成像镜头、变焦和完整的传感器显示。按 F3 开始"
+],
+"Your hat and glasses stay on in fights and crashes.": [
+"帽子和眼镜不掉落",
+"打架和撞车时帽子和眼镜不会掉"
+],
+"A navigation app on the phone: compare buses, trains, walking, cycling and driving.": [
+"列奥尼达地图",
+"手机导航应用：比较公交、火车、步行、骑行和驾车路线"
+],
+"Open your full wardrobe at the back of your car.": [
+"VISE 后备箱衣柜",
+"在车尾打开你的完整衣柜"
+],
+"A set of small fixes: sprint indoors, first person, more trunk space, no screen filter, refuel with a jerry can and more.": [
+"Vice 小修复",
+"一组小修复：室内冲刺、第一人称、更大后备箱、去除画面滤镜、用油桶加油等"
+],
+"Lucia's and Jason's hair grows with the game's clock, and the barber cuts it short again.": [
+"沉浸式头发生长",
+"杰森和露西亚的头发会随游戏时间生长，理发师可以再剪短"
+],
+"Lets burst weapons fire full-auto, with a choice of fire rates.": [
+"点射变全自动",
+"让点射武器变为全自动，可选择射速"
+],
+"Collection of my GTA VI mods for PC": [
+"G 力镜头",
+"作者的 GTA VI PC 版模组合集"
+],
+"Northern lights and other sky colours, with an editor for your own.": [
+"Borealis 极光",
+"极光和其他天空色彩，附带编辑器可自定义"
+],
+"Refuel boats, helicopters and planes in GTA VI story mode: fuel truck, helipads, boat pumps and emergency fuel. VISE Luau mod.": [
+"列奥尼达燃油",
+"在 GTA VI 故事模式中为船只、直升机和飞机加油：加油车、停机坪、船用油泵和应急燃油。VISE Luau 模组"
+],
+"Fly an FPV drone anywhere with your own radio, with real acro controls.": [
+"ViceFPV 穿越机",
+"用自己的遥控器在任何地方飞 FPV 穿越机，真实 acro 操控"
+],
+"Trail Light is a GTA VI (GTA 6) flashlight mod for offline story mode with camera aiming, two brightness levels and head or hand lighting. Built with VISE and Luau.": [
+"GTA VI 手电筒",
+"Trail Light 是适用于 GTA VI 离线故事模式的手电筒模组：随镜头瞄准、两档亮度，可手持或头戴。基于 VISE 和 Luau"
+],
+"Coastal storms with rising water.": [
+"Saltfront 海岸风暴",
+"带有水位上涨的海岸风暴"
+],
+"GTA VI single-player mod: the game's Klose K17 becomes a black Glock 17 Gen 5, with new skins, accessories and optics.": [
+"格洛克 17（新皮肤版）",
+"GTA VI 单人模组：游戏中的 Klose K17 变为黑色格洛克 17 Gen 5，带新皮肤、配件和瞄具"
+],
+"Give any car in GTA VI single player the name you want. VISE script, one plain line per car": [
+"GTA6 车辆命名",
+"在 GTA VI 单人模式中给任何车起你想要的名字。VISE 脚本，每辆车一行文本"
+],
+"Wear the clothes of somebody you knocked out, once.": [
+"伪装",
+"穿上被你击晕的人的衣服，可用一次"
+],
+"A dark-glass speedometer in three styles, with settings in the game.": [
+"DuskDial 车速表",
+"深色玻璃车速表，三种样式，可在游戏中设置"
+],
+"Change the radio volume from the radio wheel.": [
+"音量增强",
+"从电台轮盘调节电台音量"
+],
+"Purchase parts for any vehicle to make them stronger!": [
+"强化车辆部件",
+"为任何载具购买部件，让它更坚固！"
+],
+"Scores your drifts, with more than 35 tricks, combos and career ranks.": [
+"漂移 HUD",
+"为漂移计分，有超过 35 种技巧、连击和职业段位"
+],
+"A MODS tab in the game's own wheel, so you can use other mods' keys with the controller.": [
+"沉浸式模组轮盘",
+"在游戏自带轮盘中加入“模组”标签，用手柄就能触发其他模组的按键"
+],
+"Help injured strays and pets you come across, and bring them to a clinic.": [
+"动物救援 VI",
+"帮助路上遇到的受伤流浪动物和宠物，把它们送到诊所"
+],
+"12 live stations from 7 countries, such as Skyrock and NRJ.": [
+"Valoria 电台",
+"来自 7 个国家的 12 个直播电台，如 Skyrock 和 NRJ"
+],
+"Make the car you drive your own personal vehicle.": [
+"私人载具",
+"把你正在驾驶的车变为自己的私人载具"
+],
+"Force feedback from the car's own tyres, a manual gearbox with paddles, clutch and H-shifter, and gauges.": [
+"方向盘 + 变速箱",
+"来自车辆自身轮胎的力反馈，带拨片、离合和 H 挡的手动变速箱，以及仪表"
+],
+"Trade 25 Vietnamese stocks on your phone, with game money.": [
+"越南股票",
+"在手机上用游戏币交易 25 只越南股票"
+],
+"Switch the camera between your left and right shoulder.": [
+"VI 左肩视角",
+"在左肩和右肩视角之间切换镜头"
+],
+"Rewind up to 15 seconds of story mode, with the sound. A preview version.": [
+"Vice 时光倒流",
+"故事模式最多倒回 15 秒，连声音一起。预览版"
+],
+"GTA VI native subtitle replacement ASI plugin + audio caption bridge (radio/music/NPC/police) with a 12-language in-game settings panel, setup wizard and updater": [
+"GTAVI 原生字幕",
+"GTA VI 原生字幕替换 ASI 插件和音频字幕桥（电台、音乐、NPC、警察），带 12 种语言的游戏内设置面板、安装向导和更新程序"
+],
+"First person when you get into a vehicle, third person when you get out. Made for Tequila.": [
+"自动切换驾驶视角",
+"上车时切换为第一人称，下车时切换为第三人称。为 Tequila 制作"
+],
+"Use guns anywhere and steal any car.": [
+"VISE 经典模式",
+"随处用枪，任何车都能偷"
+],
+"AI Čeština: neoficiální český překlad textů pro GTA 6 | Unofficial Czech translation (cestina) of GTA 6": [
+"AI 捷克语翻译",
+"GTA 6 的非官方捷克语翻译"
+],
+"GTA VI mod to change the skin tone and hair color of Jason and Lucia": [
+"肤色与发色修改",
+"修改杰森和露西亚肤色和发色的 GTA VI 模组"
+],
+"Phone Camera: photo shoots, 14 more selfie faces and the phone camera in vehicles for GTA VI single player (VISE mod)": [
+"GTA VI 手机相机",
+"GTA VI 单人模式的手机相机：拍照、14 种新自拍表情，并可在载具中使用相机（VISE 模组）"
+],
+"Clears the streets of pedestrians, or of pedestrians and traffic.": [
+"RTZ 无 NPC",
+"清空街上的行人，或同时清空行人和车流"
+],
+"Text message leads for GTA VI's collectibles, on the in-game phone (story mode, VISE + phone-kit)": [
+"低语：收藏品线索",
+"通过游戏内手机短信提供 GTA VI 收藏品线索（故事模式，VISE + phone-kit）"
+],
+"Fly 14 real Betaflight FPV Drones, a DJI Mavic 3 & 2 INAV wings in GTA 6 PC. Now in 8 languages with gamepad Stick Modes 1-4, switchless stick arming, 6 OSDs, and MP4 recording.": [
+"LeonidaFPV 真实 Betaflight 穿越机",
+"在 GTA 6 PC 版中飞行 14 架真实 Betaflight FPV 穿越机、一架 DJI Mavic 3 和 2 架 INAV 固定翼。现支持 8 种语言、手柄摇杆模式 1-4、无开关摇杆解锁、6 种 OSD 和 MP4 录制"
+],
+"Smoking, alcohol and drugs with real consequences: tolerance, craving, withdrawal and overdoses, separately for Jason and Lucia.": [
+"恶习",
+"抽烟、喝酒和毒品都有真实后果：耐受、渴求、戒断和过量，杰森和露西亚分别计算"
+],
+"Load a save and your character wears what they wore when you made it.": [
+"沉浸式保留穿着",
+"读档时角色会穿着存档时的衣服"
+],
+"Save a spot and go back to it with one button, car and all.": [
+"快速传送",
+"保存一个地点，按一个键连车一起回去"
+],
+"Change the settings of my mods in the game's pause menu, no more .txt editing.": [
+"附加设置菜单",
+"在游戏暂停菜单中修改作者各模组的设置，不必再编辑 .txt 文件"
+],
+"GTA VI mod: compare the weapon on sale, or in the weapon wheel, with one you own, on the game's own card": [
+"武器对比",
+"GTA VI 模组：在游戏自带卡片上，把出售或武器轮盘中的武器与你拥有的武器比较"
+],
+"Use your own sound file as your car horn.": [
+"自定义喇叭",
+"用自己的声音文件作为汽车喇叭"
+],
+"Put any picture on the in-game phone: a photo you took in the game or a file from your PC.": [
+"手机壁纸",
+"给游戏内手机设置任意图片：游戏中拍的照片或电脑上的文件"
+],
+"A simple in-game menu to control time in GTA VI.": [
+"时间控制",
+"简单的 GTA VI 游戏内时间控制菜单"
+],
+"A giant ship comes in from the sea and attacks the beach.": [
+"海滩入侵",
+"一艘巨舰从海上驶来，攻击海滩"
+],
+"Soaking wet, sweaty, muddy or covered in dye, whenever you like.": [
+"湿身与脏污",
+"随时让角色全身湿透、出汗、沾满泥土或染料"
+],
+"Get paid for your police shifts in LPDFR.": [
+"LPDFR 工资",
+"在 LPDFR 中执勤可以领工资"
+],
+"Sticky bombs for GTA VI story mode, from harmless to a hydrogen bomb: remote detonation, timer, several nukes at once. Never connects to the internet. Needs VISE.": [
+"粘性炸弹",
+"GTA VI 故事模式的粘性炸弹，从无害到氢弹：遥控引爆、定时器，还能同时放多枚核弹。从不联网。需要 VISE"
+],
+"Jason's house in Key Lento, back as a home after the story: repaired, furnished and lived in, for Jason and Lucia.": [
+"Keys 小屋的钥匙（测试版）",
+"剧情结束后，杰森在 Key Lento 的房子重新成为家：已修缮、布置好并有生活气息，杰森和露西亚都能用"
+],
+"Victory Bogdy / VISE icin LSPDFR tarzi polis modu | LSPDFR-style police mod for Victory Bogdy / VISE": [
+"Quetra FR 警察模组（出警、拦车、警犬、语音）",
+"适用于 Victory Bogdy / VISE 的 LSPDFR 风格警察模组"
+],
+"Blow-off and flutter for cars with a turbo or supercharger. Matched to each car, heard from the engine bay, with echo in tunnels. Story mode only.": [
+"涡轮声效：泄压与颤振",
+"为带涡轮或机械增压的汽车加入泄压阀和颤振声。按每辆车匹配，从引擎舱发出，隧道内有回声。仅限故事模式"
+],
+"Turns the KZ-59 rifle into an explosive cannon.": [
+"AGAY47 爆炸步枪",
+"把 KZ-59 步枪变成爆炸炮"
+],
+"Removes the yellow tint, blur and shaking after an adrenaline shot. The adrenaline itself still works.": [
+"去除肾上腺素效果",
+"去除注射肾上腺素后的黄色滤镜、模糊和晃动，肾上腺素本身仍然有效"
+],
+"First-person vehicle audio balance fix for GTA VI. Standalone ASI plugin compatible with VISE. Automatic activation and manual installation.": [
+"Qualy 第一人称车内空间音频修复",
+"修复 GTA VI 第一人称车内音频平衡。独立 ASI 插件，兼容 VISE，自动启用，手动安装"
+],
+"Go limp with a key, steer while you're down and get back up.": [
+"布娃娃控制",
+"按键瘫倒，倒地时可控制方向，再站起来"
+],
+"In-game cash and BuckMe editor (F5 menu) for GTA VI in Vodka Continued. Single player only. portwatch-verify-eefnkeuxdyfk": [
+"现金编辑器",
+"Vodka Continued 中 GTA VI 的游戏内现金和 BuckMe 编辑器（F5 菜单）。仅限单人"
+],
+"Enhanced exhaust audio for GTA VI, featuring deeper bass, metallic high-RPM tones, aggressive pops, dynamic exhaust flames, and customizable sound profiles. Powered by VISE.": [
+"Qualy 排气增强",
+"增强 GTA VI 排气声：更深的低音、高转速金属音、激烈的回火声、动态排气火焰和可自定义的声音配置。基于 VISE"
+],
+"GTA6 Overhaul  ": [
+"Field Kit 大修",
+"GTA6 大修模组"
+],
+"This mod brings the Sandevistan implant from *Cyberpunk: Edgerunners* into **Grand Theft Auto VI**. When activated, the world slows down and reconstructed 3D afterimages trail behind your movement, re": [
+"《赛博朋克：边缘行者》斯安威斯坦",
+"把《赛博朋克：边缘行者》的斯安威斯坦义体带入 GTA VI。启动后世界变慢，你的动作后方会留下重建的 3D 残影"
+],
+"Start in the driver's seat after a Scooter Bros delivery. Free GTA VI story mode mod for VISE.": [
+"直接坐进车内",
+"Scooter Bros 送车后直接从驾驶座开始。免费的 GTA VI 故事模式 VISE 模组"
+],
+"Minimap Blips - Restore Blips to GTA 6 Minimap": [
+"小地图标记",
+"在 GTA 6 小地图上恢复标记点"
+],
+"A CLOTHES tab for the weapon wheel. Toggle every layer, one slot at a time. VISE plugin, 18+.": [
+"衣柜轮盘",
+"武器轮盘中的“服装”标签：逐个部位切换每一层衣物。VISE 插件，18+"
+],
+"Explore the world without violence: no weapons, fights, blood, police chases or missions.": [
+"GTA 6 家庭友好版",
+"没有暴力地探索世界：没有武器、打斗、血腥、警察追捕和任务"
+],
+"Rádio do YouTube Music para GTA VI no PC: toca no carro e se controla pelo celular do jogo, pelo controle ou pelo seu celular": [
+"VITube 电台",
+"GTA VI PC 版的 YouTube Music 电台：在车内播放，可用游戏内手机、手柄或你自己的手机控制"
+],
+"ModMee companion for GTA VI story mode · 在 ModMee 捏好露西亚，导入一次，离线生成可回退的外观补丁。Windows x64 · 简体中文": [
+"露西亚原生版：ModMee 角色导入",
+"GTA VI 故事模式的 ModMee 伴侣：在 ModMee 捏好露西亚，导入一次，离线生成可回退的外观补丁。Windows x64，简体中文"
+],
+"Bolt a steel ramming plow onto your car and launch traffic. 7 shapes, 6 designs, realistic or GTA 5 mode. Press P to toggle. Needs VISE.": [
+"撞击犁",
+"给你的车装上钢制撞击犁，把车流撞飞。7 种形状、6 种设计，真实或 GTA 5 模式。按 P 切换。需要 VISE"
+],
+"Makes Windows Dynamic Lighting keyboards, mice and monitors follow the game.": [
+"ViceLights 动态灯光",
+"让支持 Windows 动态照明的键盘、鼠标和显示器跟随游戏变化"
+],
+"GTA 6 superpowers mod for PC: realistic flight, telekinesis, laser eyes and super speed for Jason and Lucia. Free, single player, runs on VISE.": [
+"超人：真实飞行、念力与激光眼",
+"GTA 6 PC 版超能力模组：杰森和露西亚可真实飞行、使用念力、激光眼和超级速度。免费、单人，运行于 VISE"
+],
+"Free roam as Jason after Honest Abe: no more story missions or story calls, and a penthouse to work towards.": [
+"GTA：世界属于你",
+"完成 Honest Abe 后以杰森自由漫游：不再有剧情任务和剧情来电，还有一套顶层公寓作为目标"
+],
+"Neon idle screen with your stats for GTA VI on PC (VISE mod for larp-more-better)": [
+"挂机画面（显示数据）",
+"GTA VI PC 版霓虹待机画面，显示你的数据（larp-more-better 的 VISE 模组）"
+],
+"A mod for VISE to edit player calories": [
+"卡路里编辑器",
+"编辑玩家卡路里的 VISE 模组"
+],
+"Add your own music into GTA 6 native radio stations and clubs. Fully offline, no streaming service or desktop player. Songs play through the native radio system everywhere the game uses radio, including NPC vehicles, world speakers, and bars/clubs with native timing, labels, and beat/mood markers fo": [
+"扩展电台",
+"把自己的音乐加入 GTA 6 原生电台和俱乐部。完全离线，无需流媒体服务或桌面播放器。歌曲在游戏所有使用电台的地方播放，包括 NPC 载具、世界扬声器和酒吧俱乐部"
+],
+"Quiet kills that nobody sees bring no wanted level. A mod for PengVIn, needs VISE.": [
+"没有目击者",
+"无人看见的安静击杀不会引来通缉。适用于 PengVIn，需要 VISE"
+],
+"Self Auto Drive": [
+"自动驾驶",
+"车辆自动驾驶"
+],
+"Shiftpoint VI 1.0.11 — Driving HUD and Keyboard Controls for GTA 6  Shiftpoint VI adds seven dashboard layouts, four adjustable driving modes and a vehicle guide to GTA 6 Story Mode on Windows. Switch between Slow, Comfort, Normal and Sport using Lef...": [
+"Shiftpoint VI 驾驶 HUD 与键盘操控",
+"为 Windows 上的 GTA 6 故事模式加入七种仪表布局、四种可调驾驶模式和载具指南。可在慢速、舒适、普通和运动模式间切换"
+],
+"Photo shoots with a free camera, alone or with your partner, 14 more faces, and the phone camera in cars and on bikes. Questions? discord.gg/E8ymZpxKNc": [
+"手机相机：拍照与自拍表情",
+"自由镜头拍照，可独自或与搭档合影，新增 14 种表情，并能在汽车和摩托车上使用手机相机"
+],
+"A 200 m grappling hook, a wingsuit and tethers between cars and people.": [
+"抓钩与翼装",
+"200 米抓钩、翼装，以及连接车辆和行人的绳索"
+],
+"Dive without the fear: a small GTA VI story mode mod for people who are afraid of deep water.": [
+"平静之海",
+"安心潜水：为害怕深水的人制作的 GTA VI 故事模式小模组"
+],
+"First-person camera mod for GTA VI, on foot and behind the wheel, with per-weapon camera settings.": [
+"VIewpoint 第一人称",
+"GTA VI 第一人称镜头模组，步行和驾驶均可用，并可为每种武器单独设置镜头"
+],
+"Free camera, speed blur, spinning wheels, a light for your car alone, film looks and cinema bars, right inside GTA VI's own photo studio. One file for the mods folder of Vodka Continued and Vodka Reborn.": [
+"ViceShot 照片工作室",
+"在 GTA VI 自带照片工作室中加入自由镜头、速度模糊、转动的车轮、单独照亮爱车的灯光、胶片风格和电影黑边。只需一个文件，放入 Vodka Continued 或 Vodka Reborn 的 mods 文件夹"
+],
+"Convert all smoke sprites into real simulated physics based smoke that reacts with the entire world.": [
+"VAXIS 烟雾物理模拟",
+"把所有烟雾贴图变为真正的物理模拟烟雾，与整个世界互动"
+],
+"Four add-on cars for GTA VI single player: Supra, RX-7 VeilSide, Lancer Evo and Golf Mk5, with an optional spawn menu": [
+"zVipeer 速度与激情车包",
+"GTA VI 单人模式的四辆新增汽车：Supra、RX-7 VeilSide、Lancer Evo 和高尔夫 Mk5，可选生成菜单"
+],
+"Dedicated multiplayer server, using protocol 42. There is one mode, free roam: players join, up to the server's player limit, and go around the map using the resources the server's owner adds. Each server keeps its own world, characters, balances and…": [
+"ROME VI 专用服务器",
+"使用协议 42 的多人专用服务器。只有自由漫游模式：玩家在人数上限内加入，使用服主添加的资源游玩。每台服务器有自己的世界、角色和余额"
+],
+"Buy 511 businesses and collect the rent on your bank account. In Spanish.": [
+"列奥尼达产业",
+"购买 511 处商铺，租金汇入你的银行账户。西班牙语"
+],
+"Adds your own radio stations to the radio wheel of the game.": [
+"Mikanitt VI 自定义电台",
+"把自己的电台加入游戏的电台轮盘"
+],
+"Flying Cars VI  turns the classic GTA flying cars cheat into a full, configurable arcade flight system for GTA 6 (GTA VI) story mode on PC under Vodka. Reach 60 mph, pull back and the car takes off. It is AbstraktDrey's Vodka edition of  Flying...": [
+"飞行汽车 VI：Vodka 飞行大修",
+"把经典的 GTA 飞车秘籍变为 GTA 6 故事模式完整可调的街机飞行系统：加速到 60 英里/时后拉起即可起飞。还有飞行的 NPC 车流和追逐镜头。AbstraktDrey 的 Vodka 版，需要 Kerosene"
+],
+"A drug empire mod for GTA VI on PC. Start with a phone and a few grams, end up running the city. Single player, free, beta.": [
+"HustleCity 发行版",
+"GTA VI PC 版毒品帝国模组：从一部手机和几克货开始，最终掌控全城。单人、免费、测试版"
+],
+"(WORK IN PROGRESS!) VIbeStation is a mod that adds a shelf of emulators to the games console in the base title's living room. Pick a system, pick one of your own games, and it plays on the in-game television, or full screen, with your controller. No ROM or ISO files are included with this mod. ": [
+"VIbeStation 模拟器游戏机",
+"（开发中）给主角客厅的游戏机加入一排模拟器：选择主机和你自己的游戏，在游戏内电视或全屏上用手柄游玩。模组不包含任何 ROM 或 ISO 文件"
+],
+"GTA VI (PC) refuel mod: take the nozzle, pull the hose, open the fuel flap and fill up at the pump. VISE plugin.": [
+"加油模组",
+"GTA VI PC 版加油模组：拿起油枪、拉出油管、打开油箱盖，在油泵前加油。VISE 插件"
+],
+"Single-player mod menu and trainer: god mode, vehicle spawner, weapons, weather, teleports": [
+"VImenu 修改器",
+"单人模组菜单和修改器：无敌、载具生成、武器、天气和传送"
+],
+"Real-time 15-second world rewind mod for GTA VI (ViceHook)": [
+"Tenet-VI 时间倒流",
+"GTA VI 的实时世界倒流模组，可倒回 15 秒（ViceHook）"
+],
+"GTA VI Auto Skillcheck & Auto-Gym (v2.1.2) — Auto-completes all 18 Gym machines (Strength + Cardio), Meditation, Door Lockpicking, Car Hotwire, Safe Cracking & Key Cloning natively (VISE / LarpMoreBetter .asi)": [
+"GTA6 自动技能检定",
+"GTA VI 自动技能检定与自动健身（v2.1.2）：自动完成全部 18 种健身器械（力量和心肺）、冥想、撬门锁、热线启动汽车、开保险箱和复制钥匙。原生支持 VISE / LarpMoreBetter（.asi）"
+],
+"Faster e-bikes and electric scooter for GTA 6 story mode. A VISE Luau script.": [
+"解除限速：更快的电动自行车和滑板车",
+"GTA 6 故事模式中更快的电动自行车和电动滑板车。VISE Luau 脚本"
+],
+"A custom music player and immersive vehicle audio system for GTA VI on PS5, featuring local MP3 playback, real-time audio effects, dynamic acoustics, subwoofer simulation and NPC reactions.": [
+"Track Menu 音乐菜单",
+"PS5 版 GTA VI 的自定义音乐播放器和沉浸式车载音响系统：本地 MP3 播放、实时音效、动态声学、低音炮模拟和 NPC 反应"
+],
+"Experimental Luau script for VISE that adds heavy GTA IV-style suspension body roll and telemetry overlay to GTA 6 vehicles.": [
+"GTA IV 悬挂实验室（原型 v1.0）：真实车身侧倾",
+"实验性 VISE Luau 脚本：为 GTA 6 载具加入 GTA IV 风格的厚重悬挂侧倾和遥测显示"
+],
+"GTA VI trainer for Tequila native version. Classic version not guaranteed.": [
+"OwlTrainer 修改器",
+"适用于 Tequila 原生版的 GTA VI 修改器，不保证支持经典版"
+],
+"Steal the vehicles GTA VI refuses to give you": [
+"Vol Pay'n'Spray 偷车解锁",
+"偷走 GTA VI 不肯让你拿的载具"
+],
+"See enemies through walls, with the look of the game's own focus mode and without its screen tint. Red is attacking you, yellow is hostile and looking for you. Enemies who are down (dead, knocked out or lying wounded) are not shaded.": [
+"高亮警觉敌人（HAE）",
+"隔墙看到敌人，外观同游戏自带的专注模式，但没有画面滤镜。红色正在攻击你，黄色有敌意并在找你。已倒下的敌人不会标出"
+],
+"GTA VI mod menu for your browser and Flipper Zero. Control your car, player and world from your phone or PC. Story mode.": [
+"agiis 浏览器菜单",
+"可在浏览器和 Flipper Zero 上使用的 GTA VI 模组菜单：用手机或电脑控制车辆、玩家和世界。故事模式"
+],
+"Paws & Found adds a lost pet app to your in-game phone. Pick a request, meet the owner, search the area and bring their dog, cat or chicken back home for a reward.": [
+"寻宠启事",
+"在游戏内手机中加入寻找走失宠物的应用：选择委托、见主人、搜索区域，把狗、猫或鸡带回家领取报酬"
+],
+"GTA 6 / GTA VI 网易云音乐原生 3D 手机 App & 车载电台 Mod（Vodka Continued / ViceHook）— 中文搜索、双语滚动歌词、封面取色渐变、上车自动关原版电台、听歌打卡与一键安装整合包": [
+"网易云音乐手机",
+"GTA 6 / GTA VI 网易云音乐原生 3D 手机 App 和车载电台模组（Vodka Continued / ViceHook）：中文搜索、双语滚动歌词、封面取色渐变、上车自动关原版电台、听歌打卡与一键安装整合包"
+],
+"Wear Lucia's or Jason's hair loose or tied up whenever you want, from the wheel or with one key.": [
+"发型控制",
+"随时用轮盘或一个按键，让露西亚或杰森披发或扎起头发"
+],
+"Up to 31 saved outfits per character instead of 10, and RENAME lets you type any name you want.": [
+"更多已存套装与重命名",
+"每个角色最多可保存 31 套服装（原为 10 套），并可随意重命名"
+],
+"Store more outfits, hats, masks and glasses in your vehicle trunk: you choose how many.": [
+"扩展后备箱套装",
+"在载具后备箱存放更多服装、帽子、面具和眼镜，数量由你决定"
+],
+"Adds the Nissan GT-R R35 Rocket Bunny as a separate vehicle for GTA VI single-player.": [
+"日产 GT-R R35 Rocket Bunny",
+"为 GTA VI 单人模式新增独立载具：日产 GT-R R35 Rocket Bunny"
+],
+"Lucia's makeup no longer wears off when you swim, sweat or fight, and stays on after the sink, the shower and sleeping.": [
+"持久妆容",
+"露西亚的妆容不会再因游泳、出汗或打斗而脱落，洗脸、淋浴和睡觉后也会保留"
+],
+"Land on a twin airship over Vice City, play poker, blackjack and roulette, swim beneath the bridge and visit the rooftop Sky Club.": [
+"Aurelia 天空赌场",
+"降落在罪恶都市上空的双体飞艇，玩扑克、二十一点和轮盘，在桥下游泳，并参观顶层天空俱乐部"
+],
+"Your bought hairstyles, beards and makeup at the safehouse mirror, free. No more \"Current hair is too short\".": [
+"镜前造型",
+"在安全屋镜子前免费使用已购买的发型、胡须和妆容，不再提示“当前头发太短”"
+],
+"46 designs for your guns that you change live, without a trip to the gun shop.": [
+"Vice 枪械涂装",
+"46 种枪械涂装，无需去枪店即可实时更换"
+],
+"A mod menu for GTA VI story mode on PC, running on ViceHook. The menu is available in English, French and Russian.": [
+"Obsidian 模组菜单",
+"GTA VI PC 版故事模式的模组菜单，运行于 ViceHook。菜单支持英语、法语和俄语"
+],
+"WAiNK IT 2.0: hack cars, cameras and cash machines with the game's own WAiNK scanner. GTA VI mod for PengVIn and VISE.": [
+"WAiNK IT 2.0 黑客",
+"用游戏自带的 WAiNK 扫描仪入侵汽车、摄像头和取款机。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"Aimbot, wallhack, ESP, item finder and combat options in one in-game menu (F2). Single-player, controller or keyboard, 12 languages.": [
+"ViceAim 瞄准菜单",
+"自动瞄准、透视、ESP、物品查找和战斗选项集于一个游戏内菜单（F2）。单人，支持手柄或键盘，12 种语言"
+],
+"Ford Mustang Boss 302 add-on car for GTA VI single player, with an optional spawn menu": [
+"福特野马 Boss 302",
+"GTA VI 单人模式新增汽车：福特野马 Boss 302，可选生成菜单"
+],
+"Lowrider Hydraulics available at Lowballers Customs": [
+"Lowballers 液压悬挂：低底盘跳跳车",
+"可在 Lowballers Customs 安装低底盘车液压悬挂"
+],
+"Steady Clock: one pace for GTA VI's game clock, day and night, with a day as long as you want. A ViceHook plugin with a Kerosene page.": [
+"稳定时钟",
+"让 GTA VI 游戏时间昼夜保持同一速度，一天的长度由你决定。ViceHook 插件，带 Kerosene 页面"
+],
+"Disable Slipstream for both player and ai": [
+"禁用尾流（无追赶）",
+"为玩家和 AI 同时禁用尾流"
+],
+"Buy anything with cash or buckme": [
+"现金为王",
+"可以用现金或 BuckMe 购买任何东西"
+],
+"GTA 6 mod, go back 6 seconds with Ringo's watch from Steel Ball Run": [
+"Mandom 倒流六秒",
+"GTA 6 模组：用《飙马野郎》中林戈的手表倒回 6 秒"
+],
+"Press one button and the whole city wants you dead. People fight, drivers aim at you, five stars, a storm, and a timer to beat. For VISE.": [
+"全城公敌",
+"按一个键，全城都想要你的命：行人攻击、司机朝你撞来、五星通缉、暴风雨，还有要打破的计时。适用于 VISE"
+],
+"20 toe polishes, 29 original Blender 3D foot jewels, 34 manicures, 13 signature looks, Boudoir cam & 4K DLSS 5 companion app for Lucia. 100% save-safe.": [
+"Kiffeurs：露西亚美足、29 款 3D 趾环与脚链、美甲和伴侣应用",
+"为露西亚提供 20 种脚趾甲油、29 款原创 Blender 3D 足部饰品、34 种美甲、13 套招牌造型、Boudoir 镜头和 4K DLSS 5 伴侣应用。对存档完全安全"
+],
+"Si for Lucia · 明日方舟：终末地 祀 | Character replacement for GTA VI": [
+"露西亚换为“祀”",
+"《明日方舟：终末地》祀，GTA VI 露西亚角色替换"
+],
+"Turns the GTA VI rental agency into a luxury tuning showroom: 52 customized cars, new ones every visit. Single-player.": [
+"Mansory 租车行",
+"把 GTA VI 的租车行变成豪华改装展厅：52 辆定制车，每次到访都有新车。单人"
+],
+"Character editor for FasterMP servers: face, hair, clothing, tattoos and body shape on a live preview, in 13 languages": [
+"FasterMP 角色编辑器",
+"FasterMP 服务器的角色编辑器：脸型、头发、服装、纹身和体型，实时预览，13 种语言"
+],
+"Hitman-style melee throwing for GTA VI on PC: lock onto the head and throw.": [
+"猎头者 VI",
+"GTA VI PC 版的《杀手》风格近战投掷：锁定头部并投掷"
+],
+"A live stock market, options, and insider-trading mod for offline Grand Theft Auto VI (VISE: C++, Luau)": [
+"Hoodwink 股市",
+"适用于离线 GTA VI 的实时股市、期权和内幕交易模组（VISE：C++、Luau）"
+],
+"VISE plugin. Silences a fixed set of background voice lines.": [
+"安静街道",
+"VISE 插件，静音一组固定的背景语音"
+],
+"Convert The Sims 4 custom clothing into wearable clothes for Jason and Lucia. Windows app with 3D preview, fitting and one-click install.": [
+"CC4VI 转换器",
+"把《模拟人生 4》自定义服装转换成杰森和露西亚可穿的衣服。Windows 应用，带 3D 预览、贴合调整和一键安装"
+],
+"Customize all UI elements in-game and with Luau. Built from the ground up for PC + Keyboard.": [
+"VIUI：PC 原生界面框架与 Luau 主题引擎",
+"可在游戏内和用 Luau 自定义所有界面元素。专为 PC 和键盘从零打造"
+],
+"GTA VI mod: your WLED strip follows the game (sky, speed, health, wanted level and more). For ViceHook and Kerosene.": [
+"WLED 灯带",
+"GTA VI 模组：你的 WLED 灯带跟随游戏变化（天空、速度、生命值、通缉等级等）。适用于 ViceHook 和 Kerosene"
+],
+"Buy a yacht and make it home for Jason and Lucia. Go scuba diving together, cruise to your favorite fishing spot and wake up to a new view of Vice City.": [
+"游艇生活：杰森和露西亚的水上之家",
+"购买一艘游艇，作为杰森和露西亚的家。一起潜水，驶向最爱的钓点，醒来看到罪恶都市的新景色"
+],
+"Real-world weather in GTA VI: a VISE plugin in Rust with a Kerosene menu page. Weather data by Open-Meteo.": [
+"列奥尼达实时天气",
+"把现实天气带进 GTA VI：Rust 编写的 VISE 插件，带 Kerosene 菜单页。天气数据来自 Open-Meteo"
+],
+"La forma más directa de pasar partidas de GTA VI entre Vodka y una PS5 con jailbreak. Move GTA VI saves between Vodka and a jailbroken PS5": [
+"Save Fuga 存档转移",
+"在 Vodka 与已越狱的 PS5 之间转移 GTA VI 存档"
+],
+"Stereoscopic 3D for the story mode of Vice City: AR glasses, 3D TVs and 3D projectors (SBS, half SBS, TAB)": [
+"罪恶都市 3D",
+"罪恶都市故事模式的立体 3D：支持 AR 眼镜、3D 电视和 3D 投影仪（SBS、半宽 SBS、TAB）"
+],
+"Allows you to rest in your car between the hours of 10pm - 4am": [
+"休息站",
+"可在晚上 10 点到凌晨 4 点之间在车里休息"
+],
+"Adjust vehicle lighting and emergency-light patterns in-game, with changes previewed as you play.": [
+"zVipeer 动态灯光",
+"在游戏中调整载具灯光和警灯模式，游玩时即可预览变化"
+],
+"Standalone mod that lets you pick up and carry dismembered peds.": [
+"搬运残缺尸体",
+"独立模组，可以拾起并搬运被肢解的行人"
+],
+"Beta, for VISE. GTA VI mod: spray graffiti anywhere, use your own designs, fight crews over neighborhoods.": [
+"nosee 涂鸦",
+"测试版，适用于 VISE。GTA VI 模组：随处喷涂涂鸦，使用自己的图案，与其他团伙争夺街区"
+],
+"Volkswagen Gol G4 add-on car for GTA VI single player, with an optional spawn menu": [
+"大众 Gol G4",
+"GTA VI 单人模式新增汽车：大众 Gol G4，可选生成菜单"
+],
+"4K photos from GTA VI's Photo Studio on PCs that can't run it in 4K (ViceHook plugin)": [
+"低配也能拍 4K",
+"在无法以 4K 运行游戏的电脑上，也能用 GTA VI 照片工作室拍出 4K 照片（ViceHook 插件）"
+],
+"Vice Physique - a ViceHook body-shape mod for GTA VI, forked from Heavy Weight by sweetbellly (GPL-3.0)": [
+"Vice 体格",
+"GTA VI 的 ViceHook 体型模组，从 sweetbellly 的 Heavy Weight 分支而来（GPL-3.0）"
+],
+"The game's Klose K17 becomes a black Glock 17 Gen 5, with its skins, accessories and optics.": [
+"格洛克 17",
+"游戏中的 Klose K17 变为黑色格洛克 17 Gen 5，并带有皮肤、配件和瞄具"
+],
+"Leonida Police is a police mod for GTA VI on PC that lets you patrol, respond to emergencies, conduct traffic stops, and handle arrests. It includes an inter...": [
+"VIctory Suspect 列奥尼达警察",
+"GTA VI PC 版警察模组：巡逻、处理紧急情况、拦车检查和逮捕嫌犯"
+],
+"Hide and disable the final mission marker in GTA VI story mode, with a persistent optional free-roam toggle and automatic save-reload recovery.": [
+"终章之后",
+"隐藏并禁用 GTA VI 故事模式的最终任务标记，可选永久自由漫游开关，读档后自动恢复"
+],
+"VI Radio Editor - свои MP3 в машинах и игровом мире GTA VI · Custom vehicle and world radio for Windows": [
+"VI 电台编辑器",
+"把自己的 MP3 放进 GTA VI 的汽车和游戏世界。Windows 自定义车载和世界电台"
+],
+"PengVIn mod: explosions and fire light up their surroundings": [
+"爆炸照明",
+"PengVIn 模组：爆炸和火焰会照亮周围环境"
+],
+"Build a 50-car single-player garage locally from your own installations. No game files included.": [
+"FH6 GTA6 车队",
+"从你自己安装的游戏在本地构建 50 辆车的单人车库。不含任何游戏文件"
+],
+"Fly, stop bullets and take down five Agents in a disposable copy of your save. Survive the next minute with the police on your heels.": [
+"Mayhem 六星通缉（ViceHook 和 LMB）",
+"飞行、挡子弹，在存档的一次性副本中击倒五名特工。在警察追捕下撑过下一分钟"
+],
+"Board any nearby vehicle as a passenger in GTA VI (1.0.2.1) — Native PengVIn Linux (.so) & ViceHook/VISE Windows (.asi)": [
+"当乘客",
+"在 GTA VI 1.0.2.1 中以乘客身份坐上附近任何载具。支持 PengVIn Linux 原生（.so）和 ViceHook/VISE Windows（.asi）"
+],
+"Poop. Throw it. Blame the NPCs. A GTA VI story mode mod. (VISE or ViceLoader)": [
+"放屁与便便",
+"拉屎、扔出去、怪 NPC。GTA VI 故事模式模组（VISE 或 ViceLoader）"
+],
+"Summon a broom in story mode. Skim under bridges, dive between towers and pull a full loop above Vice City. Hit the road too hard and you’ll fly off.": [
+"扫帚飞行：骑扫帚飞越罪恶都市",
+"在故事模式中召唤扫帚：掠过桥下、穿梭高楼之间，并在罪恶都市上空翻完整的筋斗。撞地太猛会摔下来"
+],
+"Chase gold in GTA VI story mode. Hold RT + A to blow the engines of other cars, motorcycles and ATVs while yours keeps running. Hold LT and tap A to pause or resume supported challenge timers. VODKA Continued · ViceHook · English & Russian.": [
+"GTA 6 金牌圈速 v1.2.0",
+"在 GTA VI 故事模式中冲击金牌。按住 RT + A 让其他汽车、摩托车和沙滩车的引擎爆掉，自己的不受影响。按住 LT 并点按 A 可暂停或恢复支持的挑战计时。VODKA Continued · ViceHook · 英语和俄语"
+],
+"Volkswagen Constellation add-on truck for GTA VI single player, with an optional spawn menu": [
+"大众 Constellation 卡车",
+"GTA VI 单人模式新增卡车：大众 Constellation，可选生成菜单"
+],
+"GTA VI mod: every attack does another of the game's own melee moves. Offline story mode only": [
+"GTA6 近战招式",
+"GTA VI 模组：每次攻击使出游戏自带的另一种近战招式。仅限离线故事模式"
+],
+"GTA VI mod: aim at people and give them one of fifteen orders. Offline story mode only": [
+"GTA6 持枪命令",
+"GTA VI 模组：用枪指着别人，下达十五种命令之一。仅限离线故事模式"
+],
+"A clean speed ring in mph in the corner of the minimap.  Includes optional speed limit sign.": [
+"无缝车速表",
+"小地图角落的简洁环形车速表，以英里/时显示，可选限速标志"
+],
+"Find and remap supported keyboard and controller bindings across GTA VI mods. Spot conflicts and switch between three profiles.": [
+"The One 游戏内模组按键管理",
+"查找并重新映射 GTA VI 各模组支持的键盘和手柄按键，发现冲突，并可在三个配置间切换"
+],
+"An example Luau plugin for VISE demonstrating how to build custom in-game phone apps.": [
+"VIPhoneApp 手机应用示例",
+"VISE 的 Luau 示例插件，演示如何制作自定义游戏内手机应用"
+],
+"Kentos Editor Studio — open-source map authoring and server-resource export for SixM.": [
+"Kentos 编辑工作室（SixM）",
+"SixM 的开源地图制作和服务器资源导出工具"
+],
+"Holographic AR road-projection GPS navigation HUD mod for GTA VI PC on the Vodka launcher (VISE Luau).": [
+"HoloNav 全息导航 1.1.0",
+"Vodka 启动器上 GTA VI PC 版的全息 AR 路面投影 GPS 导航 HUD 模组（VISE Luau）"
+],
+"El Silbón, the whistling ghost, hunts you at night in GTA VI. Story mode mod. Install ViceHook 0.32+ first.": [
+"El Silbón 吹哨幽灵",
+"吹口哨的幽灵 El Silbón 会在夜里追杀你。GTA VI 故事模式模组，请先安装 ViceHook 0.32+"
+],
+"GTA VI story mode mod: get on a broomstick and fly over Vice City, with a hover sound and YouTube music. For ViceHook and Kerosene. No game files.": [
+"飞天扫帚",
+"GTA VI 故事模式模组：骑上扫帚飞越罪恶都市，有悬浮声和 YouTube 音乐。适用于 ViceHook 和 Kerosene，不含游戏文件"
+],
+"GTA VI mod: a wardrobe for Jason and Lucia with saved outfits, in the IVY menu. Offline story mode only": [
+"GTA6 服装",
+"GTA VI 模组：IVY 菜单中的杰森和露西亚衣柜，可保存套装。仅限离线故事模式"
+],
+"Linux/PengVIn port of Jason's House - A Post-Chapter 1 Safehouse for GTA VI (build 1.0.2.1). Original mod by extralifemike.": [
+"杰森的家安全屋",
+"extralifemike 原作“Jason's House - A Post-Chapter 1 Safehouse”的 Linux/PengVIn 移植版，适用于 GTA VI 1.0.2.1"
+],
+"GTA VI mod: shows the doors and interiors around you and opens them. Test version, not finished. Offline story mode only": [
+"GTA6 室内",
+"GTA VI 模组：显示周围的门和室内空间并打开它们。测试版，尚未完成。仅限离线故事模式"
+],
+"GTA VI mod: save sets of guns with their parts and colors and load them again. Also the IVY menu for the other mods. Offline story mode only": [
+"GTA6 武器配装",
+"GTA VI 模组：保存整套枪械及其配件和颜色，并可再次载入。也包含其他模组使用的 IVY 菜单。仅限离线故事模式"
+],
+"Free GTA 6 police mod (GTA VI story mode): patrol, traffic stops, callouts, chases, evidence and a police career. Vice City Police Department First Response, like LSPDFR for GTA 6.": [
+"VCPDFR 警察模组",
+"免费的 GTA VI 故事模式警察模组：巡逻、拦车、出警、追捕、证据和警察生涯。相当于 GTA 6 版的 LSPDFR"
+],
+"Two e621 apps for the phone in GTA VI's story mode": [
+"KnotStar 手机",
+"GTA VI 故事模式手机中的两个 e621 应用"
+],
+"Claude in your GTA 6 phone: your coding agents text you their questions, you answer from the game": [
+"Angelia：GTA 6 手机里的 AI 助手",
+"GTA 6 手机中的 Claude：你的编程助手会用短信向你提问，你在游戏里回答"
+],
+"A sandbox on GTA VI's start screen: nothing is saved, and your mods load only there. ViceHook plugin, with a setup program. EN / FR": [
+"沙盒模式",
+"在 GTA VI 开始界面加入沙盒：不保存任何内容，模组只在那里加载。ViceHook 插件，带安装程序。英语 / 法语"
+],
+"GTA 4 Car Handling & GPS System in GTA 6": [
+"黑暗粗粝驾驶 VI（GTA 4 操控与语音 GPS）",
+"把 GTA 4 的汽车操控和 GPS 系统带入 GTA 6"
+],
+"Native PS5 lightbar synchronization for WLED strips in GTA VI": [
+"VILED 灯带同步",
+"把 GTA VI 中 PS5 手柄灯条的颜色同步到 WLED 灯带"
+],
+"More App slots yes btw heres my other mod if so you can create apps easier! https://github.com/grosskeks/VIPhoneApp/releases": [
+"更多应用位",
+"提供更多手机应用位。作者的另一个模组 VIPhoneApp 可让你更轻松地制作应用"
+],
+"Your music. Your stations. Your Vice City. Custom radio stations, native audio, commercial breaks and an easy in-game manager for GTA VI.": [
+"VicePulse 你自己的电台",
+"你的音乐，你的电台，你的罪恶都市。GTA VI 自定义电台，带原生音频、广告时段和简单的游戏内管理器"
+],
+"Web swinging, wall running and web fighting for GTA VI, a script mod for VISE": [
+"SpiderVI 蛛丝摆荡",
+"GTA VI 的蛛丝摆荡、飞檐走壁和蛛丝战斗，VISE 脚本模组"
+],
+"A GTA VI single-player mod that places the camera just in front of the player character's eyes, following the animated head instead of using a fixed camera offset.": [
+"VI 第一人称",
+"GTA VI 单人模组：把镜头放在角色眼睛正前方，跟随动画中的头部移动，而不是固定偏移"
+],
+"PCSX2 emulator on Game VI TV": [
+"PPCCSSXX6 模拟器",
+"在 GTA VI 的电视上运行 PCSX2 模拟器"
+],
+"Dynamic 1 Low stutter shield, 3-tier priority density shedding, high-speed streaming guard, storm awareness, and live 60-frame sparkline HUD for GTA VI (1.0.2.1) via VISE.": [
+"自适应 FPS 守护",
+"为 GTA VI 1.0.2.1 动态防止 1% 低帧卡顿：三级密度削减、高速流式加载保护、暴风雨感知，以及实时 60 帧曲线 HUD。需要 VISE"
+],
+"Adjust how far lock-on targeting reaches, and make firefights far more cinematic. Fire from cover, let your character auto-aim at enemies farther out, and steady your spray.": [
+"锁定距离",
+"调整锁定瞄准的距离，让枪战更有电影感：在掩体后射击，自动瞄准更远的敌人，弹道更稳"
+],
+"Gallery 30 · 私人汽车展览馆 — 30 席展位、手机叫车、分期购馆。GTA VI / VISE 共用版 v2.9（VISE 0.9.10 推荐；含活期提额组件）。": [
+"Gallery 30 私人汽车展览馆",
+"30 席展位、手机叫车、分期购馆。GTA VI / VISE 共用版 v2.9（推荐 VISE 0.9.10；含活期提额组件）"
+],
+"GTA VI story mode (1.0.2.1): turns 11 one-car garages into real two-car garages. Installer for larp, VODKA, larp-more-better, VIctory, darner.": [
+"双车位车库",
+"GTA VI 故事模式（1.0.2.1）：把 11 个单车位车库变成真正的双车位车库。提供适用于 larp、VODKA、larp-more-better、VIctory 和 darner 的安装程序"
+],
+"Awesome list of GitHub-hosted GTA VI PC mods, served as a Tequila Marketplace catalog.json": [
+"GTA6 精选模组列表",
+"GitHub 上 GTA VI PC 模组的精选列表，以 Tequila Marketplace 的 catalog.json 提供"
+],
+"GTA6 一键安装 MOD 工具 v1.6.1（Windows 版 v1.6.1 + Linux 版 v1.6.1-Linux）｜安装前冲突预检与写入回滚、模型/角色资源包、Kerosene/WorldSmith 可选、自动识别游戏目录与启动器、ViceHook 前置、存档保护": [
+"GTA6 一键安装 MOD 工具",
+"v1.6.1（Windows 和 Linux）：安装前冲突预检与写入回滚、模型/角色资源包、可选 Kerosene/WorldSmith、自动识别游戏目录与启动器、ViceHook 前置、存档保护"
+],
+"[WIP] Hitman-style disguises: take the clothes off a body and pass for one of them. GTA VI mod for PengVIn and VISE.": [
+"GTA6 卧底",
+"[开发中]《杀手》风格伪装：脱下尸体的衣服冒充他们。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"Sit, lie down, dance or work out anywhere, from the game's own list menu. GTA VI mod for PengVIn and VISE.": [
+"GTA6 动作",
+"随处坐下、躺下、跳舞或锻炼，使用游戏自带列表菜单。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"[WIP] Call the police, an ambulance or the fire department from your phone. GTA VI mod for PengVIn and VISE.": [
+"GTA6 报警电话",
+"[开发中] 用手机呼叫警察、救护车或消防队。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"[WIP] Gang members who survive you, or beat you, remember it and come back. GTA VI mod for PengVIn and VISE.": [
+"GTA6 宿敌",
+"[开发中] 从你手下活下来或打败你的帮派成员会记仇并回来找你。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"[WIP] Pawn shop clerks sell the game's own trading cards, one at a time. GTA VI mod for PengVIn and VISE.": [
+"GTA6 卡牌店",
+"[开发中] 当铺店员出售游戏自带的集换卡，一次一张。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"[WIP] Your car stays damaged until you get it repaired. GTA VI mod for PengVIn and VISE.": [
+"GTA6 持久损伤",
+"[开发中] 车辆在修理前会一直保持损坏。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"Buy from gang members on the street, one product per gang. GTA VI mod for PengVIn and VISE.": [
+"GTA6 街头毒贩",
+"从街上的帮派成员那里购买，每个帮派卖一种货。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"[WIP] Dying or getting arrested costs you the weapons you carry. GTA VI mod for PengVIn and VISE.": [
+"GTA6 丢失武器",
+"[开发中] 死亡或被捕会失去随身武器。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"[WIP] Your character gets hungry over time. Eat a meal, or recover more slowly. GTA VI mod for PengVIn and VISE.": [
+"GTA6 饥饿",
+"[开发中] 角色会逐渐饥饿，要吃饭，否则恢复变慢。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"[WIP] Your fingerprints stay on the bodies you touched. GTA VI mod for PengVIn and VISE.": [
+"GTA6 未了之事",
+"[开发中] 你碰过的尸体上会留下指纹。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"Shoving someone you have grabbed finally has some weight. GTA VI mod for PengVIn and VISE.": [
+"GTA6 擒抱投掷",
+"推开被你抓住的人时终于有了力道。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"[WIP] Going down, getting tackled and giving up no longer cost the same. GTA VI mod for PengVIn and VISE.": [
+"GTA6 被捕",
+"[开发中] 倒下、被扑倒和投降的代价不再相同。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"Build your own gang in GTA VI story mode: crew, headquarters, territories, wars and robberies, run from an app on the phone. English and Portuguese.": [
+"ViceCrew 帮派",
+"在 GTA VI 故事模式中建立自己的帮派：成员、总部、地盘、战争和抢劫，通过手机应用管理。英语和葡萄牙语"
+],
+"Walk up behind someone and take their cash. GTA VI mod for PengVIn and VISE.": [
+"GTA6 扒窃",
+"走到别人身后偷走现金。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"Get pulled over for minor offences: pay the fine, or become wanted. GTA VI mod for PengVIn and VISE.": [
+"GTA6 交通违规",
+"轻微违规会被拦下：缴罚款，否则被通缉。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"[WIP] Pay for a room at the front desk, sleep, heal and save. GTA VI mod for PengVIn and VISE.": [
+"GTA6 汽车旅馆与酒店",
+"[开发中] 在前台付费开房，睡觉、恢复生命并存档。适用于 PengVIn 和 VISE 的 GTA VI 模组"
+],
+"Русский Вайс-Сити — живое русское ИИ-радио для GTA VI (VODKA / Vodka Continued / Tequila / VISE): все плееры Windows, работа в РФ без VPN": [
+"GTA6 鲜活罪恶：俄语电台",
+"GTA VI 的俄语 AI 实时电台（VODKA / Vodka Continued / Tequila / VISE）：支持所有 Windows 播放器，在俄罗斯无需 VPN"
+],
+"Spotify, Apple Music and Deezer on GTA VI's car radio, with your library in the radio menu. VISE plugin.": [
+"GTA VI 流媒体电台",
+"在 GTA VI 车载电台播放 Spotify、Apple Music 和 Deezer，曲库显示在电台菜单中。VISE 插件"
+],
+"Story mode mods for GTA VI: every mod with its code, tests and a GTA-styled design spec": [
+"GTA VI 模组合集",
+"GTA VI 故事模式模组：每个模组都附代码、测试和 GTA 风格的设计说明"
+],
+"Adds Cairo's Nogoum FM 100.6 to the GTA VI radio wheel and plays the live broadcast in your car (VISE mod).": [
+"Nogoum FM 开罗电台",
+"把开罗的 Nogoum FM 100.6 加入 GTA VI 电台轮盘，在车内收听直播（VISE 模组）"
+],
+"Purple mission night, neon or both, all over GTA VI. Uses the game's own lighting, not a filter. VISE plugin.": [
+"GTA VI 罪恶都市氛围",
+"让整个 GTA VI 充满紫色任务之夜、霓虹或两者兼有。使用游戏自身光照而非滤镜。VISE 插件"
+],
+"Cops Control Overhaul (CCO) for GTA VI (VISE) — Traffic stops, random controls, trunk & drug searches, 3D police voices, live speedometer, smart speed limiter & in-game menu.": [
+"警察管控大修",
+"GTA VI 的 Cops Control Overhaul（CCO，VISE）：交通拦检、随机检查、后备箱和毒品搜查、3D 警察语音、实时车速表、智能限速器和游戏内菜单"
+],
+"Volumetric-style exhaust flames for GTA VI, timed to every pop. Three looks, every flame colour, in-game menu (Shift+L). VISE plugin.": [
+"更好的排气火焰",
+"GTA VI 体积感排气火焰，与每次回火同步。三种外观、任意火焰颜色、游戏内菜单（Shift+L）。VISE 插件"
+],
+"Adds refueling and repairing ability for aircrafts at all airports.": [
+"飞机加油与维修",
+"在所有机场为飞机加油和维修"
+],
+"A VISE script mod to made vehicles drive on water.": [
+"Seaway 水上驾驶 VI",
+"让载具在水面行驶的 VISE 脚本模组"
+],
+"High Heels Falling Chance": [
+"高跟鞋摔倒几率",
+"穿高跟鞋时有几率摔倒"
+],
+"KZIOX REAL 3.4 by Kziox  GTA VI that looks like real life. Real light for the whole day, my own small AI that works on the picture while you play, new roads, leather and clothes, and a chest camera that feels like body cam footage. And now it works w...": [
+"KZIOX Real 3.4 写实画面",
+"让 GTA VI 看起来像现实：全天真实光照、作者自制的实时画面小型 AI、新道路、皮革和服装，以及执法记录仪般的胸前镜头"
+],
+"Wildlife Companion  Useful pets for your travels across Leonida. Tame a dog, a pig, or even an alligator and bring them along as a companion. Pets can defend you and carry in-game bags with their contents intact. Give orders from the companion wheel....": [
+"野生伙伴：战斗宠物与携带袋子",
+"驯服狗、猪甚至短吻鳄，带它们一起闯荡列奥尼达。宠物可以保护你，并携带装有物品的袋子，用伙伴轮盘下达命令"
+],
+"Vice Knits adds 536 pairs of socks, stockings, tights and leg warmers for Lucia in GTA 6 Story Mode. The collection ranges from no-show ballet liners and striped crew socks to thigh-high fishnets and waist-high lace tights. The outfits and shoes show...": [
+"Vice Knits 露西亚袜品合集",
+"为 GTA 6 故事模式中的露西亚新增 536 款袜子、长筒袜、连裤袜和腿套，从隐形船袜、条纹运动袜到过膝网袜和高腰蕾丝连裤袜"
+],
+"Ober Eats: Work in Food Delivery for GTA 6  Become an Ober Eats courier: accept orders through the app on your in-game phone, pick up food from real locations around the map, carry it in a thermal backpack and deliver it to customers who react and ta...": [
+"Ober Eats 外卖配送 0.6.1",
+"成为 Ober Eats 骑手：用游戏内手机应用接单，在地图上的真实地点取餐，放进保温背包送到顾客手中，顾客会有不同反应"
+],
+"Undress Everything — Take Off Single Clothing Pieces for GTA 6  A small plugin that removes the game's restrictions on taking off clothing items....Undress Everything — Take Off Single Clothing Pieces for GTA 6  A small plugin that removes the game's restrictions on taking off clothing items. You can now remove almost any piece of clothing: go topless, take off a jacket without wearing anyt...": [
+"脱下任意单件衣物",
+"小型插件，取消游戏对脱下衣物的限制，几乎每件衣服都能单独脱下"
+],
+"Vice City NYE – Midnight Fireworks  It's midnight in Vice City!    I wanted to do something fun for New Year's Eve, so I made my first GTA VI mod: a little New Year's celebration that starts at midnight in real life.   Vice City NYE us...": [
+"罪恶都市跨年：午夜烟花",
+"庆祝新年的 GTA VI 小模组：现实时间午夜时，罪恶都市会放烟花"
+],
+"Enhanced DualSense (previously Enhanced Triggers)  200+ effects for the DualSense in GTA VI: adaptive triggers, haptic feedback and the light bar. Pick one of five presets and play, or change the effects yourself in a menu in the game.  ADAPTIVE TRIG...": [
+"增强 DualSense（原名 Enhanced Triggers）",
+"为 GTA VI 提供 200 多种 DualSense 效果：自适应扳机、触觉反馈和灯条。可选五种预设之一，也可在游戏内菜单自行调整"
+],
+"JoJo Swap is a GTA 6 mod that replaces Jason with Jotaro Kujo and Lucia with DIO Brando from JoJo’s Bizarre Adventure.  The character models and voices are taken from All Star Battle R and Eyes of Heaven. They speak Japanese with English subtitles. O...": [
+"JoJo 角色替换",
+"把杰森换成空条承太郎，把露西亚换成迪奥·布兰度，来自《JoJo 的奇妙冒险》。模型和语音取自《群星之战 R》和《天堂之眼》，日语配音，英文字幕"
+],
+"GTA6VR  brings the single-player of GTA 6 (GTA VI) on PC to OpenXR VR headsets. Its default rendering mode, Enhanced AFW (Alternate Frame Warping), gives nearly flawless stereoscopic 3D. Draw a pistol from either hip, reach over your shoulder for a ...": [
+"GTA6VR：完整 OpenXR VR，带双手、枪套、方向盘和近战",
+"把 GTA VI PC 版单人模式带到 OpenXR VR 头显。默认渲染模式 Enhanced AFW（交替帧扭曲）提供近乎完美的立体 3D。可从两侧腰间拔出手枪，或从肩后取出武器"
+],
+"Realistic Magazines for GTA 6  Introduces realistic weapon magazine reloading. When reloading, the current magazine is discarded along with all remaining rounds inside it. Those rounds are not returned to your reserve ammunition. You threw the magazi...": [
+"真实弹匣",
+"真实的换弹：换弹时丢弃当前弹匣及其中剩余子弹，这些子弹不会回到备用弹药"
+],
+"This mod adapts robin00795's Volumetric Drift Smoke simulation for AMD graphics cards and FSR. The original GTA VI mod inherited its fluid simulation from Volumetric Drift Smoke for Cyberpunk 2077. This edition adapts the DLSS integration for FS...": [
+"体积烟雾大修 AMD v1.0：FSR 烟雾、尘土与旋翼气流",
+"把 robin00795 的 Volumetric Drift Smoke 适配到 AMD 显卡和 FSR，其流体模拟源自《赛博朋克 2077》的同名模组"
+],
+"Diaz Speedometer — Customizable Digital HUD for GTA 6  A digital and customizable speedometer HUD for GTA 6 Story Mode, developed from scratch with a focus on accuracy, lightweight performance and real-time customization.  About the Project:   Diaz S...": [
+"Diaz 车速表：可自定义数字 HUD",
+"GTA 6 故事模式的可自定义数字车速表 HUD，从零开发，注重准确、轻量和实时调整"
+],
+"VIceTubeRadio  is a mod for GTA 6 (GTA VI) PC ports that adds YouTube Music as a real station on the radio wheel. It plays from the car like any other station, and you choose the music with the controller in a panel under the radio wheel, without le...": [
+"VIceTubeRadio：电台轮盘上的 YouTube Music，带手柄面板和手机遥控（测试版）",
+"把 YouTube Music 作为真正的电台加入电台轮盘，像其他电台一样从车内播放，可用手柄在电台轮盘下方的面板选歌"
+],
+"Leonida Cue Native  is a  VISE  plugin that adds Simplified Chinese subtitles to pedestrian dialogue, police speech, radio shows and song lyrics in GTA 6 (GTA VI) on PC. For each category you can choose native game subtitles, native notifications or...": [
+"Leonida Cue：路人对话、警用电台、电台节目和歌词的简体中文字幕",
+"VISE 插件，为 GTA VI PC 版的路人对话、警察语音、电台节目和歌词添加简体中文字幕。每一类都可选择原生字幕、原生通知等显示方式"
+],
+"SpeedForce  is a speedster mod for GTA 6 (GTA VI) on PC: change into Flash, run at up to 500 km/h, slow down the world, run up buildings and over water, walk through doors and fight with lightning. It runs with Larp More Better or VODKA through  Vic...": [
+"SpeedForce 闪电侠：500 公里/时奔跑、慢动作、飞檐走壁、水上奔跑和闪电攻击",
+"变身闪电侠，以最高 500 公里/时奔跑，放慢世界，跑上高楼和水面，穿门而过，用闪电战斗。支持 Larp More Better 或 VODKA，需要 ViceHook 和 VicePeds"
+],
+"Bodycam  makes first person in GTA 6 (GTA VI) story mode look like body camera footage, as in the game Bodycam. It runs on the PC build through  ViceHook  with ViceMenu: part of the effects is drawn by the BodycamLens.asi plugin, the rest is done by...": [
+"Bodycam 执法记录仪第一人称：鱼眼镜头、晃动镜头、武器重量感和人脸框",
+"让 GTA VI 故事模式第一人称看起来像执法记录仪画面，灵感来自游戏《Bodycam》。需要 ViceHook 和 ViceMenu"
+],
+"Vice Custom is a free, open-source GTA VI story save editor for PlayStation 5, Xbox Series X|S, VODKA, VIctory, and Whiplash. It runs natively on Windows, macOS, and Linux, checks your save structure before exporting, automatically keeps pre-edit bac...": [
+"Vice Custom 存档编辑器（PS5、Xbox、Vodka、Victory、Whiplash）",
+"免费开源的 GTA VI 剧情存档编辑器，支持 PS5、Xbox Series X|S、VODKA、VIctory 和 Whiplash。可在 Windows、macOS 和 Linux 上运行，导出前检查存档结构，并自动保留编辑前的备份"
+],
+"Frosted Homes & Storage  is a property mod for story mode in the PC port of GTA 6 (GTA VI), built on VIper: homes to buy, garages for your cars, docks for boats, hangars for planes, furniture, a mod shop and a dashboard, all run from a single app on...": [
+"Frosted 住宅与仓储：34 套住宅、10 座机库，车船飞机车库、家具和手机改装店",
+"基于 VIper 的 GTA VI PC 版故事模式房产模组：可购买住宅、车库、船坞、机库、家具，还有改装店和管理面板，全部通过一个手机应用操作"
+],
+"Soul Swapper lets you give Lucia the head, face, body and skin of other women in the game, and now Jason those of other men. Hair, makeup and clothing are still handled through the game's own salons and shops. The mod expands the game's cus...": [
+"灵魂互换",
+"让露西亚换上游戏中其他女性的头、脸、身体和皮肤，杰森现在也能换上其他男性的。头发、妆容和服装仍使用游戏自带沙龙和商店"
+],
+"Native Keyboard & Mouse Support for GTA 6 (PS5)  This mod adds keyboard and mouse support to GTA 6 on PlayStation 5, bringing the controls closer to the familiar PC experience. It features mouse aiming, integrated keyboard and mouse button prompts, a...": [
+"原生键盘鼠标支持",
+"为 PS5 版 GTA 6 加入键盘和鼠标支持：鼠标瞄准、键鼠按键提示，操作更接近熟悉的 PC 体验"
+],
+"YouRust Radio for GTA 6  This mod adds YouRust to the in-game radio in GTA 6 on PC, allowing you to play your YouTube Music library directly through your vehicle's stereo. Playback is handled by YouRust, a lightweight desktop client written in R...": [
+"YouRust 电台",
+"把 YouRust 加入 GTA 6 PC 版游戏内电台，直接在车载音响播放你的 YouTube Music 曲库。播放由 Rust 编写的轻量桌面客户端 YouRust 负责"
+],
+"OUTLAW Plate Armor is a GTA 6 mod that turns any vehicle with an OUTLAW license plate into a tougher ride for your criminal activities. Once the plate is installed, the vehicle gains increased damage resistance, bulletproof windows and burst-proof ty...": [
+"Outlaw：防弹玻璃、防爆轮胎与加固车身",
+"把任何装上 OUTLAW 车牌的载具变成更坚固的座驾：更高的抗损伤能力、防弹车窗和防爆轮胎"
+],
+"Vehicle Garland is a GTA 6 mod that adds a multicoloured light garland around the exterior outline of your vehicle. Give your ride a festive RGB glow! The mod places numerous coloured light sources along the sides, roof, front and rear of the vehicle...": [
+"车身彩灯",
+"在载具外轮廓装上多彩灯串，为座驾带来节日 RGB 光效。光源分布在两侧、车顶、车头和车尾"
+],
+"Ayla adds 11 speedometers to GTA VI. Pick a default for everyday driving, give your favorite sports car a gauge of its own, and watch the backlighting fade in at dusk. Ayla remembers your choice for every vehicle of the same model.   What's new ...": [
+"Ayla 车速表：昼夜版（仅 VISE）",
+"为 GTA VI 加入 11 款车速表：可设日常默认款，给最爱的跑车单独选一款，背光会在黄昏时渐亮。Ayla 会记住同型号载具的选择"
+],
+"Cavalo Redemption VI v0.8.3 for GTA 6  This mod adds a horse-riding system inspired by Red Dead Redemption 2 to GTA 6. Call your horse, mount up, gallop across the map, or have it follow you on foot. The rider's movements respond to the horse&#0...": [
+"Cavalo Redemption VI 骑马 v0.8.3",
+"受《荒野大镖客：救赎 2》启发的骑马系统：呼唤马匹、上马、在地图上驰骋，或让它跟着你走"
+],
+"Skindicate  is a GTA 6 (GTA VI) mod that puts your own tattoos on Lucia and Jason. PC build 1.0.2.1, single player, running on the  VISE  mod loader.... Skindicate  is a GTA 6 (GTA VI) mod that puts your own tattoos on Lucia and Jason. PC build 1.0.2.1, single player, running on the  VISE  mod loader. Drop a picture into a folder, press T in the game and drag it onto the body.  Features    Any pictu...": [
+"Skindicate：露西亚和杰森的自定义纹身",
+"把你自己的纹身放到露西亚和杰森身上：将图片放入文件夹，在游戏中按 T，再拖到身体上。PC 版 1.0.2.1，单人，需要 VISE"
+],
+"AirPods Pro  is a clothing mod for the PC build of GTA 6 (GTA VI) that replaces the game's in-ear earbuds with Apple AirPods Pro for both Jason and Lucia. Nothing new is added to the stores: you buy or put on the same earbuds as before, and the...": [
+"AirPods Pro：替换杰森和露西亚的耳机",
+"把游戏自带的入耳式耳机替换为 Apple AirPods Pro，两位主角都适用。商店不会新增物品，仍购买或佩戴原来的耳机即可"
+],
+"GTA VI Superpowers Mod with extras (wait system, fast travel, character swap built into the menu with save!) Created by Forest Hue Version 0.5 | GTA VI Story Mode | VODKA | Keyboard & Controller Support   For 0.5  - Lightsaber added, with saber throw...": [
+"GTA 6 超能力：含快速旅行、等待系统和角色选择",
+"GTA VI 超能力模组，菜单内置等待系统、快速旅行和可保存的角色切换。0.5 版新增光剑和光剑投掷。故事模式，VODKA，支持键盘和手柄。作者 Forest Hue"
+],
+"Indonesia Localization (ANWindonesia)  translates GTA 6 (GTA VI) into Indonesian on the PC build 1.0.2.1: menus, buttons, on-screen hints and character dialogue. Since version 1.2.1 the mod is a small open-source Rust loader (about 270 KB) plus an e...": [
+"印尼语本地化（ANWindonesia）：菜单、提示和对话",
+"把 GTA VI PC 版 1.0.2.1 翻译成印尼语：菜单、按钮、屏幕提示和角色对话。自 1.2.1 版起使用小型开源 Rust 加载器"
+],
+"CarSutra: Mod Shop gives you access to parts that are normally unavailable for your chosen vehicle model. Install components from other vehicles, or even put aircraft parts on cars, with a live visual preview as you browse. You pay in-game money for ...": [
+"CarSutra 改装店",
+"使用所选车型通常无法安装的部件：装上其他载具的部件，甚至把飞机部件装到汽车上，浏览时实时预览。用游戏币付款"
+],
+"Outfit Toggle — removing and putting on clothes for GTA 6  This mod lets Jason and Lucia remove and put on individual clothing items right in the middle of gameplay. Items can be removed layer by layer and then put back on in reverse order. Outerwear...": [
+"服装开关：脱下与穿上衣物",
+"让杰森和露西亚在游玩时脱下或穿上单件衣物。可逐层脱下，再按相反顺序穿回"
+],
+"GTAArynax  lets you install a wide variety of mods in just one click. The application combines a mod catalog, installed mod management, and support for both VODKA / LMB / Vodka Continued / Tequila / LARP. Each mod card clearly shows which platforms ...": [
+"ARYNAX 的 GTA 6 模组加载器",
+"一键安装多种模组的应用：模组目录、已装模组管理，支持 VODKA / LMB / Vodka Continued / Tequila / LARP。每张模组卡片都会标明支持的平台"
+],
+"VI Test Robot is a  testing tool for GTA 6 modders . It opens the game, puts a person in front of Jason, aims, shoots, measures the fall, takes photos and moves on to the next one, all by itself. It is designed to be used  together with an AI agent  ...": [
+"RAW 机器人：模组作者测试工具 1.0.4",
+"面向 GTA 6 模组作者的测试工具：自动打开游戏、在杰森面前放置一个人、瞄准、射击、测量倒地过程、拍照，再进行下一项。设计为配合 AI 助手使用"
+],
+"Become the fastest man alive in Vice City!  The Flash  lets you harness the Speedforce, accelerate to incredible speeds, leave detailed 3D lightning trails and use a wide range of superhero abilities. The project is still in development and is built ...": [
+"闪电侠模组（测试版）",
+"成为罪恶都市最快的人！驾驭神速力，加速到惊人速度，留下精细的 3D 闪电轨迹，并使用多种超级英雄能力。仍在开发中"
+],
+"IAMDOOM — Doctor Doom power set for GTA 6  Become Doctor Doom and unleash his magical power across the city! Fly above the streets, destroy enemies with a green energy beam, stop time, crush everything around you with a giant hand, and visit a throne...": [
+"IAMDOOM：毁灭博士能力",
+"成为毁灭博士，在城中释放魔法之力：飞越街道、用绿色能量束消灭敌人、停止时间、用巨手碾碎周围一切，并造访王座厅"
+],
+"HustleCity Complete Edition is a large mod collection for single-player, combining HustleCity with 14 additional mods (15 in the snow version) by different authors under one shared control layout. Build your own criminal empire from nothing: sell dru...": [
+"HustleCity 完整版（模组包）",
+"大型单人模组合集：HustleCity 加上不同作者的 14 个模组（雪景版为 15 个），共用一套按键布局。从零建立你自己的犯罪帝国"
+],
+"SeamlessFPV for GTA 6  SeamlessFPV adds GTA 6's built-in first-person view to the standard camera-switch cycle, just like in GTA 5. You can smoothly switch between third-person camera distances and first-person view using the regular camera butt...": [
+"SeamlessFPV：GTA V 风格镜头切换",
+"像 GTA 5 一样，把 GTA 6 自带的第一人称加入标准镜头切换循环，用平时的镜头键即可平滑切换第三人称距离和第一人称"
+],
+"KZIOX OS 1.5 by Kziox  A new phone inside your GTA VI phone, for story mode. The game's own apps, the apps of your other mods and new ones, on one clean home screen.  NEW IN 1.5: IT WORKS WITH EVERYTHING ELSE NOW - Fixed: the phone stayed the ol...": [
+"KZIOX OS 新手机",
+"GTA VI 手机中的全新手机系统，适用于故事模式：游戏自带应用、其他模组的应用和新应用集中在一个简洁的主屏幕"
+],
+"LEONIDA FILMS (18+) by Kziox, version 1.4.3  Start as a nobody and become Leonida's biggest adult star. Two new phone apps, five studios, twenty co-stars and a full awards night on stage.  ADULTS ONLY. All characters are fictional adults.  NEW I...": [
+"列奥尼达影业：成人明星生涯（18+）",
+"从无名之辈成长为列奥尼达最红的成人明星：两个新手机应用、五家工作室、二十位搭档和完整的颁奖之夜。仅限成年人，所有角色均为虚构成年人"
+],
+"Mark a destination and Joune_GPS guides you there with Turkish voice directions. It only reads your current route and never changes it.  Key Features:   19 Turkish voice lines: turns, forks, roundabout exits, U-turns, rerouting, and arrival.   Speaks...": [
+"土耳其语 GPS 导航",
+"设置目的地后，Joune_GPS 会用土耳其语语音指引你。只读取当前路线，绝不更改。19 条语音：转弯、岔路、环岛出口、掉头、重新规划和到达"
+],
+"AppHole Mod Pack 2.1.5 for GTA 6 PC [Vodka, VISE]  Turn your in-game phone into a mod hub. Install apps through AppHole, queue songs in Leonify, rent a jet, call in an air strike or furnish your latest property. The Windows installer offers 19 option...": [
+"AppHole 模组包 2.1.5",
+"把游戏内手机变成模组中心：通过 AppHole 安装应用，在 Leonify 排队播放歌曲，租飞机、呼叫空袭或布置新房产。Windows 安装程序提供 19 个选项。支持 Vodka、Vodka Continued、LMB、Tequila、Mandy、Anachronic 和 VISE"
+],
+"Leonida Modular is the central control menu for the entire Leonida mod ecosystem. It loads scripts and plugins from other mods and brings their features together in a single interface accessible directly in-game.  Features:   Player — manage characte...": [
+"Leonida Modular 中央菜单 v1.3.2",
+"整个 Leonida 模组生态的中央控制菜单：加载其他模组的脚本和插件，把功能集中到一个游戏内界面"
+],
+"Vice Harbor Butcher is a fan-made GTA 6 mod inspired by Dexter. You play as Jason, a man with a dark hobby and one rule: leave no traces. The mod runs on its own, VISE is not needed since version 1.1.0.  This is pre-alpha 1.1.0: the mechanics are in,...": [
+"罪恶港屠夫：嗜血法医风格（极早期版）",
+"受《嗜血法医》启发的同人 GTA 6 模组。你扮演有黑暗嗜好的杰森，只有一条规则：不留痕迹。自 1.1.0 起独立运行，不需要 VISE"
+],
+"This mod adds natural driver head movement when driving in first person. Instead of a fixed camera locked to the car, the view reacts to corners, braking, acceleration, road bumps, nitrous, and crashes. The idea is inspired by NeckFX from Assetto Cor...": [
+"驾驶员颈部：第一人称头部晃动",
+"第一人称驾驶时加入自然的头部运动：视角会随弯道、刹车、加速、颠簸、氮气和碰撞变化，而不是固定在车上。灵感来自《神力科莎》的 NeckFX"
+],
+"Vehicle Settings and Profile Saving for GTA 6  The program allows you to replace original vehicles while retaining the ability to use the original models. It also lets you adjust the physics of any vehicle, whether original or added through mods. You...": [
+"载具设置与配置保存",
+"可替换原版载具，同时保留使用原模型的能力，并可调整任何原版或模组载具的物理参数"
+],
+"RAW is a physics mod for GTA 6 that  changes only what is really worth changing , and it grows step by step. Right now it covers  headshots and shotguns : after a fatal headshot, the muscles go limp and the body collapses under its own weight, withou...": [
+"RAW：基于真实影像的物理 1.2.3",
+"只改变真正值得改变之处的 GTA 6 物理模组，并逐步扩展。目前涵盖爆头和霰弹枪：致命爆头后肌肉瘫软，身体在自身重量下倒下"
+],
+"A simple script that helps you keep track of speed limits in the game. The concept is inspired by the \"Sorryofficer\" mod, in which police could issue fines for speeding. Since road signs are easy to miss, this script adds a HUD element—a sp...": [
+"限速提示",
+"帮你留意游戏限速的简单脚本，灵感来自警察会开超速罚单的 Sorryofficer 模组。路牌容易错过，所以在 HUD 上显示限速"
+],
+"Rob Sinfrontera National Bank in free roam. The biggest bank in Vice City is now a full heist, with $1,840,000 in marked bills inside, very high security and your partner helping you carry the bags.  This is not one of the 8 banks from Bank Heist Mod...": [
+"Sinfrontera 银行劫案：抢劫罪恶都市最大银行 1.5.2",
+"在自由漫游中抢劫 Sinfrontera 国家银行。罪恶都市最大的银行变成完整劫案：184 万美元带标记钞票、极高安保，搭档会帮你搬钱袋。需要 VISE，适用于 VODKA"
+],
+"A speedometer that sits right on top of the minimap and looks like it belongs there. Nine dials, all with speed, gear, revs, condition and fuel at a glance.  DIALS Classic, Vice, Equalizer, Clockwork, Gear Fan, Drift Ball, Magnetic, Fluorescent and B...": [
+"Ferometer 小地图车速表：转速、挡位与漂移",
+"位于小地图上方、像原生界面一样的车速表。九种表盘，一眼看到车速、挡位、转速、车况和油量"
+],
+"GOOD BOY  is a GTA VI mod that lets you have your own canine companion who will accompany your character while exploring the game world. You can call your dog at any time, send it away, tell it to stay, or ask it to follow you. If you get too far aw...": [
+"GOOD BOY 狗狗伙伴 1.13.1",
+"拥有自己的狗，陪你探索游戏世界。可随时召唤、打发、让它原地等待或跟随你。作者 ekiy"
+],
+"Keep Body Armor Visible for GTA 6  This mod keeps body armor visibly equipped on your character even after its protection drops to zero or after death and hospital respawn. You can also put on, remove, and switch between all four official body armor ...": [
+"防弹衣保持可见",
+"即使护甲耗尽，或死亡后在医院重生，防弹衣仍显示在角色身上。还可穿脱和切换全部四款官方防弹衣"
+],
+"Sentinel Guard 1.1.2    REQUIRES VISE 0.9.10 OR NEWER, 1.2.1 IS BEST   Version 1.1.2 was tested in game on Vodka Continued 1.1.2 with VISE 1.2.1. On VISE 1.2.0 mod apps may be missing from the phone: update to 1.2.1. Other ports and versions are not...": [
+"Sentinel Guard 1.1.2：私人保镖与车队",
+"私人安保和车队模组。需要 VISE 0.9.10 或更新版本，推荐 1.2.1；在 VISE 1.2.0 上手机中可能缺少模组应用"
+],
+"Photo Studio+  is a free mod that removes the movement restrictions of GTA VI's built-in photo mode camera, allowing you to fly freely around the game world and capture screenshots from almost any angle. In the original photo mode, the camera r...": [
+"照片工作室+：照片模式自由镜头",
+"取消 GTA VI 自带照片模式的镜头移动限制，可在游戏世界自由飞行，几乎从任何角度截图"
+],
+"BagCapacityPlus — Massive Stash Bag Capacity for GTA 6  BagCapacityPlus V2 significantly increases the amount of loot you can carry in stash bags in GTA 6. The mod reduces how much bag volume each item uses and raises detected loot stack limits to at...": [
+"BagCapacityPlus 超大袋子容量",
+"大幅增加 GTA 6 藏物袋能携带的战利品：减少每件物品占用的体积，并提高战利品堆叠上限"
+],
+"Vice Rally — GTA 6  This mod adds rally stages to GTA 6 Story Mode. Wait for the lights, hit the throttle when they turn green and shift your own gears along dirt roads while your co-driver calls out upcoming corners that you cannot see yet. This is ...": [
+"ViceRally：拉力赛段、领航员与锦标赛",
+"为 GTA 6 故事模式加入拉力赛段：等待信号灯，绿灯亮起踩下油门，在土路上自己换挡，领航员会报出你还看不见的弯道"
+],
+"This mod adds manual gears for cars, motorcycles and quads. Start the engine by turning the key and listening to the starter, then shift through the gears yourself. The game's standard camera remains unchanged. ViceManual is designed for players...": [
+"Vice 手动挡：钥匙点火的手动变速箱",
+"为汽车、摩托车和四轮摩托加入手动换挡：转动钥匙，听着起动机点火，再自己换挡。游戏标准镜头保持不变"
+],
+"OpenWorld Radio  (VI OpenWorld Radio) is a mod for the GTA 6 (GTA VI) PC build that puts your Spotify playlists on any in-game radio station and adds up to 20 stations of your own. The music plays through the game's own audio, so it sounds like...": [
+"OpenWorld 电台：任意电台播放 Spotify 歌单，另加最多 20 个自建电台",
+"把你的 Spotify 歌单放到任意游戏内电台，并可新增最多 20 个自己的电台。音乐通过游戏自身音频播放。需要 VISE"
+],
+"YuTV lets you watch YouTube, Twitch, Kick, Netflix, movies and local video files, or stream any open Windows window directly onto in-game televisions in GTA 6. Video is rendered straight onto the 3D TV screen at 1920x1080, with real spatial 3D audio ...": [
+"YuTV：在电视上看 YouTube、Twitch 和电影",
+"在 GTA 6 游戏内电视上观看 YouTube、Twitch、Kick、Netflix、电影和本地视频，或投放任意 Windows 窗口。1920x1080 直接显示在 3D 电视屏幕上，带空间音频"
+],
+"Adds Accessories > Bags to Jason and Lucia’s wardrobes: 17 colors plus Default, a rotating 3D preview, and separate saved choices for each protagonist. The selected style applies to newly created loot bags. English and Russian UI.  Tested with VOD...": [
+"自定义行李袋",
+"在杰森和露西亚衣柜的“配饰 > 包”中加入 17 种颜色和默认款，可旋转 3D 预览，两位主角分别保存。所选样式用于新生成的战利品袋。英语和俄语界面"
+],
+"Raphaël Glucksmann — Custom 3D Character Skin (Sucralose, v1.1.0) replaces Jason's head, hair, and outfit in GTA VI PC (1.0.2.1) under Tequila Native, with an all-in-one Windows installer and instant on/off toggle.  Latest Release (v1.1.0):  htt...": [
+"Raphaël Glucksmann 角色皮肤（替换杰森）",
+"在 Tequila Native 上替换杰森的头部、头发和服装，适用于 GTA VI PC 1.0.2.1。带一体化 Windows 安装程序，可即时开关"
+],
+"Stockyard Garage expands the existing Stockyard workshop (Immortal Workshop on the map), bringing compatible tuning parts from 44 shop categories into one place. Customize bodywork, paint, wheels, interior and engine without visiting several shops. T...": [
+"Stockyard 车库",
+"扩展 Stockyard 工坊（地图上的 Immortal Workshop），把 44 类商店的兼容改装部件集中到一处：车身、涂装、轮毂、内饰和引擎"
+],
+"Drop songs in a folder and they become a real station on the GTA VI radio wheel, with its own name and picture. Made for the VODKA, Tequila and VIctory launchers.    Features:    Each music folder is its own station   Next, previous, pause, rewind, f...": [
+"VANTA 电台：车载电台播放自己的音乐",
+"把歌曲放进文件夹，就会成为 GTA VI 电台轮盘上真正的电台，有自己的名称和图片。适用于 VODKA、Tequila 和 VIctory 启动器"
+],
+"Realistic Gun Sounds for GTA 6  This mod replaces the sounds of all weapons in GTA 6 with louder, heavier and more aggressive audio based on real firearm recordings. Fictional weapon and manufacturer names are also replaced with their real-life count...": [
+"真实枪声：动态枪声、枪口烟雾、真实名称与声音追踪",
+"用基于真实枪械录音、更响更厚重的音效替换 GTA 6 所有武器声音，并把虚构的武器和厂商名称换成现实名称"
+],
+"Never got the \"NEW 1010xGROTTI COLLAB\" post on Snapmatic? This mod lets you bring it back and complete the 1010 mural hunt to obtain the Grotti Cheetah. The post appears in Chapter 3 and starts the \"Find 1010's Murals\" activi...": [
+"1010 壁画：修复缺失的 Snapmatic 帖子（Grotti Cheetah）",
+"没收到 Snapmatic 上的“NEW 1010xGROTTI COLLAB”帖子？此模组可把它找回，让你完成 1010 壁画搜集并获得 Grotti Cheetah。帖子出现在第 3 章"
+],
+"This is an unofficial, independently compiled fork of  larp-club-perks v1.0.0 , originally created by  amirhanbarabanov . I am not the original author. The Darner compatibility patch adds persistent diagnostic logging for the native loader while reta...": [
+"俱乐部福利 Darner 版",
+"amirhanbarabanov 的 larp-club-perks v1.0.0 的非官方独立编译分支。Darner 兼容补丁为原生加载器加入持久诊断日志"
+],
+"Buy the Coil Shocker (stun gun) directly from the GTA VI gun shops’ native menu, just like any other weapon, with no trainer or extra mod menu required. The weapon already exists in the game but is not offered in stores; the mod adds it to the native...": [
+"购买 Coil Shocker 电击枪",
+"无需修改器或额外菜单，直接在 GTA VI 枪店的原生菜单购买 Coil Shocker 电击枪。该武器游戏中已有，但商店不出售"
+],
+"A custom third-person camera for cars and bikes.  Get closer, get lower, and take the shot you want. Keitsuna Camera gives you your own camera for cars, quads, and bikes, made for cruising, photos, and videos.     Features:    • Orbit your ride with ...": [
+"简易载具镜头：Keitsuna Labs",
+"汽车、四轮摩托和摩托车的自定义第三人称镜头：更近、更低，适合巡航、拍照和录像"
+],
+"A mod for gta6-ugc-mp servers that gives every car (and quad) a winch at its front and rear. Hook it to a tree, rock, or another vehicle and reel the rope in or out. Motorbikes and bicycles have no winch of their own, though a hook can be attached to...": [
+"绞盘：gta6-ugc-mp 服务器的前后车用绞盘",
+"为 gta6-ugc-mp 服务器上的每辆汽车和四轮摩托装上前后绞盘，可钩住树木、岩石或其他载具，收放绳索"
+],
+"A mod for gta6-ugc-mp servers where soft ground reduces grip and drags at a vehicle, spinning wheels dig it in until it gets stuck, and rain softens the ground further.  Key Features:   Mud, sand, dirt, and grass each have their own grip and drag; wa...": [
+"陷车：gta6-ugc-mp 服务器的软地面与泥地物理",
+"为 gta6-ugc-mp 服务器加入软地面：抓地力降低、车辆受拖拽，空转会越陷越深直到卡住，下雨后地面更软"
+],
+"A native save and load overhaul for GTA VI Story Mode, inspired by Kingdom Come: Deliverance II. Preserves vanilla saves, imports older Save83 records, and requires no additional runtime mods.  Key Features:   83 save slots: 32 story, 30 manual, 20 a...": [
+"救世主烈酒：原生存读档大修",
+"受《天国：拯救 2》启发的 GTA VI 故事模式原生存读档大修。保留原版存档，可导入旧 Save83 记录，无需其他运行模组。83 个存档位：32 个剧情、30 个手动和 20 个自动等"
+],
+"Converts supported GTA 5 PC assets into static GTA 6-format drawables, archetypes, texture pools, and collision files, and turns FiveM downloads into AmericasM resources. The converter works offline and includes no game files, runtime, client, or ser...": [
+"GTA 5 转 GTA 6 资源转换器（离线）",
+"把支持的 GTA 5 PC 资源转换为 GTA 6 格式的静态模型、原型、贴图池和碰撞文件，并把 FiveM 下载转为 AmericasM 资源。离线工作，不含任何游戏文件"
+],
+"MooConvert converts FiveM (GTA V) cars for use on a VI:MP (GTA VI) server. Drop in a single car or a whole pack to get a resource ready for your server. There is nothing to install; MooConvert reads reference data from your copy of GTA VI and does no...": [
+"MooConvert：FiveM（GTA V）转 VI:MP（GTA VI）载具",
+"把 FiveM（GTA V）汽车转换为可在 VI:MP（GTA VI）服务器使用的资源。放入单辆车或整个车包即可，无需安装"
+],
+"GTA IV Handling for GTA VI – Body Roll, Weight & Drift  is a handling modification for GTA 6 that brings vehicle behaviour closer to the driving style of GTA IV. It changes body roll, vehicle weight feel, road grip and drifting behaviour. Wheelspin ...": [
+"GTA 4 操控：侧倾、重量与漂移 v0.4.0",
+"让 GTA 6 的驾驶更接近 GTA IV：改变车身侧倾、车辆重量感、路面抓地力和漂移表现"
+],
+"Wardrobe Fashion  is an F3 wardrobe menu for GTA 6 (GTA VI) on PC: try on clothes, hair, tattoos, jewelry and hats, browse by the game's brands, or turn into anyone in the game. It is a single WardrobeFashion.asi file that needs no other mod: i...": [
+"衣柜时尚：服装、头发、纹身、首饰、90 个品牌并变身任意角色",
+"GTA VI PC 版 F3 衣柜菜单：试穿服装、头发、纹身、首饰和帽子，按游戏品牌浏览，或变成游戏中的任何人。只有一个 WardrobeFashion.asi 文件，不需要其他模组"
+],
+"ONDA is a native Windows x64 (.NET 10 WPF) desktop music player and in-game radio launcher featuring lossless FLAC streaming, offline local files playback and in-game radio with embedded album covers, two-way Spotify and TIDAL sync (likes, playlists,...": [
+"ONDA 音乐播放器与游戏内电台",
+"Windows x64 原生桌面音乐播放器（.NET 10 WPF）和游戏内电台启动器：无损 FLAC 流媒体、离线本地播放、带专辑封面的游戏内电台，以及与 Spotify 和 TIDAL 双向同步"
+],
+"Fly real Hogwarts brooms over Leonida, wield the Elder Wand and cast four powerful spells!    Description  VI Brooms and Spells brings broom flight and magic from Hogwarts Legacy into GTA VI. Ride seven authentic wizarding brooms, perform aerial man...": [
+"VI 扫帚与咒语：《霍格沃茨之遗》联动",
+"骑真正的霍格沃茨扫帚飞越列奥尼达，挥舞老魔杖并施放四种强力咒语！共有七款扫帚，可做空中特技"
+],
+"The best alien invasion mod ever created for GTA!    Description  Leonida. Just another ordinary day — until the sky suddenly grows dark. Flying saucers appear above the city, while a gigantic mothership passes directly overhead. A voice echoes acro...": [
+"外星入侵 第 1 章：入侵",
+"列奥尼达平常的一天，直到天空突然变暗：飞碟出现在城市上空，巨大的母舰从头顶飞过。大型外星入侵模组"
+],
+"SellYourWeapons  lets you make money from the weapons you find in GTA VI. You can now sell unwanted sidearms, long guns and heavy weapons to three fences: Yasmani, Tyrone and Dunk. Payments are made through the BuckMe system. Each fence offers a dif...": [
+"出售武器：卖掉捡到的武器",
+"用在 GTA VI 中捡到的武器赚钱：把不要的手枪、长枪和重武器卖给 Yasmani、Tyrone 和 Dunk 三位销赃人，通过 BuckMe 付款，各自报价不同"
+],
+"Happy Hour  is an in-game phone application for GTA VI that lets you control the time, time progression speed and weather in Leonida. Take out your phone, open Happy Hour and choose the settings you want directly from the phone's screen. You ca...": [
+"欢乐时光：时间控制手机应用",
+"GTA VI 游戏内手机应用，可控制列奥尼达的时间、时间流速和天气，直接在手机屏幕上设置"
+],
+"Subwoofer++ v1.6.3 – Update, Discord Support and New Features  Version 1.6.3 expands Subwoofer++ with Italian language support, in-game Bluetooth++ controls and an improved help system using Discord. The EXE installer has also been updated to support...": [
+"SUBWOOFER++：Schafter S 的 MTX 低音炮 V1.6.3",
+"为 Schafter S 装上低音炮。1.6.3 版新增意大利语、游戏内 Bluetooth++ 控制，以及通过 Discord 的改进帮助系统，并更新了 EXE 安装程序"
+],
+"Four Wheel Motel  lets Jason and Lucia sleep right inside a parked vehicle, just like they would in their own bed. Park wherever you like, press N and choose when to wake up: morning (8 AM), midday (12 PM), evening (6 PM) or midnight (12 AM). Before...": [
+"四轮旅馆：在车里睡觉",
+"杰森和露西亚可以直接在停好的车里睡觉：停在喜欢的地方，按 N，选择早上 8 点、中午 12 点、傍晚 6 点或午夜 12 点醒来"
+],
+"This mod adds GTA VI-style drift cameras: a chase cam that swings out with the slide, and an in-car view that leans into it like Assetto Corsa's NeckFX. It only changes cameras and does not affect car handling. Features:     Drift chase cam , updated...": [
+"ViceDriftCam：漂移追逐镜头与车内视角",
+"加入漂移镜头：随侧滑甩开的追逐镜头，以及像《神力科莎》NeckFX 一样倾入弯道的车内视角。只改变镜头，不影响操控"
+],
+"Walk up to a door, press a button and go inside. OpenClosedDoor is a script mod that gives you a way through the closed doors of the city. Real doors are unlocked and swung open. Doors that lead nowhere get a furnished room, built on the spot to suit...": [
+"打开关着的门",
+"走到门前按键即可进入。脚本模组，让你穿过城市里关着的门：真正的门会解锁打开，通向虚无的门会当场生成带家具的房间"
+],
+"BALLISTIKA replaces GTA VI's gunfire with my own realistic weapon recordings. Every gun gets its own shot and tail.    Features:    A unique sound for each weapon: pistols, revolvers, SMGs, rifles, snipers, shotguns and LMGs   Real outdoor tails...": [
+"BALLISTIKA 真实武器声音",
+"用作者自己录制的真实武器声音替换 GTA VI 枪声。每把枪都有独立的射击声和尾音，包括手枪、左轮、冲锋枪、步枪、狙击枪、霰弹枪和轻机枪"
+],
+"This mod gives Jason a long black leather coat.   Features:    Black leather all over, sleeves included   About 24 cm longer than the game's lab coat, and open at the chest so your shirt shows   Moves like a real coat when you walk, run and driv...": [
+"黑色皮革长风衣",
+"给杰森一件黑色长皮衣：全身皮革含袖子，比游戏的实验袍长约 24 厘米，胸前敞开露出衬衫，走路、跑步和开车时像真外套一样摆动"
+],
+"A role-play mod made in the style and humor of GTA 6. Trust Me Bank adds a new app. Move money out of BuckMe when it hits the limit, earn a little every day, and try to work out who in Messages wants to rob you. Sometimes it is us. Your money is safe...": [
+"相信我银行：手机里的影子银行",
+"GTA 6 风格与幽默的角色扮演模组，新增一个应用：BuckMe 达到上限时把钱转出，每天赚一点利息，并找出短信里谁想抢你的钱"
+],
+"Polish, 29 custom Blender-sculpted 3D toe rings & ankle chains, 34 matching manicures, bare feet, and a floor-level Boudoir camera for Lucia in GTA VI — driven from an in-game drawer (F11) or a second-screen desktop companion app.  ▶  Watch the Offic...": [
+"Kiffeurs v1.1.0：露西亚美足、29 款 3D 趾环与脚链、美甲和伴侣应用",
+"GTA VI 中露西亚的指甲油、29 款 Blender 雕刻的 3D 趾环和脚链、34 种配套美甲、赤脚和低位 Boudoir 镜头，可通过游戏内抽屉菜单（F11）或第二屏桌面应用控制"
+],
+"ViceBox  is a GTA 6 (GTA VI) PC mod that turns the TV in Jason's house into a games console: you can run real PC games on it, such as  GTA: Vice City , DirectX 11 and Unity games, as well as a web browser or ordinary Windows apps. The picture g...": [
+"ViceBox：在杰森的电视上玩《GTA：罪恶都市》等 PC 游戏",
+"把杰森家的电视变成游戏机：可运行真实 PC 游戏，如《GTA：罪恶都市》、DirectX 11 和 Unity 游戏，以及网页浏览器或普通 Windows 应用。需要 VISE"
+],
+"Playtime Calculator  is a Windows app that shows how long you have played each of your GTA 6 (GTA VI) saves, split by Jason and Lucia, with detailed stats about your playthrough. It works with PC build saves; decrypted PS5 saves should open too, but...": [
+"游戏时长计算器：时长、杰森与露西亚统计和存档回顾",
+"Windows 应用，显示每个 GTA VI 存档的游玩时间，按杰森和露西亚分开统计，并提供详细数据。支持 PC 版存档，已解密的 PS5 存档应该也能打开"
+],
+"Plug & Drift!  turns any car in GTA VI into a drift machine, with manual gears, a short nitro boost and a custom speedometer. It works with the game's own cars and with add-on cars.    How it works:  Start a drift with the handbrake (Space), or...": [
+"即插即漂：Keitsuna Labs",
+"把 GTA VI 中任何汽车变成漂移机器：手动挡、短时氮气加速和自定义车速表。支持游戏自带汽车和新增汽车"
+],
+"NFSMeterVI is a lightweight, standalone speedometer for GTA VI, inspired by the tachometer from *Need for Speed* (2015). The plugin appears automatically when you enter a vehicle and disappears when you exit, open the pause menu, or when the screen f...": [
+"NFSMeterVI：《极品飞车》（2015）风格车速表",
+"轻量独立的 GTA VI 车速表，灵感来自《极品飞车》（2015）的转速表。上车时自动出现，下车、打开暂停菜单时消失"
+],
+"Play as Hank from Madness Combat in GTA VI. He is an extra character and replaces nobody.   Features:    His long coat and both bandana tails move with the game's own cloth physics   His red goggle lenses glow   He is as tall as Jason and keeps ...": [
+"《疯狂战斗》Hank",
+"在 GTA VI 中扮演《Madness Combat》的 Hank。他是额外角色，不替换任何人。长外套和头巾尾端有布料物理，红色护目镜会发光"
+],
+"What this does in plain language:  This is an Xbox trigger-feedback setup for GTA VI on VODKA. It is tuned so an Xbox Wireless Controller connected by ordinary Bluetooth can use Windows.Gaming.Input trigger vibration without the official Xbox Wirele...": [
+"蓝牙 Xbox 扳机触感：无需官方接收器（油门、刹车和武器脉冲）",
+"VODKA 上 GTA VI 的 Xbox 扳机反馈方案：经普通蓝牙连接的 Xbox 无线手柄无需官方接收器也能使用扳机震动"
+],
+"ViceWide is a standalone ultrawide, HUD, and camera mod for GTA VI on Larp More Better (LMB 0.8.1 & 0.9.1), featuring byte-signature detection and an in-game D3D12 menu.   Important for LMB 0.9.1 users:    Move dxgi.dll out of your bin folder and int...": [
+"ViceWide v0.4.0：超宽屏、HUD 与视野（LMB 0.8.1 和 0.9.1）",
+"Larp More Better 上的独立超宽屏、HUD 和镜头模组，带字节特征检测和游戏内 D3D12 菜单。LMB 0.9.1 用户请注意作者关于 dxgi.dll 位置的说明"
+],
+"Vice City Save Vault 0.8.9 Preview — a free Windows utility for cloud synchronization, backup and migration of compatible GTA 6 story saves between PCs and runners. No game assets included.  New in 0.8.9:  • Restore a cloud save into an initialized e...": [
+"罪恶都市存档保险库：云同步与本地统计 0.8.9",
+"免费 Windows 工具，在不同电脑和运行器之间云同步、备份和迁移兼容的 GTA 6 剧情存档。不含任何游戏资源"
+],
+"TrunkMaster increases trunk capacity to 200 bags across all six supported trunk tiers. The package includes two editions for different runtime environments: Kerosene K and VISE V. Both editions provide exactly the same functionality and use a fixed c...": [
+"TrunkMaster v1.1.0：固定 200 袋后备箱",
+"把全部六种支持的后备箱等级的容量提高到 200 袋。提供两个功能完全相同的版本：Kerosene K 和 VISE V"
+],
+"EN VIVO  is a streamer life mod for GTA 6 (GTA VI) story mode: build a streaming setup in any house, upgrade your PC and go live. It runs on the 1.0.... EN VIVO  is a streamer life mod for GTA 6 (GTA VI) story mode: build a streaming setup in any house, upgrade your PC and go live. It runs on the 1.0.2.1 PC port through larp-more-better and  VISE  1.0.1. This is an early version: placing the setup, ...": [
+"EN VIVO 主播生活：搭建设备、升级电脑、开始直播",
+"GTA VI 故事模式的主播生活模组：在任何房子里搭建直播设备，升级电脑并开播。适用于 PC 移植版 1.0.2.1 和 larp-more-better，需要 VISE"
+],
+"BluntMenu for GTA 6  BluntMenu is an advanced GTA 6 trainer that expands gameplay with a wide range of customization and control options. Its features cover the player, vehicles, weapons, teleportation, world settings, and entertainment. The menu als...": [
+"BluntMenu 修改器",
+"功能丰富的 GTA 6 修改器，提供大量自定义和控制选项：玩家、载具、武器、传送、世界设置和娱乐功能"
+],
+"This VISE mod turns the Deever Tech DSG from a three-round burst weapon into a fully automatic SMG. Hold the trigger to empty the entire magazine without the annoying pauses between bursts. The mod also rebalances weapon accuracy and replaces the fir...": [
+"DSG 全自动 v2.2",
+"VISE 模组，把 Deever Tech DSG 从三连发武器变为全自动冲锋枪：按住扳机打空弹匣，没有恼人的停顿。还调整了武器精度"
+],
+"VINCØ is a free mod menu, mod loader and Lua platform for story mode. One key (F4) opens a menu with 566 rows for you, your vehicles, your weapons, the people and the world, and a library of ready-made Lua mods you can switch on one by one. This is a...": [
+"VINCØ 1.0 预览 Alpha：模组菜单、加载器与 Lua 模组",
+"免费的故事模式模组菜单、模组加载器和 Lua 平台。按 F4 打开含 566 项的菜单，涵盖你、载具、武器、行人和世界，并有可逐个开启的现成 Lua 模组库"
+],
+"Classic Arsenal brings back the convenience of the classic GTA weapon wheel while preserving GTA VI's existing weapon customization, unique variants, inventory system, and vehicle delivery mechanics.  Rather than being limited to the weapons you...": [
+"经典军火库 + 更好的 Scooter Bros（VISE）",
+"恢复经典 GTA 武器轮盘的便利，同时保留 GTA VI 的武器改装、独特变体、物品栏和送车机制"
+],
+"Diaz Menu (v0.1.0) for GTA 6  Diaz Menu is a lightweight, straightforward and practical mod menu currently in development for GTA 6 Story Mode / Offline Mode. It brings together essential controls for the player, vehicles, weapons, teleportation and ...": [
+"Diaz 菜单（v0.1.1）",
+"开发中的轻量实用 GTA 6 故事模式/离线模组菜单，集中玩家、载具、武器、传送等基本控制"
+],
+"Every kill makes your guns fire faster, up to twice their normal speed. Keep killing to maintain the bonus. Stop, and the effect gradually wears off.  Two Modes:   The modes are mutually exclusive: activating one disables the other. Both key bindings...": [
+"狂暴：家庭友好版 + 可调射速",
+"每次击杀都会让枪射得更快，最高为正常速度的两倍。持续击杀可保持加成，停下后逐渐消退。两种模式互斥，开启一个会关闭另一个"
+],
+"RTZ PolyZones  is an interaction zone editor for GTA 6 (GTA VI) story mode on PC: right in the game you fit a box around an object or draw an area corner by corner, save it, then interact with it through  RTZ Target  and get its coordinates in a Lua...": [
+"RTZ PolyZones：游戏内互动区域编辑器，可导出 Lua 坐标",
+"GTA VI PC 版故事模式的互动区域编辑器：在游戏中给物体套上框，或逐角绘制区域并保存，再通过 RTZ Target 互动，并以 Lua 格式获取坐标。需要 VISE"
+],
+"RTZ Target  brings context-sensitive \"third-eye\" vehicle interactions to GTA 6 (GTA VI) on PC: hold Left Alt, aim at a door, the hood or the trunk, and a small black-and-cyan menu appears with only the actions that fit that part of the car...": [
+"RTZ Target 第三只眼车辆互动：车门、引擎盖、后备箱、座位、砸窗和复制钥匙",
+"为 GTA VI PC 版加入情境式“第三只眼”车辆互动：按住左 Alt 对准车门、引擎盖或后备箱，会出现只含对应操作的小菜单。需要 VISE"
+],
+"GTAMOZA-VI  adds MOZA wheel support to GTA 6 (GTA VI) on PC: force feedback on the wheel base, manual and automatic gearboxes, a clutch, an H-shifter, a handbrake and first-person driving. It is a port of the GTA 5 mod GTA Moza Drive. It comes in tw...": [
+"GTAMOZA-VI：MOZA 方向盘力反馈、手动变速箱和离合",
+"为 GTA VI PC 版加入 MOZA 方向盘支持：基座力反馈、手动和自动变速箱、离合、H 挡、手刹和第一人称驾驶。移植自 GTA 5 模组 GTA Moza Drive，需要 ViceHook"
+],
+"This mod lets you wear Iron Man's armor and use its main abilities. Fly through the air, activate turbo mode, descend or land, fire repulsor shots and a chest laser, launch missiles, and grab and throw opponents. You can put on or remove the arm...": [
+"GTA 6 钢铁侠及其能力",
+"穿上钢铁侠战甲并使用主要能力：飞行、涡轮模式、下降或着陆、掌心炮和胸口激光、发射导弹，以及抓起并投掷对手"
+],
+"Traffic Plow  (开路先锋) is a gameplay mod for single-player GTA 6 (GTA VI) on the PC build: NPC cars that end up in your path get thrown sideways and lifted into the air, while your own car barely loses speed. It is two Luau scripts for  VISE . The ide...": [
+"开路先锋：不改操控，把 NPC 车辆撞出车道",
+"GTA VI PC 版单人玩法模组：挡路的 NPC 车辆会被甩到一旁并抛向空中，而你的车几乎不减速。由两个 VISE Luau 脚本组成"
+],
+"This mod converts four weapons in the GTA VI story mode into fully automatic firearms. The changes are applied in the game's memory and do not modify any game files.   Supported Weapons:    Deever Tech DSG — 3-round burst replaced with full-auto...": [
+"TrueAutoVI：DSG、Heathen、M306 和 M306 TMR 全自动",
+"把 GTA VI 故事模式的四种武器变为全自动。修改在游戏内存中进行，不改动任何游戏文件"
+],
+"Plug in your real FPV radio or a game controller and fly Leonida in acro. This mod adds three FPV drones with realistic flight physics, crashes, and a world that reacts to you. The drone you get in the game has no acro mode, and as an actual FPV pilo...": [
+"FPV 无人机",
+"接上真实的 FPV 遥控器或手柄，在列奥尼达飞 acro。新增三架 FPV 无人机，带真实飞行物理、坠毁和会对你作出反应的世界"
+],
+"Valoria Christmas transforms Vice City into a winter landscape with different snow levels, ranging from light powder to an intense blizzard. You can customize the weather in real time with the built-in Valoria Weather menu without needing Menyoo or R...": [
+"Valoria 圣诞（Valoria Weather）：原生雪景",
+"把罪恶都市变成冬日景观，从薄雪到猛烈暴风雪有多种雪量。可通过内置 Valoria Weather 菜单实时调整天气，无需 Menyoo"
+],
+"This mod adds a 2020 WideBody Dodge Charger SRT with an unmarked slick top setup featuring red and blue emergency lighting, working sirens, and additional lighting along the side skirts, front fenders, and rear quarter panels. It also includes Light ...": [
+"无标识平顶 2020 宽体道奇 Charger SRT Hellcat",
+"新增 2020 款宽体道奇 Charger SRT 无标识警车：红蓝警灯、可用警笛，侧裙、前翼子板和后侧围也有附加灯光"
+],
+"ViceWide  is an ultrawide and camera mod for the GTA 6 (GTA VI) PC build running on the Larp MB (LMB) runner. It fits the resolution and aspect ratio to 21:9 and 32:9 monitors, and its in-game D3D12 menu (F12 key) gives you sliders for field of view...": [
+"ViceWide：F12 菜单中的超宽屏、视野滑块和车内镜头高度",
+"Larp MB（LMB）运行器上 GTA VI PC 版的超宽屏和镜头模组：适配 21:9 和 32:9 显示器，游戏内 D3D12 菜单（F12）可用滑块调整视野等"
+],
+"HustleCity turns Vice City into a place where you can build your own drug empire from nothing. Start with a phone and a few grams, then work your way up to running the entire city. Single-player only.  Features:   Sell to customers who text you, eith...": [
+"HustleCity：毒品帝国（测试版）",
+"在罪恶都市从零建立自己的毒品帝国：从一部手机和几克货开始，逐步掌控全城。仅限单人"
+],
+"Finders Keepers lets you keep found hats and glasses on saved outfits and synchronizes them between Jason and Lucia. In the vanilla game, an outfit saved with a found hat may load with a different hat from your wardrobe, especially after switching ch...": [
+"拾者得之",
+"让捡到的帽子和眼镜保留在已存套装上，并在杰森和露西亚之间同步。原版中，用捡来的帽子保存的套装读取后可能换成衣柜里的另一顶"
+],
+"Propeller Hat  gives Jason and Lucia a propeller beanie in GTA 6 (GTA VI): it replaces Jason's Tall Beanie and Lucia's Rib Knit Beanie with a propeller hat whose propeller spins freely as they move. It is a story-mode mod for the PC build ...": [
+"螺旋桨帽：为杰森和露西亚准备的可转动螺旋桨帽",
+"用螺旋桨帽替换杰森的 Tall Beanie 和露西亚的 Rib Knit Beanie，移动时螺旋桨会自由转动。故事模式模组，需要 VISE"
+],
+"What it does:  HuntPristine is a quality-preserving hunting plugin for GTA VI 1.0.2.1 / VODKA + ViceHook. It does not increase prey, spawn prey, or modify health. Instead, after the player deals actual damage, it constrains the legal candidate quali...": [
+"完美狩猎：保持猎物品质",
+"适用于 GTA VI 1.0.2.1 / VODKA + ViceHook 的狩猎插件，保持猎物品质。不会增加或生成猎物，也不修改生命值"
+],
+"zVipeer's Emergency Menu  is a menu for GTA 6 (GTA VI) with every police, sheriff, fire, ambulance and rescue vehicle of the game, sorted by department and labelled. 293 setups of 50 vehicles for 43 services: pick a department, pick a vehicle, ...": [
+"zVipeer 应急菜单：按部门生成 293 种警车、消防、急救和救援配置",
+"包含游戏中所有警察、警长、消防、急救和救援载具的菜单，按部门分类并标注。43 个部门、50 种载具、293 种配置。需要 ScriptHook VI"
+],
+"Become a CEO in Leonida. Buy an office and up to five warehouses through the SecuroServ app on your phone, source special cargo in 13 different missions, and sell it by truck, plane, or boat. Watch your back: rivals chase every sale in two waves and ...": [
+"金融与重罪",
+"在列奥尼达当上 CEO：用手机上的 SecuroServ 应用购买办公室和最多五个仓库，通过 13 种任务进货，再用卡车、飞机或船出售。小心，对手会分两波追击每次销售"
+],
+"This mod will give you dynamic blood pooling that are physics based. Pools will react to slopes, collide with obstacles. Bullet wounds will bleed and drip down.   Installation and usage:      Requires Vice to be installed. (found under mods section i...": [
+"VX 物理血液模组",
+"基于物理的动态血泊：会随坡度流动并与障碍物碰撞，弹孔会流血滴落"
+],
+"Created by  2nr8 .Lets you choose where the game's built-in Aim Assist locks onto enemies:  Head ,  Elbows ,  Legs , or the default  Body .It uses the game's own Aim Assist system, so there is no separate aimbot, no mouse or camera conflict...": [
+"锁定头部辅助瞄准",
+"选择游戏自带辅助瞄准锁定敌人的部位：头部、手肘、腿部或默认的身体。使用游戏自身系统，没有单独的自动瞄准，也没有鼠标或镜头冲突。作者 2nr8"
+],
+"RTZ QuickCMD  is a slash-command console for GTA 6 (GTA VI) built into the VISE trainer: instead of scrolling through menus you press  T , type a command such as /weather rain or /fix and press Enter. QuickCMD is not a separate plugin: the author pa...": [
+"RTZ QuickCMD：VISE 修改器的斜杠命令控制台",
+"内置于 VISE 修改器的斜杠命令控制台：无需翻菜单，按 T 输入 /weather rain 或 /fix 等命令并回车。不是独立插件"
+],
+"Ever wanted to sit by the ocean, enjoy the sunset or simply wait until the next morning without having to return to a safehouse? Now you can do it during normal gameplay.   Immersive Waiting  expands GTA VI's native resting mechanic with the abi...": [
+"沉浸式等待：1 到 24 小时",
+"想坐在海边看日落，或等到第二天早上而不回安全屋？此模组扩展 GTA VI 的原生休息机制，可在正常游玩时等待 1 到 24 小时"
+],
+"Ayla adds 14,798 spots in 75 categories to the game's map and minimap: collectibles, easter eggs, safes, shops, unique vehicles, stunt jumps, and more. No browser or second screen is needed.   What's new in 0.11.4:   - Sync with the game: c...": [
+"Ayla 互动地图（仅 VISE）",
+"在游戏地图和小地图上加入 75 类共 14,798 个地点：收藏品、彩蛋、保险箱、商店、独特载具、特技跳跃等。无需浏览器或第二屏幕"
+],
+"Lucia’s Nylon Mod  is a GTA 6 modification that lets you customize the appearance of Lucia’s nylon stockings and tights. It replaces the fishnet texture with sheer nylon and also supports lace-top thigh-highs. An in-game menu provides presets and op...": [
+"露西亚丝袜模组",
+"自定义露西亚长筒袜和连裤袜的外观：用透明尼龙替换网袜贴图，也支持蕾丝边过膝袜。游戏内菜单提供预设和选项"
+],
+"POSEIDON MENU is a comprehensive trainer for GTA VI single-player Story Mode, featuring its own on-screen menu. It brings character options, weapons, vehicles, teleportation and world controls together in one interface. The mod supports both keyboard...": [
+"POSEIDON 菜单：GTA 6 全能修改器",
+"GTA VI 单人故事模式的全面修改器，自带屏幕菜单：角色选项、武器、载具、传送和世界控制集于一体"
+],
+"Trevor returns to Vice City!  This mod allows you to replace Jason's appearance with Trevor Philips from GTA V using the VicePeds character replacement framework. The complete Trevor character model has been brought into GTA VI, including his o...": [
+"崔佛·菲利普斯：在 GTA 6 中扮演崔佛",
+"崔佛重返罪恶都市！通过 VicePeds 角色替换框架，把杰森的外观换成 GTA V 的崔佛·菲利普斯，包含完整角色模型"
+],
+"Build and run your own trucking company in GTA 6. Start with a rented office, haul freight across the map, hire drivers and grow until you become the King of the Road.   New in 0.9.4:    Language is easier to find: the Idioma (Language) line is now o...": [
+"卡车公司 0.9.4（官方）：经营自己的货运生意",
+"在 GTA 6 中创办并经营货运公司：从租来的办公室起步，在地图各处运货，雇用司机并不断壮大，直到成为公路之王"
+],
+"Chapter 1 Forever lets you stay in Chapter 1 of GTA VI story mode and live in Jason's house in Key Lento while using features normally locked until much later in the story. It also comes with the optional VC Network: The Vice City Phone Overhaul...": [
+"永远的第 1 章：留在第 1 章并解锁内容",
+"留在 GTA VI 故事模式第 1 章，住在杰森位于 Key Lento 的家，同时使用通常很晚才解锁的功能。附带可选的 VC Network 手机大修"
+],
+"Revolt Bank App is a separate banking application for GTA VI, accessible directly through the in-game smartphone. It provides additional financial features alongside the existing BuckMe banking system, allowing you to keep money in an independent acc...": [
+"Revolt 银行应用 V1：高级银行与储蓄",
+"GTA VI 的独立银行应用，可在游戏内智能手机直接使用。在现有 BuckMe 之外提供更多理财功能，可把钱存入独立账户"
+],
+"Leonida FM adds an extra station to the GTA VI radio wheel that plays your own music files. None of the stock radio stations are replaced.  Key Features:   A full station on the radio wheel with its own name and logo.   Displays the track title and a...": [
+"Leonida FM：自定义音乐的专属电台",
+"在 GTA VI 电台轮盘中新增一个播放你自己音乐文件的电台，不替换任何原版电台。有自己的名称和标志，并显示曲目标题"
+],
+"Grand Bird Watch is a mod for GTA VI Story Mode focused on observing wild birds. The Common Kingfisher is the first species featured in the project. The other birds shown on the poster are part of the project's artwork and are not currently incl...": [
+"观鸟大行动：GTA 6 野鸟",
+"专注于观察野鸟的 GTA VI 故事模式模组。首个登场的是普通翠鸟；海报上的其他鸟只是宣传画，目前尚未加入"
+],
+"All Businesses Close at Night makes the daily routine of commercial locations in GTA VI more realistic. Mapped shops and businesses, including banks, close overnight: their entrance doors are locked, nearby shop NPCs disappear, and interior lights ar...": [
+"夜间全部打烊",
+"让 GTA VI 商业场所的作息更真实：地图上的商店和银行等夜间关门，大门上锁，附近店员消失，室内灯光熄灭"
+],
+"More Photos expands the standard camera functionality in GTA VI, allowing you to store up to  63 photos for Jason and another 63 for Lucia  in the game's own Gallery. The original limit is only 32 pictures per character. No additional applicatio...": [
+"更多照片 0.4.1（测试版）：提高照片上限",
+"扩展 GTA VI 相机功能，杰森和露西亚各可在游戏相册中保存最多 63 张照片，原上限为每人 32 张。无需额外应用"
+],
+"Better Speedometer replaces Kerosene’s basic speed display with a complete racing dashboard. It shows your current gear, engine RPM and redline, giving you more detailed information while driving. Five visual themes are available: Gran Turismo, Cyber...": [
+"更好的车速表",
+"用完整的赛车仪表替换 Kerosene 的简单车速显示：当前挡位、引擎转速和红线。五种视觉主题可选"
+],
+"Quit Freaking Out adjusts pedestrian behavior in GTA VI, making reactions to nearby traffic less exaggerated. In the base game, pedestrians may suddenly dive or jump out of the way when a vehicle passes too close. This mod temporarily disables that s...": [
+"别再大惊小怪：更冷静的行人反应",
+"减弱 GTA VI 行人对附近车辆的夸张反应。原版中车辆靠得太近时行人会突然扑开或跳开，此模组会暂时关闭这种反应"
+],
+"Turn the Vapid Stanier ’55 into a classic city taxi with this dedicated customization kit. It can be purchased at  Lowballers Customs  under  Pro Builds → Full Kits . The  Taxi  kit is the fourth available option and costs $3,670. It features traditi...": [
+"’55 Stanier 出租车套件",
+"把 Vapid Stanier ’55 变成经典城市出租车。在 Lowballers Customs 的 Pro Builds → Full Kits 购买，出租车套件是第四项，价格 3,670 美元"
+],
+"Fair Profile is a GTA VI mod that makes the Criminal Profile system fairer for Jason and Lucia. Not every encounter with a pedestrian will now result in a reputation penalty. If the victim survives after being hit, struck or shot, the incident does n...": [
+"公平档案：击晕、告密者和骑车人不再影响犯罪档案",
+"让 GTA VI 的犯罪档案系统对杰森和露西亚更公平：如果受害者被撞、被打或中枪后仍存活，就不会扣声望"
+],
+"Timerandplayerstats  is a lightweight playtime tracker and session HUD for GTA VI story mode running under  VODKA  with  ViceHook . It adds a compact top-right badge with a live session clock and lifetime play count, plus an expandable panel with de...": [
+"游戏时长与玩家统计",
+"VODKA 和 ViceHook 上 GTA VI 故事模式的轻量时长追踪和会话 HUD：右上角小徽标显示实时会话时钟和总游玩次数，另有可展开面板"
+],
+"Crash for Cash turns getting run over into a way to make money. Go on shift, get hit by moving traffic, and let your shady lawyer Lou Pole bill the driver. The harder the impact and the longer the combo, the bigger the payout. All earnings go directl...": [
+"碰瓷赚钱",
+"把被车撞变成赚钱方式：上班，被行驶的车撞，让黑心律师 Lou Pole 向司机索赔。撞得越狠、连击越长，报酬越高"
+],
+"Hax0rs MW2 Weapon Wraps features nine original weapon finishes inspired by the camouflage designs from Call of Duty: Modern Warfare 2. All wraps are available in GTA VI Story Mode and can be accessed through the cosmetic customization menu at any Amm...": [
+"Hax0rs MW2 枪械涂装：9 种迷彩",
+"九种原创武器涂装，灵感来自《使命召唤：现代战争 2》的迷彩。可在 GTA VI 故事模式的任何枪店外观菜单中使用"
+],
+"Phantom Menu is a free modification menu for GTA VI Story Mode, version 1.0.2.1, running through VODKA. It is designed exclusively for single-player use. Created by TH-Scripts, the project is a restyled version of VISE 0.7.1 by letilav0. Most of the ...": [
+"Phantom 菜单 v3.2",
+"GTA VI 1.0.2.1 故事模式的免费模组菜单，在 VODKA 上运行，仅限单人。由 TH-Scripts 制作，是 letilav0 的 VISE 0.7.1 的换肤版"
+],
+"SpicyNPC – Meet, befriend and hang out with the people of Vice City   Talk to pedestrians, build relationships and turn strangers into friends. SpicyNPC uses only the game’s own interface: no overlay and no mod menu. It looks native and works at any...": [
+"SpicyNPC 社交模组（18+）",
+"结识罪恶都市的路人，与他们成为朋友并一起消磨时间：和行人交谈、建立关系。只使用游戏自带界面，没有叠加层或模组菜单。含成人内容"
+],
+"Sleep Anywhere 1.2 lets you lie down and sleep right where you stand in GTA VI without driving home to a bed. Tap N twice while standing still, pick when to wake up and restore your health, though you might wake up with company taking part of your ca...": [
+"随处睡觉：席地而睡、跳过时间和被抢",
+"在 GTA VI 中原地躺下睡觉，无需开车回家。站定后双击 N，选择醒来时间并恢复生命，不过醒来时可能有人正在拿走你的部分现金"
+],
+"Improvements and fixes for VODKA first person view on F7 in GTA VI with no menu, no settings, and no extra keys. It stores view preferences separately for on foot and vehicles, accelerates body turning to match the camera, and resolves two VODKA firs...": [
+"VODKA 第一人称增强：视角记忆、快速转身和 F7 修复",
+"改进并修复 GTA VI 中 VODKA 的 F7 第一人称，无菜单、无设置、无额外按键：分别记住步行和驾驶的视角，加快身体转向以跟上镜头，并修复两个问题"
+],
+"The  Working Campers  modification turns campers in GTA 6 into полноценные mobile homes. You can now open motorhome doors, enter the interior, sleep in a bed and even get out from behind the steering wheel without leaving the vehicle. Once the camper...": [
+"房车：在露营车里睡觉、休息和生活",
+"把 GTA 6 的露营车变成真正的移动住宅：打开房车门进入内部，在床上睡觉，还能离开驾驶座而不下车"
+],
+"Quick Arsenal is a weapon menu styled like the game own weapon wheel that lets you swap gear without visiting your trunk or clicking manually through every weapon. It is not a trainer and does not give you any weapons, attachments, or items that you ...": [
+"快速军火库：武器菜单与已存配装",
+"与游戏武器轮盘风格一致的武器菜单，无需去后备箱或逐个翻找即可更换装备。不是修改器，不会给你尚未拥有的武器、配件或物品"
+],
+"BBC Mods  is a collection of modifications and a universal mod loader for GTA 6, designed to work with the compatible LARP and VODKA environments.  Its main feature is a dedicated  Mod Settings  menu integrated directly into the game's pause me...": [
+"BBC Mods：通用模组加载器，含设置、电台等功能",
+"GTA 6 模组合集和通用模组加载器，适用于兼容的 LARP 和 VODKA 环境。主要功能是直接集成到暂停菜单的“模组设置”"
+],
+"VISF (VI Sex Framework)  is an adult mod for the GTA 6 (GTA VI) PC build under VODKA and LARP: paired intimate scenes, phone dating, escorts and revealing outfits. The mod is a work in progress (WIP). Features     196 pair and trio animations  in 25...": [
+"VISF 成人框架（18+）",
+"VODKA 和 LARP 上 GTA VI PC 版的成人模组：亲密场景、手机约会和暴露服装。开发中"
+],
+"GTA 6 Save Forge  is a Windows command-line tool built on top of the  Save Garage  editor that edits GTA 6 (GTA VI) saves and sends them to the Xbox cloud. The save work itself (reading, checking, backups, writing and sending) is done by Save Garage...": [
+"Save Forge：通过 Save Garage 编辑服装、外观和 Xbox 存档",
+"基于 Save Garage 编辑器的 Windows 命令行工具，可编辑 GTA VI 存档并发送到 Xbox 云端。读取、检查、备份、写入和发送均由 Save Garage 完成"
+],
+"JasonPiss  is a small comedy .asi mod for GTA 6 (GTA VI) story mode on the PC build: Jason can relieve himself anywhere in Leonida, and bystanders and police react. The mod has no UI and runs through ViceHook ( ViceHook ). Features    Uses the game&...": [
+"JasonPiss：随地小便，NPC 和警察会有反应",
+"小型搞笑 .asi 模组：杰森可以在列奥尼达任何地方小便，路人和警察会作出反应。没有界面，通过 ViceHook 运行"
 ]
 }

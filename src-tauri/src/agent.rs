@@ -98,7 +98,7 @@ const TOOLS: &[Tool] = &[
     Tool {
         name: "install_mod",
         about: "Install a mod into the current runner, with the same checks, virus scan, backups and undo as Palm's Install button. Give uid to download it, file for a mod file on this PC, or both when the user downloaded a listed mod by hand. Refuses while the game runs and never installs past a conflict.",
-        args: r#"{"type":"object","properties":{"uid":{"type":"string"},"version":{"type":"string","description":"A release tag from mod_details; the newest when left out"},"file":{"type":"string","description":"Full path of a mod file (zip, rar, 7z, asi, dll, luau, rpf) on this PC"},"accept_warnings":{"type":"boolean","default":false,"description":"Only after the user has read the warnings and still wants the mod"}}}"#,
+        args: r#"{"type":"object","properties":{"uid":{"type":"string"},"version":{"type":"string","description":"A release tag from mod_details; the newest when left out"},"release_file":{"type":"string","description":"Which file of that version to install, by its name in mod_details; only together with version"},"file":{"type":"string","description":"Full path of a mod file (zip, rar, 7z, asi, dll, luau, rpf) on this PC"},"accept_warnings":{"type":"boolean","default":false,"description":"Only after the user has read the warnings and still wants the mod"}}}"#,
         change: true,
         run: |s, a| Box::pin(install(s, a)),
     },
@@ -414,7 +414,13 @@ async fn install(s: &App, a: Value) -> Result<Value> {
         (None, Some(path)) => From::File(path),
         (Some(uid), None) => {
             let m = known(s, &uid).await?;
-            let started = app::download_now(s, uid, arg(&a, "version").ok(), None).await.map_err(|e| anyhow!(e))?;
+            let started = app::download_now(s, uid, arg(&a, "version").ok(), arg(&a, "release_file").ok()).await.map_err(|e| anyhow!(e))?;
+            if !started.choices.is_empty() {
+                return Ok(json!({
+                    "installed": false, "version": started.tag, "files": started.choices.iter().map(|f| json!({ "name": f.name, "size": f.size })).collect::<Vec<_>>(),
+                    "next": "This release holds several versions of the mod. Ask the user which one they want, then call install_mod with uid, this version and release_file set to its name.",
+                }));
+            }
             let Some(id) = started.id else {
                 return Ok(json!({
                     "installed": false, "page": m.page, "why": started.manual,

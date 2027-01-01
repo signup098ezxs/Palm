@@ -12,7 +12,7 @@ import { KeyClash } from "./Loaders";
 import { Share } from "./Share";
 import { Transfer } from "./Transfer";
 import { en, t, tn, tr } from "../i18n";
-import { said } from "../modtext";
+import { named, said } from "../modtext";
 
 const NEEDS: Record<string, string> = { vise: "VISE", vicehook: "ViceHook", "scripthook-vi": "ScriptHook VI" };
 const SORTS: Record<string, string> = { name: en("Name"), changed: en("Last changed"), type: en("Type of mod"), attention: en("Problems first") };
@@ -184,7 +184,7 @@ function Tile({ mod, update, onOpen }: { mod: Installed; update: boolean; onOpen
         </div>
         <h3>
           <button type="button" title={r.info.name} onClick={onOpen}>
-            {said(r.info).name}
+            {named(r.info)}
           </button>
         </h3>
         <small className="author" title={about(mod)}>
@@ -232,7 +232,7 @@ function Row({ mod }: { mod: Installed }) {
           <Art mod={r.info} size="row" />
         </button>
         <div className="who">
-          <b>{said(r.info).name}</b>
+          <b>{named(r.info)}</b>
           <small>{more.filter(Boolean).join(" · ")}</small>
           {note && <small className="mine">{note}</small>}
         </div>
@@ -449,7 +449,7 @@ function Panel({ mod, onClose }: { mod: Installed; onClose: () => void }) {
     <Modal
       side
       glass
-      title={said(r.info).name}
+      title={named(r.info)}
       onClose={onClose}
       foot={
         <>

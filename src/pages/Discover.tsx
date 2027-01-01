@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Grid2x2, LayoutGrid, Link2, List, type Lucid
 import { ago, api, CATEGORIES, SOURCES, type Listed } from "../api";
 import { Art, Button, Category, Empty, Fav, Get, Ghosts, ICONS, isNew, isToday, markSeen, Modal, ModCard, ModRow, ModWide, RunnerPick, shownList, SourceTag, StarIt, useStore, wordNow } from "../ui";
 import { en, t, tn, tr } from "../i18n";
-import { said } from "../modtext";
+import { named, said } from "../modtext";
 import { modsOfWeek, weekOf } from "../week";
 import { Slots } from "../Slots";
 
@@ -89,7 +89,7 @@ function Week({ all }: { all: Listed[] }) {
           </span>
           <h2>
             <button type="button" title={mod.name} onClick={() => s.openMod(mod.uid)}>
-              {said(mod).name}
+              {named(mod)}
             </button>
           </h2>
           <p>{said(mod).summary}</p>

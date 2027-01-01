@@ -109,10 +109,11 @@ pub fn extract(path: &Path, dest: &Path) -> Result<Kind> {
     fs::create_dir_all(dest)?;
     ensure!(fs::read_dir(dest)?.next().is_none(), "Staging folder is not empty");
     let mut budget = Budget { files: 0, total: 0, packed: fs::metadata(path)?.len() };
+    let done = |r: Result<()>| r.map_err(|e| if wants_password(&e) { anyhow::anyhow!(policy::LOCKED) } else { e });
     match kind {
-        Kind::Zip => zip(path, dest, &mut budget)?,
-        Kind::SevenZ => seven(path, dest, &mut budget)?,
-        Kind::Rar => rar(path, dest, &mut budget)?,
+        Kind::Zip => done(zip(path, dest, &mut budget))?,
+        Kind::SevenZ => done(seven(path, dest, &mut budget))?,
+        Kind::Rar => done(rar(path, dest, &mut budget))?,
         Kind::Loose => {
             let name = path.file_name().and_then(|n| n.to_str()).context("Unreadable file name")?;
             fs::copy(path, fsx::join_checked(dest, &real_name(name))?)?;
@@ -120,6 +121,16 @@ pub fn extract(path: &Path, dest: &Path) -> Result<Kind> {
     }
     ensure!(kind == Kind::Loose || !policy::needs_own_installer(&fsx::walk(dest)?), policy::OWN_INSTALLER);
     Ok(kind)
+}
+
+fn wants_password(e: &anyhow::Error) -> bool {
+    use unrar::error::{Code, UnrarError};
+    use zip::result::ZipError;
+    e.chain().any(|c| {
+        matches!(c.downcast_ref(), Some(ZipError::UnsupportedArchive(ZipError::PASSWORD_REQUIRED)))
+            || matches!(c.downcast_ref(), Some(sevenz_rust2::Error::PasswordRequired))
+            || matches!(c.downcast_ref(), Some(UnrarError { code: Code::MissingPassword | Code::BadPassword, .. }))
+    })
 }
 
 fn zip(path: &Path, dest: &Path, budget: &mut Budget) -> Result<()> {
@@ -210,6 +221,20 @@ pub mod tests {
         let (a, d) = (t.path().join("a.bin"), t.path().join("out"));
         make_zip(&a, files);
         (t, a, d)
+    }
+
+    #[test]
+    fn a_locked_archive_is_named_as_such() {
+        let (_t, a, d) = setup(&[("m.asi", b"MZ")]);
+        // The flag for "encrypted", in the file's own header and in the list at the end.
+        let mut b = fs::read(&a).unwrap();
+        let list = b.windows(4).position(|w| w == b"PK\x01\x02").unwrap();
+        b[6] |= 1;
+        b[list + 8] |= 1;
+        fs::write(&a, b).unwrap();
+        assert_eq!(extract(&a, &d).unwrap_err().to_string(), policy::LOCKED);
+        assert!(wants_password(&anyhow::Error::from(sevenz_rust2::Error::PasswordRequired).context("x")));
+        assert!(!wants_password(&anyhow::anyhow!("Damaged or password-protected ZIP archive")));
     }
 
     #[test]

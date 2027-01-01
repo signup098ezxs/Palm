@@ -330,6 +330,37 @@ pub fn share_hook(plan: &mut Plan, stage: &Path, r: &Runner, records: &[Record],
     Ok(())
 }
 
+/// Where a file of the native mods folder lies once its mod was moved to VISE's plugins folder.
+fn in_plugins(r: &Runner, rel: &str) -> Option<String> {
+    Some(format!("{}/{}", r.vise.as_ref()?.plugins, rel.replace('\\', "/")))
+}
+
+/// A mod the user moved to VISE's plugins folder gets its update there too. Put back in `mods`, it would be there twice.
+pub fn keep_in_plugins(plan: &mut Plan, r: &Runner, records: &[Record], uid: &str) -> Result<()> {
+    let Some(rec) = records.iter().find(|o| o.info.uid == uid && runner::same_path(&o.runner_dir, &r.dir)).filter(|_| plan.framework.is_none()) else { return Ok(()) };
+    let mut moves = vec![];
+    for (i, f) in plan.files.iter().enumerate().filter(|(_, f)| f.root == Root::Native) {
+        let Some(rel) = in_plugins(r, &f.rel) else { return Ok(()) };
+        let (old, new) = (fsx::join_checked(&r.native_dir, &f.rel)?, fsx::join_checked(&r.dir, &rel)?);
+        // What stayed in `mods` when the rest was moved is updated where it is.
+        if !rec.owns(&old) {
+            moves.push((i, rel, f.slot.is_some() && has_asi(&new), rec.owns(&new)));
+        }
+    }
+    if moves.iter().any(|(_, _, asi, there)| *asi && *there) {
+        for (i, rel, asi, _) in moves {
+            let f = &mut plan.files[i];
+            (f.root, f.rel, f.slot) = (Root::Runner, rel, asi.then_some(Slot::Plugin));
+        }
+        plan.needs.vise = true;
+    }
+    Ok(())
+}
+
+fn has_asi(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("asi"))
+}
+
 /// Data files another mod already put there, byte for byte the same, are shared instead of fought over.
 /// Loadable files are not: switching one mod off would switch the other off too. A mod whose files are
 /// all there already is a second copy of that mod, which stays a conflict.
@@ -866,6 +897,46 @@ impl Library {
         Ok(names)
     }
 
+    /// VISE wants `.asi` mods in its plugins folder, so people move them there from `mods`. Their records go along,
+    /// with whatever was moved beside them. Returns the names of those mods.
+    pub fn follow_plugins(&self, r: &Runner) -> Result<Vec<String>> {
+        let mut records = self.load()?;
+        let mut names = vec![];
+        for i in 0..records.len() {
+            let rec = &records[i];
+            if !runner::same_path(&rec.runner_dir, &r.dir) {
+                continue;
+            }
+            let mut moved = vec![];
+            // A file with an original to give back belongs to its old place.
+            for (n, f) in rec.files.iter().enumerate().filter(|(_, f)| !f.game && f.backup.is_none() && f.locate().is_none()) {
+                let Some(rel) = r.native_dirs.iter().chain([&r.native_dir]).find_map(|d| f.path.strip_prefix(d).ok()) else { continue };
+                let Some(rel) = in_plugins(r, &rel.to_string_lossy()) else { return Ok(vec![]) };
+                let path = fsx::join_checked(&r.dir, &rel)?;
+                let slot = (f.slot == Some(Slot::Native) && has_asi(&path)).then_some(Slot::Plugin);
+                let to = RecFile { path, slot, ..f.clone() };
+                if to.locate().is_some() && !records.iter().any(|o| o.owns(&to.path)) {
+                    moved.push((n, to));
+                }
+            }
+            if !moved.iter().any(|(_, f)| f.slot.is_some()) {
+                continue;
+            }
+            let rec = &mut records[i];
+            for (n, f) in moved {
+                rec.files[n] = f;
+            }
+            if !rec.needs.iter().any(|n| n == "vise") {
+                rec.needs.push("vise".into());
+            }
+            names.push(rec.info.name.clone());
+        }
+        if !names.is_empty() {
+            self.save(&records)?;
+        }
+        Ok(names)
+    }
+
     /// Note the game version mods are used with: for these mods, or for all that have none yet.
     pub fn note_build(&self, build: &str, ids: Option<&[String]>) -> Result<()> {
         let mut records = self.load()?;
@@ -1019,6 +1090,7 @@ mod tests {
             let game = self.t.path().join("game");
             fs::create_dir_all(&game)?;
             plan::game_archives(&mut plan, &stage, Some(&game), None, Some(true))?;
+            keep_in_plugins(&mut plan, &r, &self.lib.load()?, uid)?;
             share_hook(&mut plan, &stage, &r, &self.lib.load()?, uid)?;
             let info = ModInfo { uid: uid.into(), name: uid.into(), ..Default::default() };
             self.lib.install(
@@ -1097,6 +1169,45 @@ mod tests {
         let again = f.install("a", &files).unwrap();
         assert_eq!((again.id.as_str(), again.state()), (rec.id.as_str(), State::On));
         assert_eq!((f.read("mods/a.asi"), f.read("mods/a.ini"), f.read("mods/data/a.txt")), ("one".into(), "key=F9".into(), "two".into()));
+    }
+
+    #[test]
+    fn a_mod_moved_to_vises_plugins_is_followed_and_updated_there() {
+        let mut f = Fx::new();
+        f.install("a", &[("mods/a.asi", "MZ 1"), ("mods/a/data.bin", "d1"), ("mods/a/left.bin", "l1")]).unwrap();
+        f.install("b", &[("mods/b.asi", "MZ b"), ("plugins/c.asi", "MZ c")]).unwrap();
+        assert!(f.lib.follow_plugins(&f.runner()).unwrap().is_empty(), "nothing moved yet");
+        fs::create_dir_all(f.p("plugins/a")).unwrap();
+        for n in ["a.asi", "a/data.bin"] {
+            fs::rename(f.p("mods").join(n), f.p("plugins").join(n)).unwrap();
+        }
+        // Gone for good, with nothing of that name in plugins.
+        fs::remove_file(f.p("mods/b.asi")).unwrap();
+        assert_eq!(f.lib.follow_plugins(&f.runner()).unwrap(), ["a"]);
+        assert!(f.lib.follow_plugins(&f.runner()).unwrap().is_empty());
+        let all = f.lib.load().unwrap();
+        assert_eq!((all[0].state(), all[1].state()), (State::On, State::Damaged));
+        assert!(all[0].changed().is_empty() && all[0].needs.contains(&"vise".to_string()));
+
+        f.lib.set_enabled(&all[0].id, false).unwrap();
+        assert!(f.p("plugins/.disabled/a.asi").is_file());
+        f.lib.set_enabled(&all[0].id, true).unwrap();
+
+        let a = f.install("a", &[("mods/a.asi", "MZ 2"), ("mods/a/data.bin", "d2"), ("mods/a/left.bin", "l2"), ("mods/a/new.bin", "n2")]).unwrap();
+        assert_eq!((f.read("plugins/a.asi"), f.read("plugins/a/data.bin"), f.read("mods/a/left.bin"), f.read("plugins/a/new.bin")), ("MZ 2".into(), "d2".into(), "l2".into(), "n2".into()));
+        assert!(!f.p("mods/a.asi").exists() && !f.p("mods/a/data.bin").exists() && a.state() == State::On);
+        f.lib.uninstall(&a.id, false, &|_, _, _| {}).unwrap();
+        assert!(["plugins/a.asi", "plugins/a/data.bin", "plugins/a/new.bin", "mods/a/left.bin"].iter().all(|n| !f.p(n).exists()));
+    }
+
+    #[test]
+    fn a_plugin_of_another_mod_is_not_taken_for_a_moved_one() {
+        let mut f = Fx::new();
+        f.install("a", &[("mods/same.asi", "MZ a")]).unwrap();
+        f.install("b", &[("plugins/same.asi", "MZ b")]).unwrap();
+        fs::remove_file(f.p("mods/same.asi")).unwrap();
+        assert!(f.lib.follow_plugins(&f.runner()).unwrap().is_empty());
+        assert_eq!(f.lib.load().unwrap()[0].state(), State::Damaged);
     }
 
     #[test]

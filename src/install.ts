@@ -2,7 +2,7 @@
 // when the user has something to decide.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { api, VICEHOOK, VISE, type Assessed, type Blocked, type From, type Installed, type Item, type Review, type Word } from "./api";
+import { api, VICEHOOK, VISE, type Assessed, type Asset, type Blocked, type From, type Installed, type Item, type Review, type Word } from "./api";
 import { play } from "./sound";
 import { en, t, tr } from "./i18n";
 
@@ -11,9 +11,9 @@ export type Failed = { uid: string; name: string; tag?: string; error: string };
 
 export type Job = { phase: "start" | "download" | "verify" | "ask" | "install" | "done"; pct: number };
 export type Target = { key: string; name: string; tag?: string; asset?: string; from?: From; /** Ask first which parts of it to install. */ parts?: boolean };
-export type Ask = { name: string; review?: Review; manual?: string; site?: boolean; uid?: string; /** Nothing, or nothing good, is known about the runner in use. */ word?: Word; /** Windows Security blocked the download. */ blocked?: Blocked; /** It holds a program and the user has not allowed that. The path: a file of their own. The list: the mod can come without them. */ program?: { path?: string; list?: Assessed[] }; /** Choose the parts to install, before anything else. */ parts?: boolean; /** The user changed something in the window, so this is the review from now on. */ changed?: (r: Review) => void; answer: (a: Answer) => void };
-/** Go on with this review, install it without these folders, get VISE or another mod it needs first, use a file the user downloaded, say that the file is a program, leave its program out, or stop. */
-export type Answer = { token: string } | { leave: string[] } | { path: string } | { dep: string; name: string } | "vise" | "go" | "program" | "without" | null;
+export type Ask = { name: string; review?: Review; manual?: string; site?: boolean; uid?: string; /** Nothing, or nothing good, is known about the runner in use. */ word?: Word; /** Windows Security blocked the download. */ blocked?: Blocked; /** It holds a program and the user has not allowed that. The path: a file of their own. The list: the mod can come without them. */ program?: { path?: string; list?: Assessed[] }; /** Choose the parts to install, before anything else. */ parts?: boolean; /** The release holds several versions of the mod. */ files?: Asset[]; /** The user changed something in the window, so this is the review from now on. */ changed?: (r: Review) => void; answer: (a: Answer) => void };
+/** Take this file of the release, go on with this review, install it without these folders, get VISE or another mod it needs first, use a file the user downloaded, say that the file is a program, leave its program out, or stop. */
+export type Answer = { asset: string } | { token: string } | { leave: string[] } | { path: string } | { dep: string; name: string } | "vise" | "go" | "program" | "without" | null;
 
 /** How to get the installed version of a mod once more: from Palm's own download, else from its source. Null: only the user can. */
 export function again({ record: r }: Installed, items: Item[]): Target | null {
@@ -122,7 +122,7 @@ export function useInstaller(onInstalled: (name: string, added: string[]) => Pro
   /** Download the mod and have it checked. When Windows Security blocks it, the user looks into it and may try again. */
   const fetchAndCheck = useCallback(
     async (t: Target): Promise<Review | null> => {
-      let { from, tag } = t;
+      let { from, tag, asset } = t;
       let refreshed = false;
       /** A download to start over, and whether that was tried. */
       let [restart, restarted] = ["", false];
@@ -142,7 +142,15 @@ export function useInstaller(onInstalled: (name: string, added: string[]) => Pro
             await arrived(id);
           }
           if (!from) {
-            const d = await api.download(t.key, tag, t.asset);
+            const d = await api.download(t.key, tag, asset);
+            if (d.choices.length) {
+              set(t.key, { phase: "ask", pct: 0 });
+              const a = await ask({ name: t.name, uid: t.key, files: d.choices });
+              if (!a || typeof a === "string" || !("asset" in a)) return null;
+              [tag, asset] = [d.tag ?? tag, a.asset];
+              set(t.key, { phase: "start", pct: 0 });
+              continue;
+            }
             if (!d.id) {
               set(t.key, { phase: "ask", pct: 1 });
               const a = await ask({ name: t.name, manual: d.manual ?? "", site: d.site, uid: t.key });

@@ -26,6 +26,9 @@ pub const KEPT: &str = "Palm saved this program, but never starts it. Programs c
 /// Said when the mod's own script has to build it into the game's archives.
 pub const OWN_INSTALLER: &str = "This mod only works with its own installer, which rebuilds the game's files. Palm cannot do that, so it installed nothing. The mod's page says how to install it.";
 
+/// Said when the download asks for a password.
+pub const LOCKED: &str = "This download is locked with a password, so Palm cannot open it or check what is in it. Nothing was installed. The mod's page may say how to install it.";
+
 /// Pieces for a game archive (`x.rpf/…`) and a script that packs them. Copied into the game, the rest of the mod
 /// would look installed and do nothing. Many mods bring a script Palm can do without, so that alone says nothing,
 /// and folders a loader reads may be named like an archive.

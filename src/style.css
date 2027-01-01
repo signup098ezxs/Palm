@@ -3145,6 +3145,14 @@ nav.rail > .rail-play:not(:disabled):hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Chinese lists show two names, so they get a second line. */
+:lang(zh) :is(.card, .mrow) h3 button {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .mrow h3 button:hover {
   color: var(--accent);
 }

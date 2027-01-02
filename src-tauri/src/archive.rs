@@ -11,7 +11,8 @@ use anyhow::{Context, Result, bail, ensure};
 
 use crate::{fsx, policy};
 
-const MAX_FILES: usize = 20_000;
+/// Vice Living 1.30 brings 20,016 files.
+const MAX_FILES: usize = 50_000;
 const MAX_TOTAL: u64 = 20 * 1024 * 1024 * 1024;
 /// Archives that expand past this ratio (and past 512 MB) are treated as bombs.
 const MAX_RATIO: u64 = 200;
@@ -293,6 +294,13 @@ pub mod tests {
         let a = t.path().join("a.7z");
         sevenz_rust2::compress_to_path(&src, &a).unwrap();
         assert_eq!(extract(&a, &t.path().join("out")).map_err(|e| e.to_string()), own);
+    }
+
+    #[test]
+    fn a_mod_with_many_pictures_fits() {
+        let mut b = Budget { files: 0, total: 0, packed: 1 };
+        assert!((0..20_016).all(|_| b.file().is_ok()));
+        assert!((20_016..=MAX_FILES).any(|_| b.file().is_err()));
     }
 
     #[test]

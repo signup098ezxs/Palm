@@ -2530,5 +2530,6 @@ export const patterns: [RegExp, string][] = [
   [/^LMB was updated to (.+), but the game still runs on its (.+) engine\. Open LMB's launcher and finish Native Setup once\.$/, "LMB 已更新到 $1，但游戏仍在使用 $2 引擎。请打开 LMB 的启动器并完成一次 Native Setup。"],
   [/^Could not reach (.+?)\. Check your internet connection, and whether your internet provider or a security program blocks this site\.$/, "无法连接 $1。请检查网络连接，以及你的网络运营商或安全软件是否屏蔽了该网站。"],
   [/^Not everything could be undone\. (.+)$/, "部分更改无法撤销。$1"],
+  [/^Archive holds more than (\d+) files$/, "压缩包内的文件超过 $1 个，Palm 不会解压这么多文件。"],
   [/^Needs (.+)$/, "需要 $1"],
 ];

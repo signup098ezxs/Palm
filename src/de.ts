@@ -2592,5 +2592,6 @@ export const patterns: [RegExp, string][] = [
   [/^Nothing was changed: every file was put back: (?:Replacing|Removing) (.+)\. Is this program still open\?: (.+)$/, "Es wurde nichts geändert, alle Dateien liegen wieder wie vorher. Palm konnte $1 nicht ersetzen: Das Programm läuft noch. Beende es und versuch es noch einmal. ($2)"],
   [/^Nothing was changed: every file was put back: (?:Replacing|Removing) (.+)\. Is the game or its launcher still open\?: (.+)$/, "Es wurde nichts geändert, alle Dateien liegen wieder wie vorher. Palm konnte $1 nicht ersetzen: Ein anderes Programm hält die Datei offen, meist das Spiel oder sein Launcher. Schließ beides und versuch es noch einmal. ($2)"],
   [/^Not everything could be undone\. (.+)$/, "Es konnte nicht alles rückgängig gemacht werden. $1"],
+  [/^Archive holds more than (\d+) files$/, "Das Archiv enthält mehr als $1 Dateien. So viele entpackt Palm nicht."],
   [/^Needs (.+)$/, "Braucht $1"],
 ];

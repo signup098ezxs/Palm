@@ -120,9 +120,11 @@ pub fn drop(mods: &mut Vec<ModInfo>, mine: &HashSet<String>) {
     for i in 0..mods.len() {
         if let Some(keep) = gone[i] {
             let (image, pages, downloads) = (mods[i].image.clone(), mods[i].pages(), mods[i].downloads);
+            let reviewed = mods[i].reviewed.take();
             let m = &mut mods[keep];
             m.spare = m.spare.take().or(image);
             m.also.extend(pages);
+            m.reviewed = m.reviewed.take().or(reviewed);
             // Not added up: one site may have taken over the other's count.
             m.downloads = m.downloads.max(downloads);
         }

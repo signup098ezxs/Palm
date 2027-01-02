@@ -9,7 +9,7 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:ini": "node scripts/check-ini.mjs",
     "tauri": "tauri",
-    "test": "cargo test --manifest-path src-tauri/Cargo.toml && npm run test:reports && npm run test:modpacks",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml && npm run test:reports && npm run test:modpacks && node scripts/check-search.mjs",
     "test:reports": "node reports/test.mjs",
     "test:modpacks": "node modpacks/test.mjs"
   },

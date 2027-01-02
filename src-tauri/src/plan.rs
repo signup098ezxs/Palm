@@ -84,6 +84,9 @@ pub struct Plan {
     /// The user allows programs, so a mod's own are installed with it.
     #[serde(skip)]
     pub(crate) allowed: bool,
+    /// Scripts of pages the mod shows in the game, as `web_files` finds them.
+    #[serde(skip)]
+    pub(crate) web: BTreeSet<String>,
     /// The download is a program as a whole. It has a folder of its own, and nothing of it goes into the game.
     pub alone: bool,
     pub problems: Vec<String>,
@@ -216,7 +219,7 @@ pub fn program_dir(uid: &str) -> String {
 pub fn build(stage: &Path, r: &Runner, variant: Option<&str>, place: Place, own: Option<Programs>) -> Result<Plan> {
     let files = fsx::walk(stage)?;
     ensure!(!files.is_empty(), "The archive is empty");
-    let mut plan = Plan { allowed: own.is_some(), ..Default::default() };
+    let mut plan = Plan { allowed: own.is_some(), web: web_files(&files), ..Default::default() };
     read_manifest(stage, &files, &mut plan);
 
     if let Some(root) = files.iter().find(|f| base(f) == "vise-bundle.json").map(|f| parent(f).to_string())
@@ -558,13 +561,25 @@ fn beside(stage: &Path, files: &[String], dir: &str, plan: &mut Plan) {
     skipped.dedup_by(|a, b| a.0 == b.0);
 }
 
+/// The `.js` files of web pages a mod shows in the game, such as an app on the phone. Only those in the mod's own
+/// folder below `mods`, `plugins`, `scripts` or `packages`, and only when that folder holds a page too.
+pub fn web_files(files: &[String]) -> BTreeSet<String> {
+    let home = |f: &str| {
+        let dirs: Vec<&str> = parent(f).split('/').collect();
+        let i = dirs.iter().position(|d| ["mods", "plugins", "scripts", "packages"].contains(&d.to_ascii_lowercase().as_str()))?;
+        (dirs.len() > i + 1).then(|| dirs[..i + 2].join("/").to_ascii_lowercase())
+    };
+    let pages: BTreeSet<String> = files.iter().filter(|f| ext(f) == "html" && !is_paper(f)).filter_map(|f| home(f)).collect();
+    files.iter().filter(|f| ext(f) == "js" && home(f).is_some_and(|h| pages.contains(&h))).cloned().collect()
+}
+
 fn refuse(f: &str, plan: &mut Plan) -> bool {
     let own = plan.allowed && plan.framework.is_none() && is_program(f);
     if own && is_setup(f) {
         plan.skipped.push((f.into(), SETUP.into()));
         return true;
     }
-    if !own && PROGRAMS.contains(&ext(f).as_str()) {
+    if !own && PROGRAMS.contains(&ext(f).as_str()) && !plan.web.contains(f) {
         plan.skipped.push((f.into(), "Program or script. Palm does not install or run these.".into()));
         return true;
     }
@@ -1086,6 +1101,21 @@ mod tests {
         assert_eq!(rels(&p), ["Native:Kerosene.asi"]);
         assert!(p.skipped.iter().any(|(f, _)| f.ends_with("xinput1_4.dll")));
         assert!(p.skipped.iter().any(|(f, _)| f.ends_with("update.bat")));
+    }
+
+    // As Real Garages VI 0.35.0 is packed.
+    #[test]
+    fn the_scripts_of_an_in_game_page_come_along() {
+        let app = "mod/scripts/garages_phone";
+        let (page, sdk, lang) = (format!("{app}/apps/sun/index.html"), format!("{app}/sdk/phone.js"), format!("{app}/apps/sun/lang/es.js"));
+        let bat = format!("{app}/apps/sun/start.bat");
+        let p = plan_for(&[("mod/scripts/garages_phone.luau", ""), (&page, ""), (&sdk, ""), (&lang, ""), (&bat, ""), ("mod/scripts/loose.js", ""), ("mod/scripts/other/tool.js", ""), ("mod/scripts/other/readme.html", "")], None);
+        let got = rels(&p);
+        for f in ["sdk/phone.js", "apps/sun/lang/es.js", "apps/sun/index.html"] {
+            assert!(got.contains(&format!("Runner:scripts/garages_phone/{f}")), "{f} {got:?}");
+        }
+        assert!(!got.iter().any(|f| f.ends_with("loose.js") || f.ends_with("tool.js") || f.ends_with(".bat")), "{got:?}");
+        assert!(p.skipped.iter().any(|(f, _)| f.ends_with("tool.js")) && !p.skipped.iter().any(|(f, _)| f.ends_with("phone.js")));
     }
 
     // ExtendedShops 1.3.2.

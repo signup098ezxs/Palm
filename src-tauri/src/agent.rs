@@ -122,6 +122,10 @@ const TOOLS: &[Tool] = &[
 /// Runs when Palm was started with `--mcp` or `--json`; returns the exit code. `None`: start the window.
 pub fn main(identifier: &str) -> Option<i32> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // A website wrote the link, so nothing beside it is obeyed.
+    if args.iter().any(|a| crate::link::is_link(a)) {
+        return None;
+    }
     let mode = args.first().filter(|a| *a == "--mcp" || *a == "--json")?.clone();
     attach_console();
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("a runtime");

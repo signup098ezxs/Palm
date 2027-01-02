@@ -34,6 +34,8 @@ struct Kept {
     mods: Vec<ModInfo>,
 }
 
+const CHANGED: &str = "The site changed its mod list";
+
 /// The mods on one page, and the number of the last page it links to.
 type Read = fn(&str) -> (Vec<ModInfo>, usize);
 
@@ -55,15 +57,20 @@ async fn walk(net: &Net, id: &str, at: fn(usize) -> String, read: Read, fresh: b
         Ok((found, body.fetched_at, body.stale))
     };
     let ((first, last), fetched_at, mut stale) = page(1, TTL, fresh).await?;
+    if first.is_empty() {
+        ensure!(!kept.mods.is_empty(), CHANGED);
+        return Ok(Listing { mods: kept.mods, fetched_at: kept.read_at, stale: Some(CHANGED.into()) });
+    }
     let last = last.min(MOST_PAGES);
     let all = kept.mods.is_empty() || unix().saturating_sub(kept.read_at) > ALL_AGAIN;
     if stale.is_none() && all {
         let rest: Result<Vec<_>> = futures_util::stream::iter(2..=last).map(|n| page(n, 86_400, false)).buffered(4).try_collect().await;
         match rest {
             Ok(rest) => {
-                let found = first.into_iter().chain(rest.into_iter().flat_map(|((mods, _), ..)| mods)).collect();
-                kept = Kept { read_at: unix(), mods: merge(found, vec![]) };
-                ensure!(!kept.mods.is_empty(), "The site changed its mod list");
+                let found: Vec<_> = first.into_iter().chain(rest.into_iter().flat_map(|((mods, _), ..)| mods)).collect();
+                // Half of them gone at once means that Palm no longer sees all pages, not that the site removed them.
+                let old = if found.len() * 2 < kept.mods.len() { kept.mods } else { vec![] };
+                kept = Kept { read_at: unix(), mods: merge(found, old) };
                 net.keep(id, &kept)?;
             }
             Err(e) if kept.mods.is_empty() => return Err(e),
@@ -181,20 +188,20 @@ fn vice_at(n: usize) -> String {
 }
 
 fn vice_read(html: &str) -> (Vec<ModInfo>, usize) {
-    static LINKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"/mods\?page=(\d{1,4})\b").unwrap());
-    let cards = html.split(r#"class="mod-card""#).skip(1);
-    (cards.filter_map(|c| vice_mod(c.split("</a>").next()?)).collect(), last_page(html, &LINKS))
+    static LINKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"/mods\?(?:[^"\s]*[&;])?page=(\d{1,4})\b"#).unwrap());
+    let cards = html.split(r#"<article class="card"#).skip(1);
+    (cards.filter_map(|c| vice_mod(c.split("</article>").next()?)).collect(), last_page(html, &LINKS))
 }
 
 fn vice_mod(card: &str) -> Option<ModInfo> {
     static REPO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9-]+/([\w.-]+)$").unwrap());
     let get = |re: &str| Regex::new(re).unwrap().captures(card).map(|c| unescape(c[1].trim())).filter(|t| !t.is_empty());
-    let slug = get(r#"href="https://vicemods\.net/mods/([a-z0-9-]+)""#)?;
+    let slug = get(r#"class="titlelink" href="https://vicemods\.net/mods/([a-z0-9-]+)""#)?;
     // Keywright under its former name; GTAHub lists it.
     if slug == "mod-sdk" {
         return None;
     }
-    let title = get(r"(?s)<h3>(.*?)</h3>")?;
+    let title = get(r#"(?s)class="titlelink"[^>]*>(.*?)</a>"#)?;
     let summary = get(r#"(?s)<p class="desc">(.*?)</p>"#).unwrap_or_default();
     // Mods the site's team brought over from GitHub are titled `owner/repository`.
     let (name, repo_url) = match REPO.captures(&title) {
@@ -203,8 +210,8 @@ fn vice_mod(card: &str) -> Option<ModInfo> {
     };
     static PROGRAM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)launcher\)?$|\bmod manager\b").unwrap());
     static WEAPON: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)rocket|grenade|missile").unwrap());
-    let section = get(r#"mod-category">([^<]*)<"#).unwrap_or_default();
-    let author = get(r#"(?s)<span class="name">(.*?)</span>"#).unwrap_or_default();
+    let section = get(r#"(?s)<span class="badge"[^>]*>.*?</svg>([^<]*)</span>"#).unwrap_or_default();
+    let author = get(r#"(?s)<span class="trunc">(.*?)</span>"#).unwrap_or_default();
     // Launchers are no mods, and VIper mods only come through VIper's own launcher.
     if author.eq_ignore_ascii_case("viper-mods") || PROGRAM.is_match(&name) && !WEAPON.is_match(&name) {
         return None;
@@ -216,11 +223,11 @@ fn vice_mod(card: &str) -> Option<ModInfo> {
         name,
         summary,
         author,
-        downloads: get(r"fa-download[^>]*></i>\s*([\d.,]+K?)").map_or(0, |n| match n.strip_suffix('K') {
+        downloads: get(r"Downloads:</span>\s*([\d.,]+K?)").map_or(0, |n| match n.strip_suffix('K') {
             Some(k) => (k.parse::<f32>().unwrap_or(0.0) * 1000.0) as u32,
             None => n.replace([',', '.'], "").parse().unwrap_or(0),
         }),
-        image: get(r#"<img src="(https://vicemods\.net/storage/[^"]+)""#),
+        image: get(r#"<img\s+src="(https://vicemods\.net/storage/[^"]+)""#),
         page: format!("{VICE_LIST}/{slug}"),
         repo_url,
         ..Default::default()
@@ -230,7 +237,7 @@ fn vice_mod(card: &str) -> Option<ModInfo> {
 /// The author's text on a mod's own page.
 fn read_page(m: &ModInfo, html: &str) -> Page {
     static LIBERTY_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?s)<div class="article_block[^"]*">(.*?)</div>"#).unwrap());
-    static VICE_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?s)<div class="markdown">(.*?)</div>"#).unwrap());
+    static VICE_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?s)<div class="(?:[^"]*\s)?markdown(?:\s[^"]*)?">(.*?)</div>"#).unwrap());
     let blocks = if m.source == LIBERTY {
         let from = html.find(r#"itemprop="description""#).map_or("", |i| &html[i..]);
         LIBERTY_TEXT.captures_iter(from).map(|c| c[1].to_string()).collect::<Vec<_>>().join("\n")
@@ -411,11 +418,17 @@ mod tests {
 
     #[test]
     fn reads_vicemods() {
-        let card = |slug: &str, title: &str| format!(r#"<a class="mod-card" href="https://vicemods.net/mods/{slug}"><span class="mod-category">Vehicles</span><img src="https://vicemods.net/storage/a.jpg"><h3>{title}</h3><p class="desc">Go &amp; ride</p><span class="name">Claus</span><i class="fas fa-download"></i> 1.2K</span></a>"#);
+        let card = |slug: &str, title: &str| format!(r#"<article class="card">
+    <div class="art"><img  src="https://vicemods.net/storage/a.jpg"   alt="x" width="800"><span class="badge" style="--tint:#beb6d2"><svg class="i"><path d="M2 7"/></svg> Vehicles</span></div>
+    <div class="info"><h3><a class="titlelink" href="https://vicemods.net/mods/{slug}" title="{title}">{title}</a></h3><p class="desc">Go &amp; ride</p>
+    <div class="author"><span class="avatar"><span aria-hidden="true">CL</span></span><span class="trunc">Claus</span></div>
+    <div class="stat"><span title="Downloads"><svg class="i"></svg><span class="sr">Downloads:</span>1.2K</span><span class="views"><span class="sr">Views:</span>124</span></div></div></article>"#);
         let html = format!(r#"{}{}<a href="https://vicemods.net/mods?page=26">26</a>"#, card("claus-gsvicebike", "Claus-GS/ViceBike"), card("sundial", "Sundial"));
         let html = html + &card("ember", "Ember Launcher") + &card("fpv", "FPV Drone").replace("Claus<", "viper-mods<");
         let (mods, last) = vice_read(&html);
         assert_eq!((mods.len(), last), (2, 26));
+        assert_eq!(last_page(r#"<a href="https://vicemods.net/mods?sort=new&amp;page=31">"#, &Regex::new(r#"/mods\?(?:[^"\s]*[&;])?page=(\d{1,4})\b"#).unwrap()), 31);
+        assert_eq!((mods[0].author.as_str(), mods[0].category.as_str(), mods[0].image.as_deref()), ("Claus", "vehicles", Some("https://vicemods.net/storage/a.jpg")));
         let m = &mods[0];
         assert_eq!((m.name.as_str(), m.repo_url.as_str(), m.summary.as_str(), m.downloads), ("ViceBike", "https://github.com/Claus-GS/ViceBike", "Go & ride", 1200));
         let p = read_page(&mods[1], r#"<script type="application/ld+json">{"isBasedOn":"https://github.com/JGtm/Sundial"}</script><div class="markdown"><p>Long sunsets</p></div>"#);

@@ -357,7 +357,7 @@ export function Findings({ list }: { list: Finding[] }) {
                 </p>
               )}
               <small>
-                {f.security ? t("Security") : t("Compatibility")} · {t(BASIS[f.basis])}
+                {f.security ? t("Security") : t("Compatibility")} · {f.by ?? t(BASIS[f.basis])}
               </small>
             </div>
           </li>

@@ -51,6 +51,8 @@ export type Finding = {
   fix: string | null;
   /** About safety, not about whether the mod works. */
   security?: boolean;
+  /** Someone else who says so. */
+  by?: string;
 };
 export type Verdict = "green" | "yellow" | "red";
 export type Report = { verdict: Verdict; findings: Finding[] };
@@ -470,6 +472,7 @@ export const api = {
   /** Show the mod's own page in a window; the file the user downloads there arrives as a "site" event. */
   siteOpen: (uid: string) => invoke<void>("site_open", { uid }),
   siteClose: () => invoke<void>("site_close"),
+  wanted: () => invoke<string | null>("wanted"),
   siteSay: (text: string) => invoke<void>("site_say", { text }),
   sitePick: (uid: string) => invoke<ToPick | null>("site_pick", { uid }),
   downloads: () => invoke<Item[]>("list_downloads"),

@@ -697,6 +697,12 @@ impl App {
             library::share_hook(&mut plan, &s.dir, &r, env.records, &s.info.uid)?;
             let targets = library::targets(&r, &plan, game.as_deref())?;
             library::keep_own_settings(&mut plan, &targets, env.records);
+            if let Some(known) = &s.info.reviewed {
+                // Never a library: an old one beside new files would break the mod.
+                for f in plan.files.iter_mut().filter(|f| f.root != plan::Root::Game && ![".dll", ".asi", ".exe"].iter().any(|x| f.rel.to_lowercase().ends_with(x))) {
+                    f.keep_existing |= known.keeps(&f.rel);
+                }
+            }
             let whole = have.filter(|x| x.framework.is_none() && plan.framework.is_none() && !plan.alone && !plan.files.is_empty());
             plan.can_add = whole.is_some_and(|x| x.files.iter().any(|f| !targets.iter().any(|t| runner::same_path(t, &f.path))));
             plan.add = s.add.filter(|add| plan.can_add || !add);
@@ -1044,6 +1050,7 @@ async fn gather(s: &App, fresh: bool) -> (Vec<ModInfo>, Vec<SourceState>) {
                         Some(o) if o.source != m.source && !m.page.is_empty() && sources::is_mod_site(&m.source) => {
                             o.spare = o.spare.take().or(m.image);
                             o.downloads = o.downloads.max(m.downloads);
+                            o.reviewed = o.reviewed.take().or(m.reviewed);
                             o.also.push(m.page);
                         }
                         Some(_) => {}
@@ -1421,6 +1428,13 @@ async fn site_close(app: AppHandle) {
     handoff::close(&app);
 }
 
+/// The mod Palm was started for by a link, told once.
+#[tauri::command]
+fn wanted() -> Option<String> {
+    static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    crate::link::wanted(std::env::args()).filter(|_| !TOLD.swap(true, std::sync::atomic::Ordering::SeqCst))
+}
+
 /// Show a line of Palm's own in the window on a mod's page.
 #[tauri::command(async)]
 fn site_say(app: AppHandle, text: String) {
@@ -1757,7 +1771,9 @@ impl App {
         };
         let all = fsx::walk(&dir)?;
         let program = all.iter().find(|f| policy::is_program(f)).cloned();
-        all.iter().filter(|f| policy::is_program(f)).for_each(|f| assess::mark(&dir.join(f)));
+        // The scripts of in-game pages are marked too: outside the game, a double click would run them in Windows.
+        let web = plan::web_files(&all);
+        all.iter().filter(|f| policy::is_program(f) || web.contains(*f)).for_each(|f| assess::mark(&dir.join(f)));
         // Without its program nothing is left for the game. Parts of it would only do harm there.
         let only = program.is_some() && (info.beside || plan::no_mod(&dir, &all));
         if allow && info.beside && program.is_none() && !s.installed(&info.uid)? {
@@ -4541,12 +4557,7 @@ pub fn run() {
     // Two copies writing the same records would damage them. A test build with its own data
     // may run beside the installed Palm.
     if !cfg!(debug_assertions) || std::env::var_os("PALM_DATA").is_none() {
-        app = app.plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
-        }));
+        app = app.plugin(tauri_plugin_single_instance::init(|app, args, _| crate::link::arrived(app, args)));
     }
     app.plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -4575,7 +4586,7 @@ pub fn run() {
         .setup(|app| Ok(setup(app.handle())?))
         .invoke_handler(tauri::generate_handler![
             boot, dismiss_notice, save_settings, allow_program, find_folders, catalogue, catalogue_kept, verify_listings, releases, readme, pictures, precheck, add_link, remove_link,
-            download, site_open, site_close, site_say, site_pick, list_downloads, download_action, prepare, choose, discard, install, installed, still_works, uninstall_preview,
+            download, site_open, site_close, site_say, site_pick, wanted, list_downloads, download_action, prepare, choose, discard, install, installed, still_works, uninstall_preview,
             uninstall, set_enabled, check_updates, set_keep, set_source, rename_mod, merge_mods, own_matches, link_mod, mod_files, foundations, place_check, move_file, toggle_file, toggle_vise, suspect_keep_off, adopt, adopt_base, keybindings, keys_switch, keys_in_game, keyboard, vicehook_keys, stream_deck, stream_deck_save, stream_deck_install, stream_deck_link, stream_deck_export, program_icon, backups, restore_backup,
             purge_backups, log_tail, diagnostics, clear_cache, app_update, app_update_install, open_url, blocked, allow_blocked, defender_update, open_protection_history, restart_app, reveal,
             start_game, save_list, save_now, save_restore, save_forget, mod_sets, set_action, hunt_state, hunt_action, last_crash, undo_since, last_played,

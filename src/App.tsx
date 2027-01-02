@@ -265,6 +265,7 @@ export function App() {
   const [ai, setAi] = useState<AiCase | null>(null);
   // A failed install offers a ready request for an AI assistant, so its toast stays until dismissed.
   const goTo = useRef<Store["go"]>(() => {});
+  const openMod = useRef<Store["openMod"]>(() => {});
   const fail = useCallback(
     (text: string, f: Failed) => {
       toast(text, true, {
@@ -451,6 +452,22 @@ export function App() {
     return () => window.removeEventListener("focus", again);
   }, [refresh]);
 
+  // A link on a website asks for a mod's page. Shown once the list is there, and not over a first start.
+  const [wanted, setWanted] = useState<string | null>(null);
+  useEffect(() => {
+    void api.wanted().then((uid) => uid && setWanted(uid));
+    const off = listen<string>("wanted", (e) => setWanted(e.payload));
+    return () => void off.then((f) => f());
+  }, []);
+  const settled = !!boot?.settings.onboarded && !!catalogue && !loading;
+  const wantedHere = !!wanted && !!catalogue?.mods.some((m) => m.uid === wanted);
+  useEffect(() => {
+    if (!wanted || !boot?.settings.onboarded || !(wantedHere || settled)) return;
+    setWanted(null);
+    if (wantedHere) goTo.current("discover"), openMod.current(wanted);
+    else toast(t("The link asks for {mod}, but Palm does not list it. It may be on a source you have not turned on.", { mod: wanted.replace(/^\w+:/, "") }), true);
+  }, [wanted, wantedHere, settled, boot?.settings.onboarded, toast]);
+
   // Vodka may have been started, or mods changed, while another window was in front.
   useEffect(() => {
     const back = () => void reload();
@@ -577,7 +594,10 @@ export function App() {
       },
     [stars, star, views, playGame, starting, boot, catalogue, loading, refreshCatalogue, installed, live, reload, tick, items, page, mod, trail, jobs, install, packs.run, packs.start, toast, attempt],
   );
-  if (store) goTo.current = store.go;
+  if (store) {
+    goTo.current = store.go;
+    openMod.current = store.openMod;
+  }
 
   /** One step back: out of a dialog, out of a mod, or to the page before. */
   const back = useRef(() => {});

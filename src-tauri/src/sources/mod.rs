@@ -60,6 +60,43 @@ pub struct ModInfo {
     pub beside: bool,
     /// Its download holds a program, as Palm found out.
     pub program: bool,
+    /// What aVIary's reviewers wrote down about it, while that source is on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reviewed: Option<Reviewed>,
+}
+
+/// Another mod, as aVIary's list names it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Other {
+    pub uid: String,
+    pub name: String,
+    /// The oldest version that will do.
+    pub min: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Reviewed {
+    pub needs: Vec<Other>,
+    pub clashes: Vec<Other>,
+    /// Places of files an update leaves alone once the user changed them. A folder ends in `/`.
+    pub keep: Vec<String>,
+}
+
+impl Other {
+    /// By its listing, or by its name when it came from another site.
+    pub fn is(&self, m: &ModInfo) -> bool {
+        let plain = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+        m.uid == self.uid || !plain(&self.name).is_empty() && plain(&m.name) == plain(&self.name)
+    }
+}
+
+impl Reviewed {
+    pub fn keeps(&self, rel: &str) -> bool {
+        let rel = format!("/{}", rel.to_lowercase());
+        self.keep.iter().any(|k| if k.ends_with('/') { rel.contains(&format!("/{k}")) } else { rel.ends_with(&format!("/{k}")) })
+    }
 }
 
 impl ModInfo {

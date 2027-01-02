@@ -96,6 +96,7 @@ fn convert(e: Entry) -> Option<ModInfo> {
         also: vec![],
         beside: false,
         program: false,
+        reviewed: None,
         archived: gh.archived,
     })
 }

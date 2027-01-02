@@ -408,7 +408,7 @@ pub fn export(data: &Path, name: &str, pages: &[Vec<Option<String>>], exe: Optio
 }
 
 /// The bytes of base64 text.
-fn unpacked(text: &str) -> Option<Vec<u8>> {
+pub(crate) fn unpacked(text: &str) -> Option<Vec<u8>> {
     let (mut out, mut held, mut bits) = (vec![], 0u32, 0);
     for c in text.trim_end_matches('=').bytes() {
         let v = match c {
@@ -431,7 +431,7 @@ fn unpacked(text: &str) -> Option<Vec<u8>> {
 
 /// Runs when Palm was started with `--press`: presses and lets go of the keys named on stdin, `down 634` and `up 634`, and opens a launcher, `start C:\\x.exe`.
 pub fn main() -> Option<i32> {
-    std::env::args().skip(1).find(|a| a == "--press")?;
+    std::env::args().nth(1).filter(|a| a == "--press")?;
     let mut held: Vec<(u32, std::time::Instant)> = vec![];
     for line in std::io::stdin().lines().map_while(Result::ok) {
         if let Some(path) = line.trim().strip_prefix("start ").map(PathBuf::from) {

@@ -264,7 +264,7 @@ How the inbox works and how to set one up is in [reports/README.md](reports/READ
 | GitHub | Repositories tagged as GTA VI mods, read at most every 6 hours. Not reviewed by anyone, and labelled so. |
 | Your own links | Any public GitHub repository with releases |
 | [GTA6-Mods.io](https://gta6-mods.io/mods) | Its public mod pages, which its robots.txt and terms allow. Downloads come from the mod's own GitHub repository when its page names one. The site's own files are for people only: Palm opens the page in a window, you press Download there, and Palm installs the file. |
-| [aVIary](https://aviary.at/mods/) | Off until you turn it on in Settings > Sources. Its public registry file on GitHub, read at most every 6 hours. Files come from each mod's own repository and are checked against the SHA-256 in the registry where the registry names them. |
+| [aVIary](https://aviary.at/mods/) | Off until you turn it on in Settings > Sources. Its public registry file on GitHub, read at most every 6 hours. Files come from each mod's own repository and are checked against the SHA-256 in the registry where the registry names them. Palm uses the list only when it carries aVIary's signature. While it is on, Palm also tells you which other mods a mod needs, which ones it clashes with, and keeps the files you changed that the list names |
 | [GTAHub](https://git.gtahub.st/) | Off until you turn it on in Settings > Sources. The site's public API, for a few projects picked by hand (Keywright). Others can be added by link. Its files come from lucia.st, which some internet providers block. |
 | [LibertyCity](https://libertycity.net/files/gta-6/) and [ViceMods](https://vicemods.net/mods) | Off until you turn them on in Settings > Sources. Their GTA VI mod lists, read whole at first and every two weeks, otherwise only the newest pages. LibertyCity asks programs not to read its whole list, and the setting says so. A mod that another source lists too is shown from there. Downloads work as for GTA6-Mods.io. |
 | [GTA6-Mods.fr](https://gta6-mods.fr/en/) | Off until you turn it on in Settings > Sources. Its public mod list, read at most every 6 hours, which its robots.txt allows. A mod that another source lists too is shown from there. Downloads work as for GTA6-Mods.io. |
@@ -300,6 +300,14 @@ An AI assistant that supports the [Model Context Protocol](https://modelcontextp
 Scripts get the same tools with JSON output: `palm.exe --json` lists them, `palm.exe --json search_mods query=trainer` runs one.
 
 </details>
+
+### Add an "Install with Palm" button to your mod
+
+```markdown
+[![Install with Palm](https://raw.githubusercontent.com/signup098ezxs/Palm/main/docs/open/badge.svg)](https://signup098ezxs.github.io/Palm/open/?mod=github:YOUR-NAME/YOUR-REPO)
+```
+
+Put this in your README with your own GitHub name and repository. It opens your mod's page in Palm. It never installs anything by itself, and it works for mods that Palm lists. On your own website you can link straight to `palm://mod/github:YOUR-NAME/YOUR-REPO`.
 
 ## Thanks
 

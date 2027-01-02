@@ -5,6 +5,7 @@ import { Modal, useStore } from "../ui";
 import { byFeatured } from "./Discover";
 import { SETTINGS } from "./Settings";
 import { t } from "../i18n";
+import { finds, wordsOf } from "../search";
 
 type Hit = { name: string; kind: string; go: () => void };
 
@@ -40,9 +41,9 @@ export function Finder({ onClose }: { onClose: () => void }) {
       .sort(byFeatured)
       .map((m) => ({ name: m.name, kind: t(CATEGORIES[m.category] ?? "Other"), go: () => s.openMod(m.uid) })),
   ];
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = wordsOf(q);
   const hits = all
-    .filter((h) => words.every((w) => `${h.name} ${h.kind}`.toLowerCase().includes(w)))
+    .filter((h) => finds(`${h.name} ${h.kind}`, words))
     // A name that starts with the search comes first; otherwise the order above stays.
     .sort((a, b) => Number(b.name.toLowerCase().startsWith(q.toLowerCase())) - Number(a.name.toLowerCase().startsWith(q.toLowerCase())))
     .slice(0, 40);

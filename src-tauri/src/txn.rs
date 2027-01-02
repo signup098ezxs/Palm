@@ -112,11 +112,13 @@ fn link_over(same: &Path, copy: &Path) -> std::io::Result<()> {
     fs::rename(&tmp, copy).inspect_err(|_| drop(fs::remove_file(&tmp)))
 }
 
+const HELD: &str = "Close this first, it uses the file: ";
+
 /// Why a file could not be replaced or removed, as far as Windows can tell.
 fn open(p: &Path) -> String {
     let by = fsx::users_of(p);
     if !by.is_empty() {
-        return format!("Close this first, it uses the file: {}", by.join(", "));
+        return format!("{HELD}{}", by.join(", "));
     }
     if crate::policy::is_program(&p.to_string_lossy()) { "Is this program still open?" } else { "Is the game or its launcher still open?" }.into()
 }
@@ -172,7 +174,14 @@ impl Store {
 
     fn fail(&self, journal: &Journal, cause: anyhow::Error) -> anyhow::Error {
         match self.undo(journal) {
-            Ok(()) => cause.context("Nothing was changed: every file was put back"),
+            // The program to close comes first. Behind a long path and an error number, people missed it.
+            Ok(()) => match cause.downcast_ref::<String>().and_then(|t| t.split_once(HELD)) {
+                Some((file, by)) => {
+                    let file = file.trim_end_matches([' ', '.']).rsplit(['/', '\\']).next().unwrap_or_default();
+                    anyhow::anyhow!("Close {by} completely, also in the Task Manager, and try again. It uses {file}. Nothing was changed.")
+                }
+                None => cause.context("Nothing was changed: every file was put back"),
+            },
             Err(e) => cause.context(format!(
                 "Putting files back also failed ({e:#}). Close the game and restart Palm to try again. Copies are in {}",
                 self.backups.join(&journal.id).display()
@@ -507,7 +516,8 @@ mod tests {
         // Share reads only, as a running game does: the copy works, the removal fails.
         let held = fs::OpenOptions::new().read(true).share_mode(1).open(f.p("game/old.asi")).unwrap();
         let e = f.store.run("t1", "x", f.changes(), &|_, _, _| {}, |_| Ok(())).unwrap_err();
-        assert!(format!("{e:#}").contains("Close this first, it uses the file: "), "{e:#}");
+        let said = format!("{e:#}");
+        assert!(said.starts_with("Close ") && said.ends_with(" completely, also in the Task Manager, and try again. It uses old.asi. Nothing was changed."), "{said}");
         drop(held);
         f.untouched();
     }

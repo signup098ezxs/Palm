@@ -67,6 +67,9 @@ pub struct Finding {
     /// About safety (`security`), not about whether the mod works.
     #[serde(default)]
     pub security: bool,
+    /// Someone else who says so. Not a `Basis` of its own, since an older Palm could not read its records then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,6 +109,7 @@ impl Report {
             mods: vec![],
             fix: None,
             security: false,
+            by: None,
         });
         self.findings.last_mut().unwrap()
     }
@@ -310,6 +314,9 @@ pub fn before_download(info: &ModInfo, env: &Env) -> Report {
     security::unreviewed(info, &mut out);
     runner_finding(info, env.runner, &mut out);
     rivals(info, env, false, &mut out);
+    if let Some(r) = env.runner {
+        reviewed(info, None, r, env, &mut out);
+    }
     if let Some(r) = env.runner.filter(|_| info.uid == crate::foundation::VISE) {
         own_vise(r, &mut out);
     }
@@ -477,6 +484,7 @@ pub fn full(c: &Candidate, env: &Env) -> Report {
     frameworks(c, r, env, &mut out);
     builds(plan, env, &mut out);
     declared(plan, c.info, env, &mut out);
+    reviewed(c.info, Some(plan), r, env, &mut out);
     runner_finding(c.info, Some(r), &mut out);
     rivals(c.info, env, true, &mut out);
     // An update keeps the settings already there, so those are the ones that count.
@@ -728,7 +736,11 @@ fn shvi_on_suspect(c: &Candidate, r: &Runner, env: &Env, out: &mut Report) {
 }
 
 fn frameworks(c: &Candidate, r: &Runner, env: &Env, out: &mut Report) {
-    let n = &c.plan.needs;
+    let mut n = c.plan.needs.clone();
+    // What the mod itself says comes first.
+    let listed = c.info.reviewed.iter().flat_map(|k| &k.needs).find(|o| o.uid == crate::foundation::VISE).and_then(|o| o.min.clone());
+    n.vise_min = n.vise_min.or(listed.map(|min| (min, AVIARY.into())));
+    let n = &n;
     let own = c.plan.framework.as_deref();
     if own == Some("vise") {
         own_vise(r, out);
@@ -1092,6 +1104,75 @@ fn declared(plan: &Plan, info: &ModInfo, env: &Env, out: &mut Report) {
     }
 }
 
+const AVIARY: &str = "aVIary's reviewed list";
+
+/// What aVIary's reviewers know about it. Someone else's word, so it asks and never refuses, and it
+/// stays quiet where the mod's own files already said the same.
+fn reviewed(info: &ModInfo, plan: Option<&Plan>, r: &Runner, env: &Env, out: &mut Report) {
+    let here = |rec: &&Record| same_path(&rec.runner_dir, &r.dir);
+    // It has been running here, so an update does not ask again.
+    let level = if env.records.iter().filter(here).any(|x| x.info.uid == info.uid) { Level::Unknown } else { Level::Warn };
+    let needs = plan.map(|p| &p.needs);
+    for o in info.reviewed.iter().flat_map(|k| &k.needs) {
+        let (title, fix) = match o.uid.as_str() {
+            crate::foundation::VISE => {
+                if needs.is_some_and(|n| n.vise) || plan.is_some_and(|p| p.framework.as_deref() == Some("vise")) {
+                    continue; // `frameworks` has looked
+                }
+                if let Some(v) = &r.vise {
+                    if let Some(min) = o.min.as_ref().filter(|_| v.version.is_some()) {
+                        vise_version(Some(&(min.clone(), AVIARY.into())), false, v.version.as_deref(), out);
+                    }
+                    continue;
+                }
+                ("Needs VISE".to_owned(), "vise")
+            }
+            crate::foundation::VICEHOOK => {
+                let brings = plan.is_some_and(|p| p.files.iter().any(|f| f.rel.rsplit('/').next().is_some_and(|n| n.eq_ignore_ascii_case("vicehook.dll"))));
+                if brings || needs.is_some_and(|n| n.vicehook) || r.vicehook_native || r.vise.as_ref().is_some_and(|v| v.has_vicehook) {
+                    continue;
+                }
+                ("Needs ViceHook".to_owned(), "vicehook")
+            }
+            _ => {
+                let plain = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+                let by_hand = || env.found.iter().any(|f| f.path.file_stem().is_some_and(|s| plain(&s.to_string_lossy()) == plain(&o.name)));
+                match env.records.iter().filter(here).find(|x| o.is(&x.info)) {
+                    Some(x) => {
+                        let old = o.min.as_ref().zip(x.version.as_ref()).filter(|(min, have)| cmp_version(have, min).is_lt());
+                        if let Some((min, have)) = old {
+                            out.add(level, Basis::None, format!("Needs {} {min}", o.name), format!("You have {have}. The requirement comes from {AVIARY}."))
+                                .advice("Update that mod first.")
+                                .by = Some("aVIary".into());
+                        }
+                        continue;
+                    }
+                    None if by_hand() => continue,
+                    None => (format!("Needs {}", o.name), "mods"),
+                }
+            }
+        };
+        let f = out.add(level, Basis::None, title, "aVIary's reviewed list says this mod needs it, and Palm did not find it in this runner.");
+        f.by = Some("aVIary".into());
+        f.fix = Some(fix.into());
+        f.mods = if fix == "mods" { vec![o.name.clone()] } else { vec![] };
+        f.risk("The mod may not work without it.").advice("Install it first, then this mod.");
+    }
+    // Either of the two may be the one that names the other.
+    let clash: Vec<String> = env
+        .active(&info.uid)
+        .filter(|x| info.reviewed.iter().flat_map(|k| &k.clashes).any(|o| o.is(&x.info)) || x.info.reviewed.iter().flat_map(|k| &k.clashes).any(|o| o.is(info)))
+        .filter(|x| !needs.is_some_and(|n| n.conflicts.iter().any(|id| x.manifest_id.as_ref() == Some(id))))
+        .map(|x| x.info.name.clone())
+        .collect();
+    if !clash.is_empty() {
+        let f = out.add(level, Basis::None, "Known to clash with an installed mod", "aVIary's reviewed list says these do not work together.");
+        f.by = Some("aVIary".into());
+        f.mods = clash;
+        f.advice("Switch the other mod off, or uninstall it.");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1125,6 +1206,41 @@ mod tests {
     }
     fn works(yes: u32, n: u32, dev: bool) -> ModInfo {
         ModInfo { works: vec![Works { build: "vodka".into(), name: "vodka".into(), yes, n, dev }], ..Default::default() }
+    }
+
+    #[test]
+    fn what_aviarys_reviewers_know_is_asked_about_once() {
+        use crate::sources::{Other, Reviewed};
+        let (_t, exe) = fixture();
+        let r = runner::inspect(&exe, None, None).unwrap();
+        let other = |uid: &str, name: &str, min: Option<&str>| Other { uid: uid.into(), name: name.into(), min: min.map(Into::into) };
+        let known = |needs: Vec<Other>, clashes: Vec<Other>| ModInfo { uid: "t:a".into(), name: "A".into(), reviewed: Some(Reviewed { needs, clashes, keep: vec![] }), ..Default::default() };
+        let record = |info: &ModInfo, version: &str| -> Record {
+            serde_json::from_value(serde_json::json!({
+                "id": info.uid, "change": "a", "info": info, "version": version, "asset": "", "runnerDir": r.dir, "installedAt": "", "updatedAt": "", "files": [], "dirs": [],
+                "framework": null, "manifestId": null, "needs": [], "builds": null, "seenBuild": null, "adopted": false, "report": null
+            }))
+            .unwrap()
+        };
+        let look = |info: &ModInfo, records: &[Record]| {
+            let mut out = Report::default();
+            reviewed(info, None, &r, &Env::new(Some(&r), None, records, &[]), &mut out);
+            out
+        };
+        let a = known(vec![other("github:b/b", "Bee", Some("1.2"))], vec![]);
+        let bee = |v: &str| record(&ModInfo { uid: "gta6mods:bee".into(), name: "BEE".into(), ..Default::default() }, v);
+        assert!(has(&look(&a, &[]), Level::Warn, "Needs Bee"));
+        assert!(has(&look(&a, &[bee("1.1")]), Level::Warn, "Needs Bee 1.2"));
+        assert!(look(&a, &[bee("1.10")]).findings.is_empty());
+        assert!(has(&look(&a, &[record(&a, "1")]), Level::Unknown, "Needs Bee"), "an update does not ask again");
+        // Whichever of the two names the other.
+        let (c, plain) = (known(vec![], vec![other("t:d", "Dee", None)]), ModInfo { uid: "t:d".into(), name: "Dee".into(), ..Default::default() });
+        let on = |i: &ModInfo| Record { files: vec![], ..record(i, "1") };
+        assert!(has(&look(&c, &[on(&plain)]), Level::Warn, "Known to clash"));
+        assert!(has(&look(&plain, &[on(&c)]), Level::Warn, "Known to clash"));
+        assert!(look(&plain, &[]).findings.is_empty());
+        // VISE's oldest version, when the mod itself names none.
+        assert!(r.vise.is_some() || has(&look(&known(vec![other(crate::foundation::VISE, "VISE", Some("0.9"))], vec![]), &[]), Level::Warn, "Needs VISE"));
     }
 
     #[test]

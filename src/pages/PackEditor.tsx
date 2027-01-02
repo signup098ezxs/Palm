@@ -5,6 +5,7 @@ import { api, type ModInfo, type PackDraft, type PackMod, type Scan } from "../a
 import { INTENSITY, PACK_RUNNERS, toDecide } from "../packs";
 import { Art, Button, Empty, Modal, useStore } from "../ui";
 import { en, t, tn, tr } from "../i18n";
+import { finds, wordsOf } from "../search";
 
 /** Unfinished packs stay here until published, so nothing is lost by looking at another page. */
 export const DRAFT = "palm.modpacks.draft.";
@@ -408,8 +409,8 @@ function Picker({ taken, instead, onPick, onClose }: { taken: PackMod[]; instead
     const mine = s.installed.map((i) => i.record.info).filter((m) => m.source !== "file");
     return [...new Map([...mine, ...(s.catalogue?.mods ?? [])].map((m) => [m.uid, m])).values()];
   }, [s.installed, s.catalogue]);
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = all.filter((m) => words.every((x) => `${m.name} ${m.author}`.toLowerCase().includes(x)));
+  const words = wordsOf(q);
+  const hits = all.filter((m) => finds(`${m.name} ${m.author}`, words));
   return (
     <Modal wide title={instead ? t("Replace {name}", { name: instead.name }) : t("Add mods")} onClose={onClose} foot={<Button onClick={onClose}>{t("Done")}</Button>}>
       <label className="search">

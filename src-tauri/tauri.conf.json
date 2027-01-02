@@ -46,6 +46,13 @@
     }
   },
   "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "palm"
+        ]
+      }
+    },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFBQTNGNEM1Q0JGNzAzNjcKUldSbkEvZkx4ZlNqcXIwQWtDUzYya2JEbFplTU5TS290WWtNT1huNXlJUGJmMGxRS0w5c2RMNDQK",
       "endpoints": [

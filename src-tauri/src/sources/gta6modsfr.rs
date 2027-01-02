@@ -215,7 +215,7 @@ fn drop_from(mods: &mut Vec<ModInfo>, id: &str, mine: &HashSet<String>) {
         .flat_map(|m| [keys(&m.name), keys(m.repo.rsplit('/').next().unwrap_or_default())].map(|k| (m.uid.clone(), k, twins::owner(m))))
         .filter(|(_, (whole, _), _)| !whole.is_empty())
         .collect();
-    let mut spares: Vec<(String, Option<String>, Vec<String>)> = vec![];
+    let mut spares = vec![];
     mods.retain(|m| {
         let (a, head) = if m.source == id && !mine.contains(&m.uid) { keys(&m.name) } else { return true };
         let owner = twins::owner(m);
@@ -234,14 +234,15 @@ fn drop_from(mods: &mut Vec<ModInfo>, id: &str, mine: &HashSet<String>) {
         });
         let twin = twin.map(|(uid, ..)| (uid, ())).or(same_repo);
         if let Some((uid, ())) = twin {
-            spares.push((uid.clone(), m.image.clone(), m.pages()));
+            spares.push((uid.clone(), m.image.clone(), m.pages(), m.reviewed.clone()));
         }
         twin.is_none()
     });
-    for (uid, image, pages) in spares {
+    for (uid, image, pages, reviewed) in spares {
         if let Some(m) = mods.iter_mut().find(|m| m.uid == uid) {
             m.spare = m.spare.take().or(image);
             m.also.extend(pages);
+            m.reviewed = m.reviewed.take().or(reviewed);
         }
     }
 }

@@ -6,6 +6,7 @@ import { en, t, tn, tr } from "../i18n";
 import { named, said } from "../modtext";
 import { modsOfWeek, weekOf } from "../week";
 import { Slots } from "../Slots";
+import { almostFinds, finds, wordsOf } from "../search";
 
 const proof = (m: Listed) => ({ works: 6, author: 4, early: 3, none: 1, mixed: 0, broken: -6 })[wordNow(m).kind];
 const score = (m: Listed) => (m.image ? 8 : 0) + proof(m) + Math.log2(1 + m.stars + m.likes * 2 + wordNow(m).yes);
@@ -192,9 +193,9 @@ export function Discover() {
   const all = useMemo(() => s.catalogue?.mods ?? [], [s.catalogue]);
   // Every filter except the type, so each type's count says what choosing it would show.
   const matching = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = wordsOf(q);
     const here = new Set(s.installed.map((i) => i.record.info.uid));
-    return all
+    const rest = all
       .filter((m) => !works || wordNow(m).status === "yes")
       .filter((m) => !saved || favs.includes(m.uid))
       .filter((m) => !fresh || isNew(m))
@@ -206,8 +207,9 @@ export function Discover() {
       .filter((m) => !within || Date.now() - Date.parse(m.updated ?? "") < within * 86_400_000)
       .filter((m) => !list || (lists[list] ?? []).includes(m.uid))
       .filter((m) => !source || m.source === source)
-      .filter((m) => words.every((w) => `${m.name} ${m.summary} ${m.author} ${said(m).name} ${said(m).summary}`.toLowerCase().includes(w)))
       .sort((a, b) => SORTS[sort][1](a, b, s.stars.stars));
+    const hits = rest.filter((m) => finds(`${m.name} ${m.summary} ${m.author} ${said(m).name} ${said(m).summary}`, words));
+    return hits.length ? hits : rest.filter((m) => almostFinds(`${m.name} ${m.author}`, words));
   }, [all, q, sort, works, saved, fresh, today, hide, starred, easy, clean, within, list, lists, source, favs, s.stars, s.installed, s.boot.runner?.name]);
   const shown = matching.filter((m) => !cat || group(m.category) === cat);
   shownList.uids = shown.map((m) => m.uid);
